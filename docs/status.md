@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-26 — M2: czytanie poczty, foldery, nowe maile na bieżąco (w trakcie — czeka na test na żywo)
+## 2026-11-26 — M2: czytanie poczty, foldery, nowe maile na bieżąco — **zamknięty** (z jednym punktem do potwierdzenia)
 
 ### Zrobione
 - Linter oxlint + Prettier (`npm run lint`, `npm run format`). ESLint odłożony — patrz `decisions.md`.
@@ -18,7 +18,8 @@
 - Testy: 68 jednostkowych (m.in. 24 dla oczyszczania HTML na typowych atakach, linki, nazwy plików, foldery, scalanie listy) + smoke e2e. Mechanika protokołu, iframe i przechwytywania linków sprawdzona na prototypie w Electronie.
 
 ### Do zrobienia, żeby zamknąć M2
-- [ ] Test na żywo na skrzynce deweloperskiej (lista kontrolna poniżej).
+- [x] Test na żywo na skrzynce deweloperskiej, punkty 1–7: działają (2026-11-26).
+- [ ] Punkt 8 („Wczytaj starsze”) nie przetestowany na żywo — skrzynka testowa ma mniej niż 50 maili. Do sprawdzenia na `admin@hosther.pl` bez otwierania wiadomości (samo przewijanie listy niczego nie zmienia na serwerze).
 
 ### Lista kontrolna testu na żywo
 1. Foldery: widać polskie nazwy i liczbę nieprzeczytanych.
