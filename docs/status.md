@@ -16,7 +16,7 @@
 - [ ] Uzupełnić `.env` (`MAIN_VITE_SERVER_MAP`) hostem produkcyjnego serwera Plesk.
 - [ ] Założyć dedykowaną skrzynkę deweloperską i wrzucić do niej kilka maili.
 - [ ] Ręczny test na żywo: logowanie, lista, restart (auto-login), wyloguj. Błędne hasło — najwyżej 1 próba (fail2ban).
-- [ ] Ustawić tożsamość git (imię, e-mail) i zrobić pierwszy commit kodu.
+- [x] Ustawić tożsamość git (imię, e-mail) i zrobić pierwszy commit kodu.
 
 ### Otwarte sprawy
 - Czy pilotaż obejmuje macOS? (na razie założenie: tylko Windows)
