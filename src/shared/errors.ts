@@ -1,0 +1,19 @@
+// Error codes are the only error information that crosses from main to renderer.
+// Raw protocol errors stay in the main process log.
+export const ERROR_CODES = [
+  'INVALID_EMAIL',
+  'DOMAIN_NOT_HOSTHER',
+  'AUTH_FAILED',
+  'SESSION_EXPIRED',
+  'OFFLINE',
+  'SERVER_UNREACHABLE',
+  'TLS_ERROR',
+  'TIMEOUT',
+  'TOO_MANY_ATTEMPTS',
+  'NOT_LOGGED_IN',
+  'UNKNOWN'
+] as const
+
+export type ErrorCode = (typeof ERROR_CODES)[number]
+
+export type Result<T> = { ok: true; data: T } | { ok: false; code: ErrorCode }

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+release/
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite
+*.db
+.DS_Store
+Thumbs.db
+test-results/
+playwright-report/

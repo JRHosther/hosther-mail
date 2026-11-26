@@ -1,0 +1,82 @@
+import { useState, type FormEvent } from 'react'
+import type { ErrorCode } from '@shared/errors'
+import { SupportButton } from '../components/SupportButton'
+import { errorMessages, t } from '../i18n/pl'
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+interface Props {
+  notice?: ErrorCode
+  onLoggedIn(email: string): void
+}
+
+export function Login({ notice, onLoggedIn }: Props) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<ErrorCode | undefined>(notice)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const normalized = email.trim().toLowerCase()
+    if (!EMAIL_RE.test(normalized)) {
+      setError('INVALID_EMAIL')
+      return
+    }
+    setBusy(true)
+    setError(undefined)
+    const res = await window.hosther.auth.login({ email: normalized, password })
+    setBusy(false)
+    if (res.ok && res.data.loggedIn) {
+      onLoggedIn(res.data.email)
+    } else if (!res.ok) {
+      setError(res.code)
+      if (res.code === 'AUTH_FAILED') setPassword('')
+    }
+  }
+
+  return (
+    <main className="login">
+      <form className="card" onSubmit={submit} noValidate>
+        <div className="brand">{t.appName}</div>
+        <h1>{t.loginTitle}</h1>
+        <p className="muted">{t.loginSubtitle}</p>
+
+        <label htmlFor="email">{t.emailLabel}</label>
+        <input
+          id="email"
+          type="email"
+          autoComplete="username"
+          autoFocus
+          value={email}
+          disabled={busy}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+
+        <label htmlFor="password">{t.passwordLabel}</label>
+        <input
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          disabled={busy}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+
+        {error && (
+          <p className="error" role="alert">
+            {errorMessages[error]}
+          </p>
+        )}
+
+        <button type="submit" className="primary" disabled={busy || !email || !password}>
+          {busy ? t.loggingIn : t.loginButton}
+        </button>
+
+        <div className="card-footer">
+          <SupportButton />
+        </div>
+      </form>
+    </main>
+  )
+}
