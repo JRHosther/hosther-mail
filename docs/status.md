@@ -13,9 +13,10 @@
 - Testy: 17 jednostkowych (resolver, mapowanie błędów, daty) + smoke e2e (start, ekran logowania, brak Node w rendererze, odrzucenie domeny spoza Hosther).
 
 ### Do zrobienia, żeby zamknąć M1
-- [ ] Uzupełnić `.env` (`MAIN_VITE_SERVER_MAP`) hostem produkcyjnego serwera Plesk.
-- [ ] Założyć dedykowaną skrzynkę deweloperską i wrzucić do niej kilka maili.
-- [ ] Ręczny test na żywo: logowanie, lista, restart (auto-login), wyloguj. Błędne hasło — najwyżej 1 próba (fail2ban).
+- [x] Uzupełnić `.env` (`MAIN_VITE_SERVER_MAP`) hostem produkcyjnego serwera Plesk (`serwer.hosther.pl`).
+- [x] Ręczny test na żywo: logowanie i lista INBOX działają (2026-11-26, skrzynka `admin@hosther.pl`).
+- [ ] Ręczny test na żywo: restart (auto-login), wyloguj. Błędne hasło — najwyżej 1 próba (fail2ban).
+- [ ] Przed etapami z zapisem (wysyłanie, flagi, usuwanie) założyć osobną skrzynkę deweloperską zamiast `admin@`.
 - [x] Ustawić tożsamość git (imię, e-mail) i zrobić pierwszy commit kodu.
 
 ### Otwarte sprawy
