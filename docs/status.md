@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-26 — M2: czytanie poczty, foldery, nowe maile na bieżąco — **zamknięty** (z jednym punktem do potwierdzenia)
+## 2026-11-26 — M2: czytanie poczty, foldery, nowe maile na bieżąco — **zamknięty**
 
 ### Zrobione
 - Linter oxlint + Prettier (`npm run lint`, `npm run format`). ESLint odłożony — patrz `decisions.md`.
@@ -19,7 +19,7 @@
 
 ### Do zrobienia, żeby zamknąć M2
 - [x] Test na żywo na skrzynce deweloperskiej, punkty 1–7: działają (2026-11-26).
-- [ ] Punkt 8 („Wczytaj starsze”) nie przetestowany na żywo — skrzynka testowa ma mniej niż 50 maili. Do sprawdzenia na `admin@hosther.pl` bez otwierania wiadomości (samo przewijanie listy niczego nie zmienia na serwerze).
+- [x] Punkt 8 („Wczytaj starsze”): działa (2026-11-26, sprawdzone na `admin@hosther.pl` bez otwierania wiadomości).
 
 ### Lista kontrolna testu na żywo
 1. Foldery: widać polskie nazwy i liczbę nieprzeczytanych.
