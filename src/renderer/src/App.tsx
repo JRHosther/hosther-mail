@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import { t } from './i18n/pl'
-import { Inbox } from './screens/Inbox'
+import { Mailbox } from './screens/Mailbox'
 import { Login } from './screens/Login'
 
 type View =
@@ -9,7 +9,7 @@ type View =
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'starting' })
-  // Stable identity, so Inbox does not reload on every App render.
+  // Stable identity, so Mailbox does not reload on every App render.
   const handleLoggedOut = useMemo(() => handleLoggedOutFactory(setView), [])
 
   useEffect(() => {
@@ -25,7 +25,7 @@ export function App() {
   if (view.name === 'login') {
     return <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
   }
-  return <Inbox email={view.email} onLoggedOut={handleLoggedOut} />
+  return <Mailbox email={view.email} onLoggedOut={handleLoggedOut} />
 }
 
 function handleLoggedOutFactory(setView: (v: View) => void) {

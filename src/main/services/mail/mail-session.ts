@@ -1,12 +1,36 @@
-import { net } from 'electron'
+import { app, dialog, net, type BrowserWindow } from 'electron'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
+import type { AddressObject, ParsedMail } from 'mailparser'
 import type { Result } from '@shared/errors'
-import type { MessageSummary, SessionInfo } from '@shared/ipc'
+import type {
+  Address,
+  ConnectionState,
+  FolderInfo,
+  MessageDetail,
+  MessagePage,
+  MessageRef,
+  SaveAttachmentRequest,
+  SessionInfo
+} from '@shared/ipc'
+import { MESSAGE_SCHEME } from '@shared/ipc'
+import { AppError } from '../../errors/app-error'
 import { mapImapError } from '../../errors/map-error'
 import { clearCredentials, loadCredentials, saveCredentials } from '../auth/credential-store'
 import { forgetSecrets, logger, registerSecret } from '../diagnostics/logger'
 import type { ServerInfo, ServerResolver } from '../server-resolver'
-import { createImapClient, listInbox } from './imap-client'
+import { safeFilename } from './filename'
+import {
+  createImapClient,
+  fetchMessageSource,
+  listFolders,
+  listMessages,
+  markSeen
+} from './imap-client'
+import { InboxWatcher } from './inbox-watcher'
+import type { MessageCache } from './message-cache'
+import { warmUpSanitizer } from './sanitize'
 
 interface ActiveAccount {
   email: string
@@ -14,15 +38,37 @@ interface ActiveAccount {
   server: ServerInfo
 }
 
-const LOGGED_OUT: SessionInfo = { loggedIn: false }
+/** Events pushed to the renderer. */
+export interface SessionEvents {
+  changed(folder: string): void
+  connection(state: ConnectionState): void
+  sessionExpired(): void
+}
 
-/** Holds the single account of the MVP and its IMAP connection. Lives in the main process only. */
+const LOGGED_OUT: SessionInfo = { loggedIn: false }
+const CHANGE_DEBOUNCE_MS = 400
+
+/** Holds the single account of the MVP and its IMAP connections. Main process only. */
 export class MailSession {
   private account: ActiveAccount | null = null
   private client: ImapFlow | null = null
   private connecting: Promise<ImapFlow> | null = null
+  private readonly watcher: InboxWatcher
+  private readonly pendingChanges = new Map<string, NodeJS.Timeout>()
 
-  constructor(private readonly resolver: ServerResolver) {}
+  constructor(
+    private readonly resolver: ServerResolver,
+    private readonly cache: MessageCache,
+    private readonly events: SessionEvents
+  ) {
+    this.watcher = new InboxWatcher({
+      changed: (folder) => this.notifyChanged(folder),
+      connection: (state) => this.events.connection(state),
+      authFailed: () => void this.expire()
+    })
+  }
+
+  // ---- session -------------------------------------------------------------
 
   async getSession(): Promise<Result<SessionInfo>> {
     if (this.account) return { ok: true, data: { loggedIn: true, email: this.account.email } }
@@ -38,6 +84,8 @@ export class MailSession {
     }
     registerSecret(stored.password)
     this.account = { ...stored, server }
+    this.watcher.start(this.account)
+    warmUpReader()
     logger.info('session restored', { email: stored.email, host: server.imapHost })
     return { ok: true, data: { loggedIn: true, email: stored.email } }
   }
@@ -62,6 +110,8 @@ export class MailSession {
 
     this.client = client
     this.account = { email, password, server }
+    this.watcher.start(this.account)
+    warmUpReader()
     const persisted = await saveCredentials({ email, password }).catch((err) => {
       logger.error('saving credentials failed', err)
       return false
@@ -71,36 +121,163 @@ export class MailSession {
   }
 
   async logout(): Promise<Result<SessionInfo>> {
+    this.watcher.stop()
     await this.disconnect()
     this.account = null
+    this.cache.clear()
     await clearCredentials()
     forgetSecrets()
     logger.info('logged out')
     return { ok: true, data: LOGGED_OUT }
   }
 
-  async listInbox(): Promise<Result<MessageSummary[]>> {
+  /** Computer resumed from sleep: reconnect right away instead of waiting for backoff. */
+  wake(): void {
+    this.watcher.wake()
+  }
+
+  async shutdown(): Promise<void> {
+    this.watcher.stop()
+    await this.disconnect()
+  }
+
+  // ---- mail ----------------------------------------------------------------
+
+  listFolders(): Promise<Result<FolderInfo[]>> {
+    return this.withClient('listFolders', (c) => listFolders(c))
+  }
+
+  listMessages(folder: string, beforeUid?: number): Promise<Result<MessagePage>> {
+    return this.withClient('listMessages', (c) => listMessages(c, folder, beforeUid))
+  }
+
+  openMessage(ref: MessageRef): Promise<Result<MessageDetail>> {
+    return this.withClient('openMessage', async (c) => {
+      let mail = this.cache.getParsed(ref.folder, ref.uid)
+      let wasSeen = true
+      if (!mail) {
+        const { source, seen } = await fetchMessageSource(c, ref.folder, ref.uid)
+        mail = await parseMail(source)
+        this.cache.putParsed(ref.folder, ref.uid, mail)
+        wasSeen = seen
+      }
+      if (!wasSeen) {
+        // Opening a message marks it as read. A failure here must not block reading.
+        await markSeen(c, ref.folder, ref.uid).catch((err) => logger.warn('markSeen failed', err))
+      }
+      return await this.toDetail(ref, mail, false)
+    })
+  }
+
+  showRemoteImages(ref: MessageRef): Promise<Result<MessageDetail>> {
+    return this.withClient('showRemoteImages', async (c) => {
+      const mail = await this.getOrFetch(c, ref)
+      return await this.toDetail(ref, mail, true)
+    })
+  }
+
+  saveAttachment(
+    req: SaveAttachmentRequest,
+    win: BrowserWindow | null
+  ): Promise<Result<{ saved: boolean }>> {
+    return this.withClient('saveAttachment', async (c) => {
+      const mail = await this.getOrFetch(c, req)
+      const att = mail.attachments[req.attachmentId]
+      if (!att || att.related) throw new AppError('MESSAGE_NOT_FOUND')
+
+      const defaultPath = join(app.getPath('downloads'), safeFilename(att.filename))
+      const options = { title: 'Zapisz załącznik', defaultPath }
+      const choice = win
+        ? await dialog.showSaveDialog(win, options)
+        : await dialog.showSaveDialog(options)
+      if (choice.canceled || !choice.filePath) return { saved: false }
+
+      try {
+        await writeFile(choice.filePath, att.content)
+      } catch (err) {
+        logger.warn('saving attachment failed', err)
+        throw new AppError('SAVE_FAILED')
+      }
+      logger.info('attachment saved', { size: att.size })
+      return { saved: true }
+    })
+  }
+
+  // ---- internals -----------------------------------------------------------
+
+  private async getOrFetch(client: ImapFlow, ref: MessageRef): Promise<ParsedMail> {
+    const cached = this.cache.getParsed(ref.folder, ref.uid)
+    if (cached) return cached
+    const { source } = await fetchMessageSource(client, ref.folder, ref.uid)
+    const mail = await parseMail(source)
+    this.cache.putParsed(ref.folder, ref.uid, mail)
+    return mail
+  }
+
+  private async toDetail(
+    ref: MessageRef,
+    mail: ParsedMail,
+    allowRemote: boolean
+  ): Promise<MessageDetail> {
+    const render = await this.cache.render(mail, allowRemote)
+    return {
+      folder: ref.folder,
+      uid: ref.uid,
+      subject: mail.subject ?? '',
+      from: firstAddress(mail.from),
+      to: addresses(mail.to),
+      cc: addresses(mail.cc),
+      date: (mail.date ?? new Date(0)).toISOString(),
+      bodyUrl: `${MESSAGE_SCHEME}://message/${render.token}`,
+      blockedImages: render.blockedImages,
+      attachments: mail.attachments
+        .map((a, id) => ({ a, id }))
+        .filter(({ a }) => !a.related)
+        .map(({ a, id }) => ({ id, filename: safeFilename(a.filename), size: a.size }))
+    }
+  }
+
+  private async withClient<T>(op: string, fn: (c: ImapFlow) => Promise<T>): Promise<Result<T>> {
     if (!this.account) return { ok: false, code: 'NOT_LOGGED_IN' }
     try {
       const client = await this.ensureClient()
-      return { ok: true, data: await listInbox(client) }
+      return { ok: true, data: await fn(client) }
     } catch (err) {
       const code = mapImapError(err, net.isOnline())
-      logger.warn('listInbox failed', { code }, err)
+      logger.warn(`${op} failed`, { code }, err)
       if (code === 'AUTH_FAILED') {
-        // The password changed since it was saved: drop it and ask again.
-        await this.logout()
+        await this.expire()
         return { ok: false, code: 'SESSION_EXPIRED' }
       }
       return { ok: false, code }
     }
   }
 
+  /** The saved password stopped working: forget it and send the user to login. */
+  private async expire(): Promise<void> {
+    if (!this.account) return
+    logger.warn('session expired (password changed?)')
+    await this.logout()
+    this.events.sessionExpired()
+  }
+
+  private notifyChanged(folder: string): void {
+    const pending = this.pendingChanges.get(folder)
+    if (pending) clearTimeout(pending)
+    this.pendingChanges.set(
+      folder,
+      setTimeout(() => {
+        this.pendingChanges.delete(folder)
+        this.events.changed(folder)
+      }, CHANGE_DEBOUNCE_MS)
+    )
+  }
+
   private async ensureClient(): Promise<ImapFlow> {
     if (this.client?.usable) return this.client
     if (this.connecting) return this.connecting
     const account = this.account
-    if (!account) throw new Error('no account')
+    if (!account) throw new AppError('NOT_LOGGED_IN')
 
     this.connecting = (async () => {
       const client = this.wireClient(
@@ -136,8 +313,33 @@ export class MailSession {
       client.close()
     }
   }
+}
 
-  async shutdown(): Promise<void> {
-    await this.disconnect()
-  }
+function toAddress(v: { name?: string; address?: string }): Address {
+  return { name: v.name ?? '', address: v.address ?? '' }
+}
+
+function addresses(field: AddressObject | AddressObject[] | undefined): Address[] {
+  if (!field) return []
+  const list = Array.isArray(field) ? field : [field]
+  return list.flatMap((o) => o.value.map(toAddress))
+}
+
+function firstAddress(field: AddressObject | undefined): Address | null {
+  return addresses(field)[0] ?? null
+}
+
+// mailparser and the sanitizer load slowly, so they are imported on first use.
+let parserModule: Promise<typeof import('mailparser')> | null = null
+
+async function parseMail(source: Buffer): Promise<ParsedMail> {
+  parserModule ??= import('mailparser')
+  const { simpleParser } = await parserModule
+  return simpleParser(source)
+}
+
+/** Loads the message parser and sanitizer in the background after login. */
+function warmUpReader(): void {
+  parserModule ??= import('mailparser')
+  warmUpSanitizer()
 }

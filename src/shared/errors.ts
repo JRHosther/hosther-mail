@@ -11,6 +11,10 @@ export const ERROR_CODES = [
   'TIMEOUT',
   'TOO_MANY_ATTEMPTS',
   'NOT_LOGGED_IN',
+  'FOLDER_NOT_FOUND',
+  'MESSAGE_NOT_FOUND',
+  'MESSAGE_TOO_LARGE',
+  'SAVE_FAILED',
   'UNKNOWN'
 ] as const
 

@@ -135,7 +135,7 @@ button.primary:hover:not(:disabled) {
   text-align: center;
 }
 
-/* Inbox */
+/* Mailbox */
 .shell {
   display: flex;
   flex-direction: column;
@@ -153,43 +153,115 @@ button.primary:hover:not(:disabled) {
   margin-left: auto;
   color: var(--muted);
 }
-.inbox {
+.connection-banner {
+  padding: 8px 20px;
+  background: #fff6db;
+  color: #7a5600;
+  border-bottom: 1px solid #f0e2b6;
+}
+.panes {
   flex: 1;
-  overflow: auto;
-  padding: 20px;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 210px minmax(280px, 380px) 1fr;
 }
-.inbox-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.inbox-header h1 {
-  font-size: 20px;
-  margin: 0;
+.pad {
+  padding: 0 16px;
 }
 
-.message-list {
-  list-style: none;
-  margin: 16px 0 0;
-  padding: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+/* Folders */
+.folders {
+  overflow-y: auto;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
 }
-.message {
-  display: grid;
-  grid-template-columns: minmax(140px, 220px) 1fr auto;
-  gap: 16px;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--border);
+.folder {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
 }
-.message:last-child {
-  border-bottom: none;
+.folder:hover {
+  background: #eaedf2;
 }
-.message > span {
+.folder.active {
+  background: #e1eaff;
+  color: var(--accent);
+  font-weight: 600;
+}
+.folder-name {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Message list */
+.list-pane {
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.list-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.list-header h1 {
+  font-size: 18px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.list-pane .error {
+  margin: 12px 16px;
+}
+.message-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.message {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 10px 16px;
+  background: var(--surface);
+}
+.message:hover {
+  background: #f7f8fa;
+}
+.message .from,
+.message .subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message .subject {
+  grid-column: 1 / -1;
+  color: var(--muted);
 }
 .message .date {
   color: var(--muted);
@@ -201,6 +273,98 @@ button.primary:hover:not(:disabled) {
 .message.unread .from,
 .message.unread .subject {
   font-weight: 700;
+  color: var(--text);
+}
+.message.selected {
+  background: #dde7ff;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.load-more {
+  padding: 12px;
+  text-align: center;
+}
+
+/* Reader */
+.reader {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface);
+}
+.reader > .error {
+  margin: 16px;
+}
+.reader-empty {
+  display: grid;
+  place-items: center;
+}
+.reader-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.reader-header h2 {
+  font-size: 19px;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.reader-header dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0 0 6px;
+}
+.reader-header dt {
+  color: var(--muted);
+}
+.reader-header dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.attachment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.attachment-name {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment button {
+  padding: 3px 10px;
+}
+.reader .attachments + .error {
+  margin: 8px 20px 0;
+}
+.images-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  background: #f3f5f9;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.message-body {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: none;
+  background: #fff;
 }
 
 .sr-only {

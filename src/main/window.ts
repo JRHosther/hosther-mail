@@ -1,4 +1,4 @@
-import { BrowserWindow, app, session } from 'electron'
+import { BrowserWindow, app, session, type WebContents } from 'electron'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -18,8 +18,16 @@ export function isTrustedRendererUrl(url: string): boolean {
   }
 }
 
+export interface FramePolicy {
+  /** Sub-frame URLs that may load (sanitized message bodies). */
+  isAllowedFrameUrl(url: string): boolean
+  /** Sub-frame URLs that represent a clicked link: blocked, then handed to this callback. */
+  isLinkUrl(url: string): boolean
+  onLinkClicked(url: string, contents: WebContents): void
+}
+
 /** Process-wide hardening: deny permissions, block webviews, new windows and navigation. */
-export function applyAppSecurity(): void {
+export function applyAppSecurity(frames: FramePolicy): void {
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
 
@@ -29,15 +37,24 @@ export function applyAppSecurity(): void {
     contents.on('will-navigate', (e, url) => {
       if (!isTrustedRendererUrl(url)) e.preventDefault()
     })
+    contents.on('will-frame-navigate', (e) => {
+      if (e.isMainFrame) return // covered by will-navigate
+      if (frames.isLinkUrl(e.url)) {
+        e.preventDefault()
+        frames.onLinkClicked(e.url, contents)
+        return
+      }
+      if (!frames.isAllowedFrameUrl(e.url) && e.url !== 'about:blank') e.preventDefault()
+    })
   })
 }
 
 export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 1100,
-    height: 720,
-    minWidth: 760,
-    minHeight: 520,
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 560,
     show: false,
     title: 'Hosther Mail',
     autoHideMenuBar: true,

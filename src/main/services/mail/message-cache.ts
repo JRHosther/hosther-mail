@@ -1,0 +1,73 @@
+import { randomBytes } from 'node:crypto'
+import type { ParsedMail } from 'mailparser'
+import { MESSAGE_SCHEME } from '@shared/ipc'
+import { sanitizeEmailHtml } from './sanitize'
+
+export interface Render {
+  token: string
+  html: string
+  allowRemoteImages: boolean
+  blockedImages: number
+  links: { href: string; text: string }[]
+}
+
+const MAX_PARSED = 5
+const MAX_RENDERS = 20
+
+/** Small in-memory LRU caches: parsed messages and sanitized renders served to frames. */
+export class MessageCache {
+  private parsed = new Map<string, ParsedMail>()
+  private renders = new Map<string, Render>()
+
+  private key(folder: string, uid: number): string {
+    return `${folder}\u0000${uid}`
+  }
+
+  getParsed(folder: string, uid: number): ParsedMail | undefined {
+    const k = this.key(folder, uid)
+    const hit = this.parsed.get(k)
+    if (hit) {
+      this.parsed.delete(k)
+      this.parsed.set(k, hit)
+    }
+    return hit
+  }
+
+  putParsed(folder: string, uid: number, mail: ParsedMail): void {
+    const k = this.key(folder, uid)
+    this.parsed.delete(k)
+    this.parsed.set(k, mail)
+    while (this.parsed.size > MAX_PARSED) {
+      const oldest = this.parsed.keys().next().value
+      if (oldest === undefined) break
+      this.parsed.delete(oldest)
+    }
+  }
+
+  /** Sanitizes a parsed message and registers it under a fresh unguessable token. */
+  async render(mail: ParsedMail, allowRemoteImages: boolean): Promise<Render> {
+    const token = randomBytes(16).toString('hex')
+    const source = mail.html || mail.textAsHtml || ''
+    const out = await sanitizeEmailHtml(source, {
+      allowRemoteImages,
+      linkUrl: (i) => `${MESSAGE_SCHEME}://link/${token}/${i}`
+    })
+    const render: Render = { token, allowRemoteImages, ...out }
+    this.renders.set(token, render)
+    while (this.renders.size > MAX_RENDERS) {
+      const oldest = this.renders.keys().next().value
+      if (oldest === undefined) break
+      this.renders.delete(oldest)
+    }
+    return render
+  }
+
+  getRender(token: string): Render | undefined {
+    return this.renders.get(token)
+  }
+
+  clear(): void {
+    this.parsed.clear()
+    this.renders.clear()
+  }
+}

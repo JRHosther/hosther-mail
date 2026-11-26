@@ -1,5 +1,13 @@
 import type { ErrorCode } from '@shared/errors'
 
+/** Polish plural: 1 obrazek, 2–4 obrazki, 5+ obrazków (12–14 → obrazków). */
+export function plural(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one
+  const d = n % 10
+  const dd = n % 100
+  return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many
+}
+
 /** Every user-facing error: plain Polish, one concrete action. */
 export const errorMessages: Record<ErrorCode, string> = {
   INVALID_EMAIL:
@@ -16,11 +24,34 @@ export const errorMessages: Record<ErrorCode, string> = {
   TIMEOUT: 'Serwer długo nie odpowiada — spróbuj ponownie za chwilę.',
   TOO_MANY_ATTEMPTS: 'Zbyt wiele prób logowania — odczekaj kilka minut i spróbuj ponownie.',
   NOT_LOGGED_IN: 'Zaloguj się, aby zobaczyć pocztę.',
+  FOLDER_NOT_FOUND: 'Ten folder już nie istnieje — wybierz inny folder z listy.',
+  MESSAGE_NOT_FOUND:
+    'Tej wiadomości już nie ma na serwerze — mogła zostać usunięta lub przeniesiona. Odśwież listę.',
+  MESSAGE_TOO_LARGE:
+    'Ta wiadomość jest zbyt duża, żeby ją tu wyświetlić — otwórz ją w poczcie przez przeglądarkę.',
+  SAVE_FAILED: 'Nie udało się zapisać pliku — wybierz inny folder, np. Pulpit, i spróbuj ponownie.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
 export const t = {
   appName: 'Hosther Mail',
+  folders: 'Foldery',
+  loadOlder: 'Wczytaj starsze',
+  loadingOlder: 'Wczytuję…',
+  emptyFolder: 'W tym folderze nie ma wiadomości.',
+  selectMessage: 'Wybierz wiadomość z listy, aby ją przeczytać.',
+  openingMessage: 'Otwieram wiadomość…',
+  from: 'Od',
+  to: 'Do',
+  cc: 'DW',
+  attachments: 'Załączniki',
+  save: 'Zapisz',
+  imagesBlocked: (n: number) =>
+    `Zablokowano ${n} ${plural(n, 'obrazek', 'obrazki', 'obrazków')} z internetu, żeby chronić Twoją prywatność.`,
+  showImages: 'Pokaż obrazki',
+  messageBody: 'Treść wiadomości',
+  reconnecting: 'Brak połączenia z serwerem poczty — łączę ponownie…',
+  unreadCount: (n: number) => `${n} nieprzeczytanych`,
   loginTitle: 'Zaloguj się do poczty',
   loginSubtitle: 'Wpisz adres e-mail i hasło do swojej skrzynki w Hosther.',
   emailLabel: 'Adres e-mail',

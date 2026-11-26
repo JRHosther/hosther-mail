@@ -1,4 +1,4 @@
-import { dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
 import { IPC } from '@shared/ipc'
@@ -10,6 +10,13 @@ const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(1).max(1024)
 })
+
+const folderSchema = z.string().min(1).max(1000)
+const uidSchema = z.number().int().positive()
+
+const listSchema = z.object({ folder: folderSchema, beforeUid: uidSchema.optional() })
+const refSchema = z.object({ folder: folderSchema, uid: uidSchema })
+const saveSchema = refSchema.extend({ attachmentId: z.number().int().min(0).max(10_000) })
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<Result<unknown>>
 
@@ -37,7 +44,31 @@ export function registerIpc(session: MailSession): void {
 
   handle(IPC.authLogout, () => session.logout())
   handle(IPC.authGetSession, () => session.getSession())
-  handle(IPC.mailListInbox, () => session.listInbox())
+  handle(IPC.mailListFolders, () => session.listFolders())
+
+  handle(IPC.mailListMessages, async (_e, raw) => {
+    const parsed = listSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return session.listMessages(parsed.data.folder, parsed.data.beforeUid)
+  })
+
+  handle(IPC.mailOpenMessage, async (_e, raw) => {
+    const parsed = refSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return session.openMessage(parsed.data)
+  })
+
+  handle(IPC.mailShowRemoteImages, async (_e, raw) => {
+    const parsed = refSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return session.showRemoteImages(parsed.data)
+  })
+
+  handle(IPC.mailSaveAttachment, async (e, raw) => {
+    const parsed = saveSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return session.saveAttachment(parsed.data, BrowserWindow.fromWebContents(e.sender))
+  })
 
   handle(IPC.supportContact, async () => {
     // M1 placeholder: diagnostics attachment comes with the support milestone.

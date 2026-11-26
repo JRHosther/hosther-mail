@@ -1,0 +1,103 @@
+import type { ErrorCode } from '@shared/errors'
+import type { MessageDetail } from '@shared/ipc'
+import { formatAddress, formatFullDate, formatSize } from '../format'
+import { errorMessages, t } from '../i18n/pl'
+
+interface Props {
+  detail: MessageDetail | null
+  loading: boolean
+  error?: ErrorCode
+  saveError?: ErrorCode
+  onShowImages(): void
+  onSaveAttachment(id: number): void
+}
+
+export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
+  if (error) {
+    return (
+      <section className="reader">
+        <p className="error" role="alert">
+          {errorMessages[error]}
+        </p>
+      </section>
+    )
+  }
+  if (!detail) {
+    return (
+      <section className="reader reader-empty">
+        <p className="muted">{loading ? t.openingMessage : t.selectMessage}</p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="reader">
+      <header className="reader-header">
+        <h2>{detail.subject || t.noSubject}</h2>
+        <dl>
+          {detail.from && (
+            <>
+              <dt>{t.from}</dt>
+              <dd>{formatAddress(detail.from)}</dd>
+            </>
+          )}
+          {detail.to.length > 0 && (
+            <>
+              <dt>{t.to}</dt>
+              <dd>{detail.to.map(formatAddress).join(', ')}</dd>
+            </>
+          )}
+          {detail.cc.length > 0 && (
+            <>
+              <dt>{t.cc}</dt>
+              <dd>{detail.cc.map(formatAddress).join(', ')}</dd>
+            </>
+          )}
+        </dl>
+        <time className="muted" dateTime={detail.date}>
+          {formatFullDate(detail.date)}
+        </time>
+      </header>
+
+      {detail.attachments.length > 0 && (
+        <div className="attachments" aria-label={t.attachments}>
+          {detail.attachments.map((a) => (
+            <div key={a.id} className="attachment">
+              <span className="attachment-name" title={a.filename}>
+                {a.filename}
+              </span>
+              <span className="muted">{formatSize(a.size)}</span>
+              <button type="button" onClick={() => actions.onSaveAttachment(a.id)}>
+                {t.save}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {saveError && (
+        <p className="error" role="alert">
+          {errorMessages[saveError]}
+        </p>
+      )}
+
+      {detail.blockedImages > 0 && (
+        <div className="images-banner">
+          <span>{t.imagesBlocked(detail.blockedImages)}</span>
+          <button type="button" onClick={actions.onShowImages}>
+            {t.showImages}
+          </button>
+        </div>
+      )}
+
+      {/* Empty sandbox: no scripts, no same-origin, no popups, no forms, no top navigation. */}
+      <iframe
+        key={detail.bodyUrl}
+        className="message-body"
+        title={t.messageBody}
+        sandbox=""
+        referrerPolicy="no-referrer"
+        src={detail.bodyUrl}
+      />
+    </section>
+  )
+}

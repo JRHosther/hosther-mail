@@ -14,6 +14,8 @@ const PROD_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'none'",
+  // Sanitized message bodies, each with its own stricter CSP.
+  'frame-src hosther-msg:',
   "base-uri 'none'",
   "form-action 'none'",
   "object-src 'none'"
@@ -26,6 +28,7 @@ const DEV_CSP = [
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self' ws:",
+  'frame-src hosther-msg:',
   "base-uri 'none'",
   "form-action 'none'",
   "object-src 'none'"

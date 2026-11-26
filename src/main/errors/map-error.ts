@@ -1,4 +1,5 @@
 import type { ErrorCode } from '@shared/errors'
+import { AppError } from './app-error'
 
 const NETWORK_CODES = new Set([
   'ENOTFOUND',
@@ -39,6 +40,8 @@ interface ErrorLike {
   authenticationFailed?: unknown
   tlsFailed?: unknown
   serverResponseCode?: unknown
+  mailboxMissing?: unknown
+  appCode?: unknown
 }
 
 /**
@@ -50,6 +53,8 @@ export function mapImapError(err: unknown, online: boolean): ErrorCode {
   const e = (err && typeof err === 'object' ? err : {}) as ErrorLike
   const code = typeof e.code === 'string' ? e.code : ''
 
+  if (err instanceof AppError) return err.appCode
+  if (e.mailboxMissing === true) return 'FOLDER_NOT_FOUND'
   if (e.authenticationFailed === true || e.serverResponseCode === 'AUTHENTICATIONFAILED') {
     return 'AUTH_FAILED'
   }
