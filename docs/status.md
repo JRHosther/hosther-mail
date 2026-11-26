@@ -15,7 +15,9 @@
 ### Do zrobienia, żeby zamknąć M1
 - [x] Uzupełnić `.env` (`MAIN_VITE_SERVER_MAP`) hostem produkcyjnego serwera Plesk (`serwer.hosther.pl`).
 - [x] Ręczny test na żywo: logowanie i lista INBOX działają (2026-11-26, skrzynka `admin@hosther.pl`).
-- [ ] Ręczny test na żywo: restart (auto-login), wyloguj. Błędne hasło — najwyżej 1 próba (fail2ban).
+- [x] Ręczny test na żywo: restart (auto-login) i wylogowanie działają (2026-11-26).
+
+**M1 zamknięty 2026-11-26.** Scenariusz błędnego hasła na żywo nie był testowany (pokryty testami jednostkowymi).
 - [ ] Przed etapami z zapisem (wysyłanie, flagi, usuwanie) założyć osobną skrzynkę deweloperską zamiast `admin@`.
 - [x] Ustawić tożsamość git (imię, e-mail) i zrobić pierwszy commit kodu.
 
