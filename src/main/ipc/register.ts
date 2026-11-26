@@ -7,12 +7,7 @@ import type { MailSession } from '../services/mail/mail-session'
 import { isTrustedRendererUrl } from '../window'
 
 const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254)
-    .pipe(z.email()),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(1).max(1024)
 })
 

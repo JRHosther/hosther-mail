@@ -7,7 +7,9 @@ import {
 
 describe('parseServerMap', () => {
   it('parses entries and normalizes case and whitespace', () => {
-    const { map, invalid } = parseServerMap(' Firma.PL = srv1.hosther.pl , sklep.pl=srv2.hosther.pl')
+    const { map, invalid } = parseServerMap(
+      ' Firma.PL = srv1.hosther.pl , sklep.pl=srv2.hosther.pl'
+    )
     expect(invalid).toEqual([])
     expect(map.get('firma.pl')).toBe('srv1.hosther.pl')
     expect(map.get('sklep.pl')).toBe('srv2.hosther.pl')

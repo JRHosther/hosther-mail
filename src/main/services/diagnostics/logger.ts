@@ -26,9 +26,7 @@ function scrubValue(value: unknown): unknown {
   }
   if (value && typeof value === 'object') {
     try {
-      return scrub(
-        JSON.stringify(value, (key, v) => (/pass(word)?|auth/i.test(key) ? '***' : v))
-      )
+      return scrub(JSON.stringify(value, (key, v) => (/pass(word)?|auth/i.test(key) ? '***' : v)))
     } catch {
       return '[unserializable]'
     }

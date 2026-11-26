@@ -9,14 +9,25 @@
   --error-bg: #fdecec;
   --error-text: #a12020;
   --unread-bg: #f0f5ff;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
   font-size: 15px;
   color: var(--text);
   background: var(--bg);
 }
 
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; }
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
 
 button {
   font: inherit;
@@ -27,9 +38,18 @@ button {
   color: var(--text);
   cursor: pointer;
 }
-button:hover:not(:disabled) { border-color: #c4c9d2; }
-button:disabled { opacity: 0.6; cursor: default; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:hover:not(:disabled) {
+  border-color: #c4c9d2;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 
 button.primary {
   width: 100%;
@@ -40,7 +60,9 @@ button.primary {
   color: #fff;
   font-weight: 600;
 }
-button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
 
 .link-button {
   border: none;
@@ -48,11 +70,23 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
   color: var(--accent);
   padding: 4px 6px;
 }
-.link-button:hover { text-decoration: underline; }
+.link-button:hover {
+  text-decoration: underline;
+}
 
-.muted { color: var(--muted); }
-.center { display: grid; place-items: center; height: 100%; }
-.brand { font-weight: 700; color: var(--accent); letter-spacing: 0.2px; }
+.muted {
+  color: var(--muted);
+}
+.center {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.brand {
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.2px;
+}
 
 .error {
   background: var(--error-bg);
@@ -63,7 +97,12 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 }
 
 /* Login */
-.login { display: grid; place-items: center; height: 100%; padding: 24px; }
+.login {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 24px;
+}
 .card {
   width: 100%;
   max-width: 400px;
@@ -72,9 +111,18 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
   border-radius: 10px;
   padding: 32px;
 }
-.card h1 { font-size: 22px; margin: 12px 0 6px; }
-.card p.muted { margin: 0 0 18px; }
-.card label { display: block; font-weight: 600; margin: 14px 0 6px; }
+.card h1 {
+  font-size: 22px;
+  margin: 12px 0 6px;
+}
+.card p.muted {
+  margin: 0 0 18px;
+}
+.card label {
+  display: block;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
 .card input {
   width: 100%;
   font: inherit;
@@ -82,10 +130,17 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.card-footer { margin-top: 18px; text-align: center; }
+.card-footer {
+  margin-top: 18px;
+  text-align: center;
+}
 
 /* Inbox */
-.shell { display: flex; flex-direction: column; height: 100%; }
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
 .topbar {
   display: flex;
   align-items: center;
@@ -94,10 +149,24 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
-.topbar .account { margin-left: auto; color: var(--muted); }
-.inbox { flex: 1; overflow: auto; padding: 20px; }
-.inbox-header { display: flex; align-items: center; justify-content: space-between; }
-.inbox-header h1 { font-size: 20px; margin: 0; }
+.topbar .account {
+  margin-left: auto;
+  color: var(--muted);
+}
+.inbox {
+  flex: 1;
+  overflow: auto;
+  padding: 20px;
+}
+.inbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.inbox-header h1 {
+  font-size: 20px;
+  margin: 0;
+}
 
 .message-list {
   list-style: none;
@@ -114,11 +183,25 @@ button.primary:hover:not(:disabled) { background: var(--accent-hover); }
   padding: 11px 16px;
   border-bottom: 1px solid var(--border);
 }
-.message:last-child { border-bottom: none; }
-.message > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.message .date { color: var(--muted); font-size: 13px; }
-.message.unread { background: var(--unread-bg); }
-.message.unread .from, .message.unread .subject { font-weight: 700; }
+.message:last-child {
+  border-bottom: none;
+}
+.message > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message .date {
+  color: var(--muted);
+  font-size: 13px;
+}
+.message.unread {
+  background: var(--unread-bg);
+}
+.message.unread .from,
+.message.unread .subject {
+  font-weight: 700;
+}
 
 .sr-only {
   position: absolute;

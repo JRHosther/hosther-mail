@@ -5,9 +5,7 @@ import { Inbox } from './screens/Inbox'
 import { Login } from './screens/Login'
 
 type View =
-  | { name: 'starting' }
-  | { name: 'login'; notice?: ErrorCode }
-  | { name: 'inbox'; email: string }
+  { name: 'starting' } | { name: 'login'; notice?: ErrorCode } | { name: 'inbox'; email: string }
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'starting' })
@@ -25,12 +23,7 @@ export function App() {
     return <div className="center muted">{t.starting}</div>
   }
   if (view.name === 'login') {
-    return (
-      <Login
-        notice={view.notice}
-        onLoggedIn={(email) => setView({ name: 'inbox', email })}
-      />
-    )
+    return <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
   }
   return <Inbox email={view.email} onLoggedOut={handleLoggedOut} />
 }

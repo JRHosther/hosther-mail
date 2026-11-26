@@ -2,7 +2,8 @@ import type { ErrorCode } from '@shared/errors'
 
 /** Every user-facing error: plain Polish, one concrete action. */
 export const errorMessages: Record<ErrorCode, string> = {
-  INVALID_EMAIL: 'To nie wygląda na adres e-mail — sprawdź, czy jest wpisany w całości, np. jan@firma.pl.',
+  INVALID_EMAIL:
+    'To nie wygląda na adres e-mail — sprawdź, czy jest wpisany w całości, np. jan@firma.pl.',
   DOMAIN_NOT_HOSTHER:
     'Ten adres nie jest obsługiwany przez Hosther — sprawdź, czy jest wpisany bez literówek.',
   AUTH_FAILED: 'Hasło jest nieprawidłowe — wpisz je ponownie albo zresetuj w panelu Hosther.',

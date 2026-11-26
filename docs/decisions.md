@@ -24,6 +24,20 @@ Format: data — decyzja — powód.
 - **Powód:** endpoint HTTPS po stronie Hosther jeszcze nie istnieje; nazwy hostów serwerów nie są tajne. Interfejs pozwoli podmienić implementację bez zmian w reszcie kodu.
 - **Bezpieczeństwo:** aplikacja łączy się tylko z hostem z mapy, zawsze TLS (port 993) z weryfikacją certyfikatu.
 
+## 2026-11-26 — Linter: oxlint zamiast ESLint
+- **Decyzja:** oxlint (z wtyczkami react i vitest) + Prettier.
+- **Powód:** typescript-eslint nie obsługuje jeszcze TypeScriptu 7, którego używamy. oxlint nie zależy od kompilatora TS i jest bardzo szybki. Gdy typescript-eslint dogoni TS 7, można wrócić do ESLint, jeśli będą potrzebne reguły z typami.
+
+## 2026-11-26 — M2: wyświetlanie treści maili
+- **Decyzja:** trzy warstwy. (1) DOMPurify z jsdom w procesie głównym, (2) każda wiadomość serwowana przez własny protokół `hosther-msg://` z osobnym nagłówkiem CSP, (3) iframe z atrybutem `sandbox` bez skryptów, okien i nawigacji.
+- **Powód:** iframe `srcdoc` dziedziczy CSP okna aplikacji, więc nie dałoby się włączyć zdalnych obrazków dla jednej wiadomości bez luzowania CSP całej aplikacji. Własny protokół daje osobne CSP na wiadomość.
+- **Linki:** w HTML podmieniane na adresy wewnętrzne; kliknięcie → okno potwierdzenia w procesie głównym (z ostrzeżeniem, gdy tekst linku wskazuje inną domenę), otwierane tylko `http`, `https`, `mailto` w domyślnej przeglądarce.
+
+## 2026-11-26 — M2: pierwsze operacje zapisu i skrzynka testowa
+- **Decyzja (zgoda właściciela):** otwarcie wiadomości oznacza ją jako przeczytaną (flaga `\Seen`). Zapis załączników na dysk w M2.
+- **Skrzynka:** testy M2 na osobnej skrzynce deweloperskiej zamiast `admin@hosther.pl`.
+- **Zasada bez zmian:** pobieranie treści nie zmienia flag (`BODY.PEEK`); flagę ustawia tylko jawna akcja otwarcia. Załączniki nigdy nie są otwierane automatycznie.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).
