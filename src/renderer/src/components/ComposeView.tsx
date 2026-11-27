@@ -63,14 +63,22 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   const [dragOver, setDragOver] = useState(false)
 
   const editorRef = useRef<Editor | null>(null)
+  /** The editor if it is still alive (React's dev mode destroys and recreates it). */
+  const liveEditor = () => {
+    const e = editorRef.current
+    return e && !e.isDestroyed ? e : null
+  }
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
-  const dirty = useRef(false)
+  /** Content when the composer became ready; "changed" means different from this. */
+  const initialSnapshot = useRef<string | null>(null)
+  /** Once something was saved, keep saving even if the text is changed back. */
+  const everSaved = useRef(false)
   const closed = useRef(false)
   const mounted = useRef(false)
   // Latest values for timers and imperative calls.
-  const latest = useRef({ to, cc, bcc, subject })
-  latest.current = { to, cc, bcc, subject }
+  const latest = useRef({ to, cc, bcc, subject, attachments })
+  latest.current = { to, cc, bcc, subject, attachments }
 
   const busy = phase !== 'editing'
 
@@ -82,13 +90,34 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       cc: c1.filter(isValidEmail),
       bcc: b1.filter(isValidEmail),
       subject: s1,
-      html: editorRef.current?.getHTML() ?? init.fields.html
+      html: liveEditor()?.getHTML() ?? init.fields.html
     }
   }, [init.fields.html])
+
+  const snapshot = useCallback(() => {
+    const l = latest.current
+    return JSON.stringify({
+      to: l.to,
+      cc: l.cc,
+      bcc: l.bcc,
+      subject: l.subject,
+      html: liveEditor()?.getHTML() ?? null,
+      attachments: l.attachments.map((a) => a.id)
+    })
+  }, [])
+
+  /** True when the user changed anything since the composer opened (or anything was saved). */
+  const hasChanges = useCallback(
+    () =>
+      everSaved.current ||
+      (initialSnapshot.current !== null && snapshot() !== initialSnapshot.current),
+    [snapshot]
+  )
 
   const save = useCallback(
     async (force: boolean) => {
       if (closed.current) return
+      everSaved.current = true
       const res = await window.hosther.compose.saveDraft({
         composeId,
         fields: collectFields(),
@@ -108,13 +137,13 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   )
 
   const scheduleSave = useCallback(() => {
-    dirty.current = true
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null
-      void save(false)
+      // Untouched messages are not saved: no empty drafts on the server.
+      if (hasChanges()) void save(false)
     }, AUTOSAVE_DELAY_MS)
-  }, [save])
+  }, [save, hasChanges])
 
   // Header fields changed → autosave (not on the first render).
   useEffect(() => {
@@ -137,17 +166,18 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     if (closed.current) return
     if (saveTimer.current) clearTimeout(saveTimer.current)
     if (countdownTimer.current) clearInterval(countdownTimer.current)
-    if (!dirty.current && !existing) {
+    const changed = hasChanges()
+    if (!changed && !existing) {
       // Nothing was written: leave no empty draft behind.
       closed.current = true
       await window.hosther.compose.discard(composeId)
       onClosed({ kind: 'discarded' })
       return
     }
-    if (dirty.current) await save(true)
+    if (changed) await save(true)
     closed.current = true
     onClosed({ kind: 'saved' })
-  }, [composeId, existing, onClosed, save])
+  }, [composeId, existing, onClosed, save, hasChanges])
 
   useImperativeHandle(ref, () => ({ saveAndClose }), [saveAndClose])
 
@@ -156,7 +186,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   }
 
   async function discard() {
-    if (dirty.current || existing) {
+    if (hasChanges() || existing) {
       const yes = await ask({ message: t.confirmDiscard, confirmLabel: t.discard, danger: true })
       if (!yes) return
     }
@@ -212,7 +242,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       const yes = await ask({ message: t.confirmNoSubject, confirmLabel: t.send })
       if (!yes) return
     }
-    const text = editorRef.current?.getText() ?? ''
+    const text = liveEditor()?.getText() ?? ''
     if (attachments.length === 0 && mentionsAttachment(`${subject}\n${text}`)) {
       const yes = await ask({
         message: t.confirmForgotAttachment,
@@ -328,7 +358,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
                 // Tab / Enter from the subject: start typing at the top, above the signature.
                 if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') {
                   e.preventDefault()
-                  editorRef.current?.commands.focus('start')
+                  liveEditor()?.commands.focus('start')
                 }
               }}
             />
@@ -363,8 +393,11 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           disabled={busy}
           onReady={(e) => {
             editorRef.current = e
-            // Cursor at the start, above the signature and the quote.
-            if (init.mode !== 'new' || to.length > 0) e.commands.focus('start')
+            if (initialSnapshot.current === null) initialSnapshot.current = snapshot()
+            // Cursor at the start, above the signature and the quote (once the view is mounted).
+            if (init.mode !== 'new' || to.length > 0) {
+              setTimeout(() => liveEditor()?.commands.focus('start'), 0)
+            }
           }}
           onChange={scheduleSave}
         />

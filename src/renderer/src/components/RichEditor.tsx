@@ -1,7 +1,7 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import Placeholder from '@tiptap/extension-placeholder'
 import StarterKit from '@tiptap/starter-kit'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n/pl'
 
 const ALLOWED_LINK = /^(https?:\/\/|mailto:)/i
@@ -24,6 +24,14 @@ export function RichEditor({
   onChange,
   className
 }: Props) {
+  // Latest callbacks, so the editor (created once) never calls stale ones.
+  const onChangeRef = useRef(onChange)
+  const onReadyRef = useRef(onReady)
+  useEffect(() => {
+    onChangeRef.current = onChange
+    onReadyRef.current = onReady
+  })
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -50,11 +58,20 @@ export function RichEditor({
     // Strict CSP: no injected <style> tags; styles come from the app stylesheet.
     injectCSS: false,
     editable: !disabled,
-    onCreate: ({ editor: e }) => onReady?.(e),
-    onUpdate: () => onChange?.()
+    onUpdate: () => onChangeRef.current?.()
   })
 
-  if (editor && editor.isEditable === Boolean(disabled)) editor.setEditable(!disabled)
+  // Report the live editor instance. Not via onCreate: in React's development mode
+  // the first instance is destroyed and replaced, and a kept reference would be dead.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) onReadyRef.current?.(editor)
+  }, [editor])
+
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && editor.isEditable === Boolean(disabled)) {
+      editor.setEditable(!disabled)
+    }
+  }, [editor, disabled])
 
   return (
     <div className={`rich-editor ${className ?? ''}`}>

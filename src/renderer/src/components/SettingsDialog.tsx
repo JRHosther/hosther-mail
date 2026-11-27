@@ -31,11 +31,17 @@ export function SettingsDialog({ onClose }: Props) {
     }
   }, [])
 
+  function signatureHtml(): string {
+    const e = editorRef.current
+    if (!e || e.isDestroyed) return settings?.signatureHtml ?? ''
+    return e.isEmpty ? '' : e.getHTML()
+  }
+
   async function save() {
     setSaving(true)
     const res = await window.hosther.settings.set({
       senderName: name,
-      signatureHtml: editorRef.current?.isEmpty ? '' : (editorRef.current?.getHTML() ?? '')
+      signatureHtml: signatureHtml()
     })
     setSaving(false)
     if (res.ok) onClose()
