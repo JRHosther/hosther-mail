@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-27 — M5: porządkowanie poczty (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M5: porządkowanie poczty — **zamknięty**
 
 ### Zrobione
 - Przy otwartej wiadomości: Usuń (do Kosza; w Koszu/Spamie „Usuń na zawsze” z pytaniem), Przenieś do… (lista folderów), Oznacz jako nieprzeczytane, Ważne (★ na liście), To spam / To nie spam.
@@ -10,6 +10,8 @@
 - Zajętość skrzynki pod folderami (IMAP QUOTA), ostrzeżenie od 90%.
 - Zabezpieczenia: przenoszenie tylko z MOVE albo UIDPLUS; trwałe usuwanie pojedynczych wiadomości tylko z UIDPLUS i tylko w Koszu/Spamie; opróżnianie tylko Kosza/Spamu.
 - Testy: 127 jednostkowych (m.in. Usuń→Kosz vs trwale, odmowy bez UIDPLUS/MOVE, foldery systemowe nietykalne, usuwanie folderu przez Kosz, nazwy folderów, zajętość) + scenariusz interfejsu w trybie produkcyjnym i deweloperskim (13 kroków) + regresja wyszukiwania — bez błędów konsoli.
+
+### Test na żywo (2026-11-27): wszystkie 6 punktów działa
 
 ### Lista kontrolna testu na żywo (M5) — na skrzynce testowej
 1. Oznacz mail jako Ważny i jako nieprzeczytany — zmiana widoczna na liście i w webmailu.
