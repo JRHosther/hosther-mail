@@ -58,6 +58,9 @@ export class MailSession {
   private readonly logoutHandlers: (() => void)[] = []
 
   /** Called on logout and session expiry, e.g. to drop open compose sessions. */
+  /** Decides whether a sender's remote images are shown automatically (set by the contacts module). */
+  isTrustedSender: (account: string, email: string) => Promise<boolean> = async () => false
+
   onLogout(handler: () => void): void {
     this.logoutHandlers.push(handler)
   }
@@ -179,14 +182,22 @@ export class MailSession {
         // Opening a message marks it as read. A failure here must not block reading.
         await markSeen(c, ref.folder, ref.uid).catch((err) => logger.warn('markSeen failed', err))
       }
-      return await this.toDetail(ref, mail, false)
+      const sender = firstAddress(mail.from)?.address ?? ''
+      const trusted = sender
+        ? await this.isTrustedSender(this.account?.email ?? '', sender).catch(() => false)
+        : false
+      return await this.toDetail(ref, mail, trusted, trusted)
     })
   }
 
   showRemoteImages(ref: MessageRef): Promise<Result<MessageDetail>> {
     return this.withClient('showRemoteImages', async (c) => {
       const mail = await this.getOrFetch(c, ref)
-      return await this.toDetail(ref, mail, true)
+      const sender = firstAddress(mail.from)?.address ?? ''
+      const trusted = sender
+        ? await this.isTrustedSender(this.account?.email ?? '', sender).catch(() => false)
+        : false
+      return await this.toDetail(ref, mail, true, trusted)
     })
   }
 
@@ -232,7 +243,8 @@ export class MailSession {
   private async toDetail(
     ref: MessageRef,
     mail: ParsedMail,
-    allowRemote: boolean
+    allowRemote: boolean,
+    senderTrusted = false
   ): Promise<MessageDetail> {
     const render = await this.cache.render(mail, allowRemote)
     return {
@@ -245,6 +257,7 @@ export class MailSession {
       date: (mail.date ?? new Date(0)).toISOString(),
       bodyUrl: `${MESSAGE_SCHEME}://message/${render.token}`,
       blockedImages: render.blockedImages,
+      senderTrusted,
       attachments: mail.attachments
         .map((a, id) => ({ a, id }))
         .filter(({ a }) => !a.related)

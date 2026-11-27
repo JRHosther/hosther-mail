@@ -16,6 +16,8 @@ export interface DraftBackupMeta {
   draftId: string
   original: { folder: string; uid: number; messageId?: string; references: string[] } | null
   quoteHtml: string | null
+  /** Missing in backups written before signatures moved out of the editor */
+  signatureHtml?: string | null
   fields: ComposeFields
   serverDraft: {
     folder: string

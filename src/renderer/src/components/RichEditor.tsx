@@ -1,4 +1,5 @@
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
+import Image from '@tiptap/extension-image'
 import Placeholder from '@tiptap/extension-placeholder'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
@@ -13,6 +14,11 @@ interface Props {
   onReady?(editor: Editor): void
   onChange?(): void
   className?: string
+  /** Signature editor only: shows embedded images and offers "Wstaw obrazek" */
+  onPickImage?(): Promise<string | null>
+  /** Writing font (CSS font-family) and size in px, as the recipient will see them */
+  fontFamily?: string
+  fontSize?: number
 }
 
 /** Small formatted-text editor: bold, italic, underline, lists, links. Nothing else. */
@@ -22,7 +28,10 @@ export function RichEditor({
   disabled,
   onReady,
   onChange,
-  className
+  className,
+  onPickImage,
+  fontFamily,
+  fontSize
 }: Props) {
   // Latest callbacks, so the editor (created once) never calls stale ones.
   const onChangeRef = useRef(onChange)
@@ -52,7 +61,9 @@ export function RichEditor({
         }
       }),
       // The hint stays on the first empty line, so it is clear where to type (above the signature).
-      Placeholder.configure({ placeholder: placeholder ?? '', showOnlyCurrent: false })
+      Placeholder.configure({ placeholder: placeholder ?? '', showOnlyCurrent: false }),
+      // Embedded (data:) images only, for logos in signatures.
+      ...(onPickImage ? [Image.configure({ inline: true, allowBase64: true })] : [])
     ],
     content: initialHtml,
     // Strict CSP: no injected <style> tags; styles come from the app stylesheet.
@@ -75,13 +86,25 @@ export function RichEditor({
 
   return (
     <div className={`rich-editor ${className ?? ''}`}>
-      {editor && <Toolbar editor={editor} disabled={disabled} />}
-      <EditorContent editor={editor} className="rich-editor-content" />
+      {editor && <Toolbar editor={editor} disabled={disabled} onPickImage={onPickImage} />}
+      <EditorContent
+        editor={editor}
+        className="rich-editor-content"
+        style={{ fontFamily, fontSize: fontSize ? `${fontSize}px` : undefined }}
+      />
     </div>
   )
 }
 
-function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
+function Toolbar({
+  editor,
+  disabled,
+  onPickImage
+}: {
+  editor: Editor
+  disabled?: boolean
+  onPickImage?(): Promise<string | null>
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -157,6 +180,12 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled?: boolean }) {
         )}
         <span className="tool-sep" />
         {button(t.link, '🔗', state.link || linkOpen, openLink)}
+        {onPickImage &&
+          button(t.insertImage, '🖼', false, () => {
+            void onPickImage().then((src) => {
+              if (src && !editor.isDestroyed) editor.chain().focus().setImage({ src }).run()
+            })
+          })}
       </div>
       {linkOpen && (
         <div className="link-row">

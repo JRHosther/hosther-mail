@@ -1,5 +1,28 @@
 # Status projektu
 
+## 2026-11-27 — M7: personalizacja (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- Ustawienia w czterech zakładkach: Ogólne, Pisanie, Szablony, Zaufani nadawcy.
+- Wielkość tekstu w programie (normalna / duża / bardzo duża) — skaluje całe okno, stosowana przy starcie.
+- Kolory przeniesione na tokeny (zmienne CSS na początku arkusza) — fundament pod wygląd Hosther; ciemny motyw przeniesiony do etapu wyglądu Hosther (decyzja właściciela).
+- Domyślna czcionka (Arial, Verdana, Tahoma, Georgia, Times New Roman, Courier New) i rozmiar (12–18 px) — w edytorze i w wysłanej wiadomości (tekst i podpis; cytat zachowuje wygląd oryginału).
+- Stopka: tryb prosty z „Wstaw obrazek” (logo z dysku, do ~300 KB, sprawdzany typ pliku) albo kod HTML z bezpiecznym podglądem; obrazki z internetu w stopce HTML pobierane raz i wbudowywane (https, ≤300 KB).
+- Podpis pokazywany pod treścią jako podgląd, z „Dołącz podpis”; doklejany przy wysyłce; poprawnie zapisywany i odzyskiwany w szkicach.
+- Zaufani nadawcy: „Zawsze pokazuj od …” na pasku zablokowanych obrazków; lista z usuwaniem w Ustawieniach; zaszyfrowana razem z kontaktami.
+- Szablony odpowiedzi: tworzenie w Ustawieniach, „Wstaw szablon…” w oknie pisania.
+- Testy: 148 jednostkowych (m.in. wbudowywanie i odrzucanie obrazków w stopce, oczyszczanie stopki z tabelkami, rozdzielanie podpisu w szkicach, walidacja ustawień, zaufani nadawcy) + scenariusze interfejsu (personalizacja, pisanie, kontakty, porządkowanie, wyszukiwanie) w trybie produkcyjnym i deweloperskim — bez błędów konsoli.
+
+### Lista kontrolna testu na żywo (M7)
+1. Ustawienia → Ogólne: „Duża” wielkość tekstu — całe okno się powiększa i zostaje po ponownym uruchomieniu.
+2. Ustawienia → Pisanie: wybierz czcionkę i rozmiar; napisz wiadomość do siebie (Gmail) — tekst ma tę czcionkę u odbiorcy.
+3. Podpis prosty z logo („Wstaw obrazek”) — logo widać u odbiorcy od razu, bez „Pokaż obrazki”.
+4. Podpis HTML: wklej gotową stopkę (np. z tabelką i logo z adresu https) — podgląd w Ustawieniach, poprawny wygląd u odbiorcy (Gmail, jeśli możesz także Outlook).
+5. W oknie pisania odznacz „Dołącz podpis” — wiadomość idzie bez podpisu; szkic zamknięty i otwarty z Roboczych pamięta ten wybór.
+6. Szablon: utwórz w Ustawieniach, wstaw w oknie pisania.
+7. Newsletter z obrazkami: „Zawsze pokazuj od …” — kolejny mail od tego nadawcy pokazuje obrazki od razu; usuń nadawcę z listy w Ustawieniach.
+
+
 ## 2026-11-27 — M6: kontakty — **zamknięty**
 
 ### Zrobione

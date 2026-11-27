@@ -164,11 +164,85 @@ export async function htmlToText(html: string): Promise<string> {
 }
 
 /** Splits a reopened draft into the editable part and the quoted original (if any). */
-export async function splitQuote(html: string): Promise<{ body: string; quote: string | null }> {
+export async function splitQuote(
+  html: string
+): Promise<{ body: string; quote: string | null; signature: string | null }> {
   const root = await parseClean(html)
   const body = bodyOf(root)
   const quote = body.querySelector(`.${QUOTE_CLASS}`)
-  if (!quote) return { body: body.innerHTML, quote: null }
-  quote.remove()
-  return { body: body.innerHTML, quote: quote.outerHTML }
+  quote?.remove()
+  const signature = body.querySelector(`.${SIGNATURE_CLASS}`)
+  signature?.remove()
+  // The font wrapper added at send time is not part of what the user typed.
+  const wrapper = body.querySelector(`.${FONT_CLASS}`)
+  const text = wrapper ? wrapper.innerHTML : body.innerHTML
+  return {
+    body: text,
+    quote: quote ? quote.outerHTML : null,
+    signature: signature ? signature.innerHTML : null
+  }
+}
+
+/** CSS class of the signature block, so a reopened draft can find it again. */
+export const SIGNATURE_CLASS = 'hm-signature'
+/** CSS class of the wrapper that carries the writing font. */
+export const FONT_CLASS = 'hm-font'
+
+/** Largest image allowed in a signature (logo), after embedding. */
+export const MAX_SIGNATURE_IMAGE_BYTES = 300 * 1024
+
+export type ImageFetcher = (url: string) => Promise<{ contentType: string; data: Buffer } | null>
+
+/**
+ * Prepares a signature for storage: sanitized like any outgoing HTML, remote
+ * https images downloaded once and embedded (recipients see the logo without
+ * clicking "show images"), oversized or unsupported images removed.
+ */
+export async function prepareSignatureHtml(
+  input: string,
+  fetchImage: ImageFetcher
+): Promise<{ html: string; droppedImages: number }> {
+  const root = await parseClean(input)
+  const body = bodyOf(root)
+  if (root.tagName === 'HTML') {
+    for (const s of Array.from(root.querySelectorAll('head style')).reverse()) {
+      body.insertBefore(s, body.firstChild)
+    }
+  }
+  for (const a of Array.from(body.querySelectorAll('a[href]'))) {
+    a.removeAttribute('target')
+    try {
+      if (!OPENABLE_PROTOCOLS.has(new URL(a.getAttribute('href') ?? '').protocol)) {
+        a.removeAttribute('href')
+      }
+    } catch {
+      a.removeAttribute('href')
+    }
+  }
+  let droppedImages = 0
+  for (const img of Array.from(body.querySelectorAll('img'))) {
+    const src = (img.getAttribute('src') ?? '').trim()
+    let dataUrl: string | null = null
+    const match = DATA_IMAGE.exec(src)
+    if (match) {
+      const bytes = Buffer.from(match[2]!.replace(/\s+/g, ''), 'base64')
+      if (bytes.length <= MAX_SIGNATURE_IMAGE_BYTES) dataUrl = src
+    } else if (/^https:\/\//i.test(src)) {
+      const got = await fetchImage(src).catch(() => null)
+      if (
+        got &&
+        /^image\/(png|jpe?g|gif|webp)$/i.test(got.contentType) &&
+        got.data.length <= MAX_SIGNATURE_IMAGE_BYTES
+      ) {
+        dataUrl = `data:${got.contentType.toLowerCase()};base64,${got.data.toString('base64')}`
+      }
+    }
+    if (dataUrl) {
+      img.setAttribute('src', dataUrl)
+    } else {
+      droppedImages++
+      img.remove()
+    }
+  }
+  return { html: body.innerHTML, droppedImages }
 }

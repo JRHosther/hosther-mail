@@ -155,6 +155,13 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     }
   }
 
+  // The window's text size follows the account's setting.
+  useEffect(() => {
+    void window.hosther.settings.get().then((res) => {
+      if (res.ok) void window.hosther.settings.applyTextSize(res.data.textSize)
+    })
+  }, [])
+
   // Messages left unsaved after a crash or while offline.
   useEffect(() => {
     let live = true
@@ -654,6 +661,11 @@ export function Mailbox({ email, onLoggedOut }: Props) {
                 detail && void setFlag(detail.uid, 'flagged', !(selectedSummary?.flagged ?? false))
               }
               onSpam={(isSpam) => detail && void markSpam(detail.uid, isSpam)}
+              onTrustSender={async (address) => {
+                const res = await window.hosther.settings.trustSender(address)
+                if (res.ok) await showImages()
+                else if (!endsSession(res.code)) setToast(errorMessages[res.code])
+              }}
               onAddSender={async (name, address) => {
                 const res = await window.hosther.contacts.addSender(name, address)
                 if (res.ok) setToast(res.data.added ? t.addedToContacts : t.alreadyInContacts)

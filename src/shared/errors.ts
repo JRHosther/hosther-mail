@@ -36,6 +36,9 @@ export const ERROR_CODES = [
   'CONTACT_INVALID',
   'CONTACT_NOT_FOUND',
   'GROUP_EXISTS',
+  // settings
+  'IMAGE_TOO_LARGE',
+  'IMAGE_INVALID',
   'UNKNOWN'
 ] as const
 

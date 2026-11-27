@@ -46,6 +46,7 @@ describe('fold', () => {
 
 describe('suggestRecipients', () => {
   const book: AddressBook = {
+    trustedSenders: [],
     contacts: [
       contact('1', 'Łukasz Nowak', ['lukasz@firma.pl', 'l.nowak@prywatny.pl'], ['g1']),
       contact('2', 'Anna Kowalska', ['anna@firma.pl'], ['g1']),
@@ -99,6 +100,7 @@ describe('suggestRecipients', () => {
   it('returns nothing for an empty query and at most 8 results', () => {
     expect(suggestRecipients(book, '  ', now)).toEqual([])
     const many: AddressBook = {
+      trustedSenders: [],
       contacts: Array.from({ length: 20 }, (_, i) =>
         contact(String(i), `Jan ${i}`, [`jan${i}@x.pl`])
       ),
@@ -167,5 +169,15 @@ describe('ContactStore', () => {
     const aside = readdirSync(join(dir, 'contacts')).filter((f) => f.includes('unreadable'))
     expect(aside.length).toBeGreaterThan(0)
     expect(existsSync(join(dir, 'contacts', file!))).toBe(true)
+  })
+})
+
+describe('trusted senders', () => {
+  it('trusts, checks case-insensitively and untrusts', async () => {
+    const s = new ContactStore('trust@hosther.pl')
+    expect(await s.trust('Newsletter@Sklep.pl')).toEqual(['newsletter@sklep.pl'])
+    expect(await s.isTrusted('NEWSLETTER@sklep.pl')).toBe(true)
+    expect(await s.untrust('newsletter@sklep.pl')).toEqual([])
+    expect(await s.isTrusted('newsletter@sklep.pl')).toBe(false)
   })
 })

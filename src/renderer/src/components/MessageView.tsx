@@ -21,6 +21,7 @@ interface Props {
   onToggleFlag(): void
   onSpam(isSpam: boolean): void
   onAddSender(name: string, email: string): void
+  onTrustSender(email: string): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
@@ -148,9 +149,16 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
       {detail.blockedImages > 0 && (
         <div className="images-banner">
           <span>{t.imagesBlocked(detail.blockedImages)}</span>
-          <button type="button" onClick={actions.onShowImages}>
-            {t.showImages}
-          </button>
+          <span className="banner-actions">
+            <button type="button" onClick={actions.onShowImages}>
+              {t.showImages}
+            </button>
+            {detail.from?.address && (
+              <button type="button" onClick={() => actions.onTrustSender(detail.from!.address)}>
+                {t.alwaysShowFrom(detail.from.address)}
+              </button>
+            )}
+          </span>
         </div>
       )}
 

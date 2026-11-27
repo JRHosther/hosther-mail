@@ -1,7 +1,8 @@
 import type { Editor } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
-import type { Settings } from '@shared/ipc'
+import { FONT_CHOICES, FONT_SIZES, fontStack, type FontChoice, type TextSize } from '@shared/fonts'
+import type { ReplyTemplate, Settings } from '@shared/ipc'
 import { errorMessages, t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
 
@@ -9,44 +10,132 @@ interface Props {
   onClose(): void
 }
 
-/** The only settings in the app: sender name and signature. */
+type Tab = 'general' | 'writing' | 'templates' | 'trusted'
+
+const TEXT_SIZES: TextSize[] = ['normal', 'large', 'xlarge']
+
+/** Settings: a few well-chosen options in four tabs (sender, writing, templates, trusted senders). */
 export function SettingsDialog({ onClose }: Props) {
+  const [tab, setTab] = useState<Tab>('general')
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [name, setName] = useState('')
+  const [trusted, setTrusted] = useState<string[]>([])
   const [error, setError] = useState<ErrorCode>()
   const [saving, setSaving] = useState(false)
-  const editorRef = useRef<Editor | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const signatureEditor = useRef<Editor | null>(null)
+  const templateEditors = useRef(new Map<string, Editor>())
 
   useEffect(() => {
     let live = true
     void window.hosther.settings.get().then((res) => {
       if (!live) return
-      if (res.ok) {
-        setSettings(res.data)
-        setName(res.data.senderName)
-      } else setError(res.code)
+      if (res.ok) setSettings(res.data)
+      else setError(res.code)
+    })
+    void window.hosther.settings.trustedSenders().then((res) => {
+      if (live && res.ok) setTrusted(res.data)
     })
     return () => {
       live = false
     }
   }, [])
 
-  function signatureHtml(): string {
-    const e = editorRef.current
-    if (!e || e.isDestroyed) return settings?.signatureHtml ?? ''
+  // Live, sanitized preview of a pasted HTML signature (rendered by the main process).
+  const htmlSignature = settings?.signatureMode === 'html' ? settings.signatureHtml : null
+  const previewFont = settings?.fontFamily
+  const previewSize = settings?.fontSize
+  useEffect(() => {
+    if (htmlSignature === null || !previewFont || !previewSize) return
+    let live = true
+    const timer = setTimeout(() => {
+      void window.hosther.settings
+        .previewHtml(htmlSignature, previewFont, previewSize)
+        .then((res) => {
+          if (live && res.ok) setPreviewUrl(res.data)
+        })
+    }, 400)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [htmlSignature, previewFont, previewSize])
+
+  function update(change: Partial<Settings>) {
+    setSettings((s) => (s ? { ...s, ...change } : s))
+  }
+
+  /** Current signature HTML, read from the editor in simple mode. */
+  function currentSignature(s: Settings): string {
+    if (s.signatureMode === 'html') return s.signatureHtml
+    const e = signatureEditor.current
+    if (!e || e.isDestroyed) return s.signatureHtml
     return e.isEmpty ? '' : e.getHTML()
   }
 
+  function currentTemplates(s: Settings): ReplyTemplate[] {
+    return s.templates.map((tpl) => {
+      const e = templateEditors.current.get(tpl.id)
+      return e && !e.isDestroyed ? { ...tpl, html: e.getHTML() } : tpl
+    })
+  }
+
+  function switchSignatureMode(mode: 'simple' | 'html') {
+    if (!settings || settings.signatureMode === mode) return
+    update({ signatureMode: mode, signatureHtml: currentSignature(settings) })
+  }
+
+  async function pickImage(): Promise<string | null> {
+    setError(undefined)
+    const res = await window.hosther.settings.pickImage()
+    if (res.ok) return res.data
+    setError(res.code)
+    return null
+  }
+
   async function save() {
+    if (!settings) return
     setSaving(true)
+    setError(undefined)
     const res = await window.hosther.settings.set({
-      senderName: name,
-      signatureHtml: signatureHtml()
+      ...settings,
+      signatureHtml: currentSignature(settings),
+      templates: currentTemplates(settings)
     })
     setSaving(false)
-    if (res.ok) onClose()
-    else setError(res.code)
+    if (!res.ok) {
+      setError(res.code)
+      return
+    }
+    await window.hosther.settings.applyTextSize(res.data.textSize)
+    onClose()
   }
+
+  async function removeTrusted(email: string) {
+    const res = await window.hosther.settings.untrustSender(email)
+    if (res.ok) setTrusted(res.data)
+  }
+
+  const tabButton = (id: Tab, label: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      className={tab === id ? 'tab active' : 'tab'}
+      onClick={() => {
+        // Keep what was typed in editors before their tab unmounts.
+        if (settings) {
+          setSettings({
+            ...settings,
+            signatureHtml: currentSignature(settings),
+            templates: currentTemplates(settings)
+          })
+        }
+        setTab(id)
+      }}
+    >
+      {label}
+    </button>
+  )
 
   return (
     <div
@@ -55,31 +144,229 @@ export function SettingsDialog({ onClose }: Props) {
       onKeyDown={(e) => e.key === 'Escape' && onClose()}
     >
       <div
-        className="modal settings"
+        className="modal settings wide"
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
       >
         <h2 id="settings-title">{t.settings}</h2>
+        <div className="tabs" role="tablist">
+          {tabButton('general', t.tabGeneral)}
+          {tabButton('writing', t.tabWriting)}
+          {tabButton('templates', t.tabTemplates)}
+          {tabButton('trusted', t.tabTrusted)}
+        </div>
+
         {settings && (
-          <>
-            <label htmlFor="sender-name">{t.senderName}</label>
-            <input
-              id="sender-name"
-              type="text"
-              value={name}
-              maxLength={100}
-              autoFocus
-              onChange={(e) => setName(e.target.value)}
-            />
-            <label>{t.signature}</label>
-            <RichEditor
-              className="signature-editor"
-              initialHtml={settings.signatureHtml}
-              onReady={(e) => (editorRef.current = e)}
-            />
-          </>
+          <div className="tab-panel" role="tabpanel">
+            {tab === 'general' && (
+              <>
+                <label htmlFor="sender-name">{t.senderName}</label>
+                <input
+                  id="sender-name"
+                  type="text"
+                  value={settings.senderName}
+                  maxLength={100}
+                  autoFocus
+                  onChange={(e) => update({ senderName: e.target.value })}
+                />
+                <fieldset className="radio-row">
+                  <legend>{t.textSize}</legend>
+                  {TEXT_SIZES.map((size) => (
+                    <label key={size} className="check">
+                      <input
+                        type="radio"
+                        name="text-size"
+                        checked={settings.textSize === size}
+                        onChange={() => update({ textSize: size })}
+                      />
+                      {t.textSizes[size]}
+                    </label>
+                  ))}
+                </fieldset>
+              </>
+            )}
+
+            {tab === 'writing' && (
+              <>
+                <div className="two-cols">
+                  <div>
+                    <label htmlFor="font-family">{t.writingFont}</label>
+                    <select
+                      id="font-family"
+                      value={settings.fontFamily}
+                      onChange={(e) => update({ fontFamily: e.target.value as FontChoice })}
+                    >
+                      {FONT_CHOICES.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="font-size">{t.writingSize}</label>
+                    <select
+                      id="font-size"
+                      value={settings.fontSize}
+                      onChange={(e) => update({ fontSize: Number(e.target.value) })}
+                    >
+                      {FONT_SIZES.map((n) => (
+                        <option key={n} value={n}>
+                          {n} px
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p
+                  className="font-preview"
+                  style={{
+                    fontFamily: fontStack(settings.fontFamily),
+                    fontSize: `${settings.fontSize}px`
+                  }}
+                >
+                  {t.fontPreview}
+                </p>
+
+                <fieldset className="radio-row">
+                  <legend>{t.signatureLabel}</legend>
+                  <label className="check">
+                    <input
+                      type="radio"
+                      name="sig-mode"
+                      checked={settings.signatureMode === 'simple'}
+                      onChange={() => switchSignatureMode('simple')}
+                    />
+                    {t.signatureSimple}
+                  </label>
+                  <label className="check">
+                    <input
+                      type="radio"
+                      name="sig-mode"
+                      checked={settings.signatureMode === 'html'}
+                      onChange={() => switchSignatureMode('html')}
+                    />
+                    {t.signatureHtml}
+                  </label>
+                </fieldset>
+
+                {settings.signatureMode === 'simple' ? (
+                  <RichEditor
+                    key="sig-simple"
+                    className="signature-editor"
+                    initialHtml={settings.signatureHtml}
+                    fontFamily={fontStack(settings.fontFamily)}
+                    fontSize={settings.fontSize}
+                    onPickImage={pickImage}
+                    onReady={(e) => (signatureEditor.current = e)}
+                  />
+                ) : (
+                  <>
+                    <p className="muted hint">{t.signatureHtmlHint}</p>
+                    <textarea
+                      aria-label={t.signatureHtml}
+                      className="code-input"
+                      value={settings.signatureHtml}
+                      spellCheck={false}
+                      rows={7}
+                      onChange={(e) => update({ signatureHtml: e.target.value })}
+                    />
+                    {previewUrl && settings.signatureHtml.trim() && (
+                      <>
+                        <div className="muted hint">{t.signaturePreview}</div>
+                        <iframe
+                          className="signature-preview"
+                          title={t.signaturePreview}
+                          sandbox=""
+                          referrerPolicy="no-referrer"
+                          src={previewUrl}
+                        />
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {tab === 'templates' && (
+              <>
+                <p className="muted hint">{t.templatesHint}</p>
+                {settings.templates.length === 0 && <p className="muted">{t.noTemplates}</p>}
+                {settings.templates.map((tpl, i) => (
+                  <div key={tpl.id} className="template-item">
+                    <div className="template-head">
+                      <input
+                        type="text"
+                        aria-label={t.templateName}
+                        placeholder={t.templateName}
+                        value={tpl.name}
+                        maxLength={100}
+                        onChange={(e) =>
+                          update({
+                            templates: settings.templates.map((x, j) =>
+                              j === i ? { ...x, name: e.target.value } : x
+                            )
+                          })
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="danger-text plain"
+                        onClick={() => {
+                          templateEditors.current.delete(tpl.id)
+                          update({
+                            templates: currentTemplates(settings).filter((x) => x.id !== tpl.id)
+                          })
+                        }}
+                      >
+                        {t.deleteTemplate}
+                      </button>
+                    </div>
+                    <RichEditor
+                      className="template-editor"
+                      initialHtml={tpl.html}
+                      placeholder={t.templateText}
+                      onReady={(e) => templateEditors.current.set(tpl.id, e)}
+                    />
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() =>
+                    update({
+                      templates: [
+                        ...currentTemplates(settings),
+                        { id: `new-${Date.now()}`, name: '', html: '<p></p>' }
+                      ]
+                    })
+                  }
+                >
+                  + {t.newTemplate}
+                </button>
+              </>
+            )}
+
+            {tab === 'trusted' && (
+              <>
+                <p className="muted hint">{t.trustedHint}</p>
+                {trusted.length === 0 && <p className="muted">{t.noTrusted}</p>}
+                <ul className="trusted-list">
+                  {trusted.map((email) => (
+                    <li key={email}>
+                      <span>{email}</span>
+                      <button type="button" onClick={() => void removeTrusted(email)}>
+                        {t.removeTrusted}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         )}
+
         {error && (
           <p className="error" role="alert">
             {errorMessages[error]}

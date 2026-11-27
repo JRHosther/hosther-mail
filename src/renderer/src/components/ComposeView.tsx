@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { mentionsAttachment } from '@shared/attachment-hint'
 import type { ErrorCode } from '@shared/errors'
-import type { ComposeAttachment, ComposeFields, ComposeInit } from '@shared/ipc'
+import type { ComposeAttachment, ComposeFields, ComposeInit, ReplyTemplate } from '@shared/ipc'
 import { formatSize } from '../format'
 import { errorMessages, t } from '../i18n/pl'
 import { isValidEmail } from '../recipients'
@@ -53,6 +53,18 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   const [subject, setSubject] = useState(init.fields.subject)
   const [attachments, setAttachments] = useState<ComposeAttachment[]>(init.attachments)
   const [quoteOpen, setQuoteOpen] = useState(init.mode === 'forward')
+  const [includeSignature, setIncludeSignature] = useState(init.fields.includeSignature)
+  const [templates, setTemplates] = useState<ReplyTemplate[]>([])
+
+  useEffect(() => {
+    let live = true
+    void window.hosther.settings.get().then((res) => {
+      if (live && res.ok) setTemplates(res.data.templates)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
   const [status, setStatus] = useState<string>('')
   const [error, setError] = useState<ErrorCode>()
   const [phase, setPhase] = useState<Phase>('editing')
@@ -77,8 +89,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   const closed = useRef(false)
   const mounted = useRef(false)
   // Latest values for timers and imperative calls.
-  const latest = useRef({ to, cc, bcc, subject, attachments })
-  latest.current = { to, cc, bcc, subject, attachments }
+  const latest = useRef({ to, cc, bcc, subject, attachments, includeSignature })
+  latest.current = { to, cc, bcc, subject, attachments, includeSignature }
 
   const busy = phase !== 'editing'
 
@@ -90,7 +102,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       cc: c1.filter(isValidEmail),
       bcc: b1.filter(isValidEmail),
       subject: s1,
-      html: liveEditor()?.getHTML() ?? init.fields.html
+      html: liveEditor()?.getHTML() ?? init.fields.html,
+      includeSignature: latest.current.includeSignature
     }
   }, [init.fields.html])
 
@@ -102,7 +115,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       bcc: l.bcc,
       subject: l.subject,
       html: liveEditor()?.getHTML() ?? null,
-      attachments: l.attachments.map((a) => a.id)
+      attachments: l.attachments.map((a) => a.id),
+      includeSignature: l.includeSignature
     })
   }, [])
 
@@ -152,7 +166,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       return
     }
     scheduleSave()
-  }, [to, cc, bcc, subject, scheduleSave])
+  }, [to, cc, bcc, subject, includeSignature, scheduleSave])
 
   useEffect(
     () => () => {
@@ -391,6 +405,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           initialHtml={init.fields.html}
           placeholder={t.bodyPlaceholder}
           disabled={busy}
+          fontFamily={init.fontFamily}
+          fontSize={init.fontSize}
           onReady={(e) => {
             editorRef.current = e
             if (initialSnapshot.current === null) initialSnapshot.current = snapshot()
@@ -401,6 +417,29 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           }}
           onChange={scheduleSave}
         />
+
+        {init.signatureUrl && (
+          <div className="signature-block">
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={includeSignature}
+                disabled={busy}
+                onChange={(e) => setIncludeSignature(e.target.checked)}
+              />
+              {t.includeSignature}
+            </label>
+            {includeSignature && (
+              <iframe
+                className="signature-frame"
+                title={t.signaturePreview}
+                sandbox=""
+                referrerPolicy="no-referrer"
+                src={init.signatureUrl}
+              />
+            )}
+          </div>
+        )}
 
         {init.quoteUrl && (
           <div className="quote">
@@ -446,6 +485,25 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           <button type="button" disabled={busy} onClick={() => void addFiles()}>
             {t.attachFile}
           </button>
+          {templates.length > 0 && (
+            <select
+              aria-label={t.insertTemplate}
+              value=""
+              disabled={busy}
+              onChange={(e) => {
+                const tpl = templates.find((x) => x.id === e.target.value)
+                const ed = liveEditor()
+                if (tpl && ed) ed.chain().focus().insertContent(tpl.html).run()
+              }}
+            >
+              <option value="">{t.insertTemplate}</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="muted save-status">{status}</span>
           <button type="button" disabled={busy} onClick={() => void discard()}>
             {t.discard}

@@ -32,10 +32,17 @@ import {
 } from '../mail/imap-client'
 import type { MessageCache } from '../mail/message-cache'
 import type { ActiveAccount, MailSession } from '../mail/mail-session'
+import { fontStack, type FontChoice } from '@shared/fonts'
 import { getSettings } from '../settings'
 import * as backup from './draft-backup'
 import { buildMime, envelopeRecipients, newMessageId, type OutgoingMessage } from './mime'
-import { htmlToText, sanitizeOutgoingHtml, splitQuote } from './outgoing-html'
+import {
+  FONT_CLASS,
+  htmlToText,
+  sanitizeOutgoingHtml,
+  SIGNATURE_CLASS,
+  splitQuote
+} from './outgoing-html'
 import {
   buildQuote,
   forwardSubject,
@@ -74,6 +81,8 @@ interface ComposeSession {
   original: { folder: string; uid: number; messageId?: string; references: string[] } | null
   quoteHtml: string | null
   quoteUrl: string | null
+  signatureHtml: string | null
+  signatureUrl: string | null
   attachments: Map<number, StoredAttachment>
   nextAttachmentId: number
   fields: ComposeFields
@@ -86,7 +95,14 @@ interface ComposeSession {
   closed: boolean
 }
 
-const EMPTY_FIELDS: ComposeFields = { to: [], cc: [], bcc: [], subject: '', html: '<p></p>' }
+const EMPTY_FIELDS: ComposeFields = {
+  to: [],
+  cc: [],
+  bcc: [],
+  subject: '',
+  html: '<p></p>',
+  includeSignature: true
+}
 
 /** Everything about writing and sending messages. Main process only. */
 export class ComposeService {
@@ -107,11 +123,12 @@ export class ComposeService {
   start(req: ComposeStartRequest): Promise<Result<ComposeInit>> {
     return this.mail.withClient('compose.start', async (client, account) => {
       const settings = await getSettings(account.email)
-      const signature = settings.signatureHtml ? `<p></p>${settings.signatureHtml}` : ''
       const session = this.newSession(account, req.mode)
+      // The signature is shown below the editor and appended at send time.
+      session.signatureHtml = settings.signatureHtml || null
 
       if (req.mode === 'new') {
-        session.fields = { ...EMPTY_FIELDS, to: req.to ?? [], html: `<p></p>${signature}` }
+        session.fields = { ...EMPTY_FIELDS, to: req.to ?? [] }
         return this.toInit(session)
       }
 
@@ -131,8 +148,7 @@ export class ComposeService {
       if (req.mode === 'forward') {
         session.fields = {
           ...EMPTY_FIELDS,
-          subject: forwardSubject(orig.subject),
-          html: `<p></p>${signature}`
+          subject: forwardSubject(orig.subject)
         }
         for (const a of mail.attachments) {
           if (a.related) continue
@@ -144,8 +160,7 @@ export class ComposeService {
           ...EMPTY_FIELDS,
           to,
           cc,
-          subject: replySubject(orig.subject),
-          html: `<p></p>${signature}`
+          subject: replySubject(orig.subject)
         }
       }
       return this.toInit(session)
@@ -183,14 +198,18 @@ export class ComposeService {
         }
       }
 
-      const { body, quote } = await splitQuote(mail.html || mail.textAsHtml || '')
+      const { body, quote, signature } = await splitQuote(mail.html || mail.textAsHtml || '')
       session.quoteHtml = quote
+      // Keep the draft's own signature; if it was removed, offer the current one (unticked).
+      session.signatureHtml =
+        signature ?? ((await getSettings(account.email)).signatureHtml || null)
       session.fields = {
         to: addressList(mail.to),
         cc: addressList(mail.cc),
         bcc: addressList(mail.bcc),
         subject: mail.subject ?? '',
-        html: body || '<p></p>'
+        html: body || '<p></p>',
+        includeSignature: signature !== null
       }
       for (const a of mail.attachments) {
         if (a.related) continue
@@ -373,7 +392,9 @@ export class ComposeService {
     session.draftId = meta.draftId
     session.original = meta.original
     session.quoteHtml = meta.quoteHtml
-    session.fields = meta.fields
+    session.signatureHtml = meta.signatureHtml ?? null
+    // Older backups had the signature inside the text and no includeSignature flag.
+    session.fields = { ...meta.fields, includeSignature: meta.fields.includeSignature ?? false }
     session.serverDraft = meta.serverDraft
     for (const a of meta.attachments) {
       const content = data.attachments.get(a.id)
@@ -410,6 +431,8 @@ export class ComposeService {
       original: null,
       quoteHtml: null,
       quoteUrl: null,
+      signatureHtml: null,
+      signatureUrl: null,
       attachments: new Map(),
       nextAttachmentId: 0,
       fields: { ...EMPTY_FIELDS },
@@ -440,12 +463,22 @@ export class ComposeService {
       const render = await this.cache.renderHtml(s.quoteHtml, false)
       s.quoteUrl = `${MESSAGE_SCHEME}://message/${render.token}`
     }
+    const settings = await getSettings(s.account)
+    if (s.signatureHtml && !s.signatureUrl) {
+      // Shown with the writing font, as the recipient will see it. Embedded images only.
+      const preview = `<div style="${fontStyle(settings.fontFamily, settings.fontSize)}">${s.signatureHtml}</div>`
+      const render = await this.cache.renderHtml(preview, false)
+      s.signatureUrl = `${MESSAGE_SCHEME}://message/${render.token}`
+    }
     return {
       composeId: s.id,
       mode: s.mode,
       fields: s.fields,
       quoteUrl: s.quoteUrl,
-      attachments: listAttachments(s)
+      signatureUrl: s.signatureUrl,
+      attachments: listAttachments(s),
+      fontFamily: fontStack(settings.fontFamily),
+      fontSize: settings.fontSize
     }
   }
 
@@ -500,6 +533,7 @@ export class ComposeService {
         draftId: s.draftId,
         original: s.original,
         quoteHtml: s.quoteHtml,
+        signatureHtml: s.signatureHtml,
         fields: s.fields,
         serverDraft: s.serverDraft,
         attachments: [...s.attachments.values()].map((a) => ({
@@ -557,7 +591,13 @@ export class ComposeService {
   ): Promise<OutgoingMessage> {
     const settings = await getSettings(account.email)
     const domain = domainOf(account.email)
-    const body = await sanitizeOutgoingHtml(`${s.fields.html}${s.quoteHtml ?? ''}`, domain)
+    // The user's text and signature carry the writing font; the quote keeps the original's look.
+    const signature =
+      s.fields.includeSignature && s.signatureHtml
+        ? `<br><div class="${SIGNATURE_CLASS}">${s.signatureHtml}</div>`
+        : ''
+    const written = `<div class="${FONT_CLASS}" style="${fontStyle(settings.fontFamily, settings.fontSize)}">${s.fields.html}${signature}</div>`
+    const body = await sanitizeOutgoingHtml(`${written}${s.quoteHtml ?? ''}`, domain)
     const isReply = s.mode === 'reply' || s.mode === 'replyAll'
     const thread =
       isReply && s.original
@@ -693,4 +733,9 @@ function toOriginal(mail: ParsedMail): OriginalMessage {
     date: mail.date ?? null,
     html: mail.html || mail.textAsHtml || ''
   }
+}
+
+/** Inline CSS for the writing font (values come from the fixed lists in @shared/fonts). */
+function fontStyle(font: FontChoice, size: number): string {
+  return `font-family: ${fontStack(font).replace(/"/g, "'")}; font-size: ${size}px`
 }

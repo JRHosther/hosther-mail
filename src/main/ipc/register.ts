@@ -23,6 +23,11 @@ import type { ContactsService } from '../services/contacts/contacts-service'
 import { suggestRecipients } from '../services/contacts/suggest'
 import { AppError } from '../errors/app-error'
 import { getSettings, saveSettings } from '../services/settings'
+import { MAX_SIGNATURE_IMAGE_BYTES } from '../services/compose/outgoing-html'
+import { FONT_CHOICES, FONT_SIZES, fontStack, TEXT_ZOOM } from '@shared/fonts'
+import { MESSAGE_SCHEME } from '@shared/ipc'
+import type { MessageCache } from '../services/mail/message-cache'
+import { readFile, stat } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
 
 const loginSchema = z.object({
@@ -128,7 +133,8 @@ const fieldsSchema = z.object({
     .string()
     .max(998)
     .transform((s) => s.replace(/[\r\n]+/g, ' ')),
-  html: z.string().max(5 * 1024 * 1024)
+  html: z.string().max(5 * 1024 * 1024),
+  includeSignature: z.boolean()
 })
 const startSchema = z.discriminatedUnion('mode', [
   z.object({
@@ -153,10 +159,41 @@ const removeAttachmentSchema = z.object({
 })
 const settingsSchema = z.object({
   senderName: z.string().max(200),
-  signatureHtml: z.string().max(50_000)
+  signatureHtml: z.string().max(600_000),
+  signatureMode: z.enum(['simple', 'html']),
+  fontFamily: z.enum(FONT_CHOICES),
+  fontSize: z.number().refine((n) => (FONT_SIZES as readonly number[]).includes(n)),
+  textSize: z.enum(['normal', 'large', 'xlarge']),
+  templates: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        name: z.string().max(200),
+        html: z.string().max(40_000)
+      })
+    )
+    .max(50)
+})
+const textSizeSchema = z.enum(['normal', 'large', 'xlarge'])
+const previewSchema = z.object({
+  html: z.string().max(600_000),
+  fontFamily: z.enum(FONT_CHOICES),
+  fontSize: z.number().int().min(8).max(32)
 })
 
-export function registerComposeIpc(compose: ComposeService, session: MailSession): void {
+export function registerComposeIpc(
+  compose: ComposeService,
+  session: MailSession,
+  cache: MessageCache
+): void {
+  handle(IPC.settingsPreview, async (_e, raw) => {
+    const p = previewSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const style = `font-family: ${fontStack(p.data.fontFamily).replace(/"/g, "'")}; font-size: ${p.data.fontSize}px`
+    const render = await cache.renderHtml(`<div style="${style}">${p.data.html}</div>`, false)
+    return { ok: true, data: `${MESSAGE_SCHEME}://message/${render.token}` }
+  })
+
   handle(IPC.composeStart, async (_e, raw) => {
     const parsed = startSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
@@ -232,6 +269,59 @@ export function registerComposeIpc(compose: ComposeService, session: MailSession
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return { ok: true, data: await saveSettings(account.email, parsed.data) }
   })
+
+  handle(IPC.settingsTextSize, async (e, raw) => {
+    const parsed = textSizeSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    e.sender.setZoomFactor(TEXT_ZOOM[parsed.data])
+    return { ok: true, data: null }
+  })
+
+  handle(IPC.settingsPickImage, async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Wybierz obrazek do podpisu',
+      properties: ['openFile'],
+      filters: [{ name: 'Obrazki', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }]
+    }
+    const choice = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    const path = choice.filePaths[0]
+    if (choice.canceled || !path) return { ok: true, data: null }
+    return readSignatureImage(path)
+  })
+}
+
+const IMAGE_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp'
+}
+
+/** Reads a picked logo as a data: URL, checking type (by content) and size. */
+async function readSignatureImage(path: string): Promise<Result<string>> {
+  const type = IMAGE_TYPES[(path.split('.').pop() ?? '').toLowerCase()]
+  if (!type) return { ok: false, code: 'IMAGE_INVALID' }
+  const info = await stat(path).catch(() => null)
+  if (!info || !info.isFile()) return { ok: false, code: 'IMAGE_INVALID' }
+  if (info.size > MAX_SIGNATURE_IMAGE_BYTES) return { ok: false, code: 'IMAGE_TOO_LARGE' }
+  const data = await readFile(path)
+  if (!looksLikeImage(data)) return { ok: false, code: 'IMAGE_INVALID' }
+  return { ok: true, data: `data:${type};base64,${data.toString('base64')}` }
+}
+
+/** Magic numbers of PNG, JPEG, GIF and WebP. */
+function looksLikeImage(b: Buffer): boolean {
+  const hex = b.subarray(0, 12).toString('hex')
+  return (
+    hex.startsWith('89504e47') ||
+    hex.startsWith('ffd8ff') ||
+    hex.startsWith('47494638') ||
+    (hex.startsWith('52494646') && b.subarray(8, 12).toString('ascii') === 'WEBP')
+  )
 }
 
 // ---- organizing: messages, folders, quota -------------------------------------
@@ -412,6 +502,22 @@ export function registerContactsIpc(contacts: ContactsService, session: MailSess
     const p = emailSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return withBook('collected.remove', (s) => s.removeCollected(p.data))
+  })
+
+  handle(IPC.trustedList, () =>
+    withBook('trusted.list', async (s) => (await s.get()).trustedSenders)
+  )
+
+  handle(IPC.trustedAdd, async (_e, raw) => {
+    const p = emailSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('trusted.add', (s) => s.trust(p.data))
+  })
+
+  handle(IPC.trustedRemove, async (_e, raw) => {
+    const p = emailSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('trusted.remove', (s) => s.untrust(p.data))
   })
 
   handle(IPC.collectedPromote, async (_e, raw) => {

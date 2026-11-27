@@ -1,4 +1,5 @@
 import type { Result } from './errors'
+import type { FontChoice, TextSize } from './fonts'
 
 export const IPC = {
   authLogin: 'auth:login',
@@ -39,6 +40,12 @@ export const IPC = {
   composeDropRecovered: 'compose:drop-recovered',
   settingsGet: 'settings:get',
   settingsSet: 'settings:set',
+  settingsPickImage: 'settings:pick-image',
+  settingsPreview: 'settings:preview',
+  settingsTextSize: 'settings:text-size',
+  trustedList: 'trusted:list',
+  trustedAdd: 'trusted:add',
+  trustedRemove: 'trusted:remove',
   supportContact: 'support:contact',
   // main → renderer events
   evtMailChanged: 'evt:mail-changed',
@@ -131,6 +138,8 @@ export interface MessageDetail {
   bodyUrl: string
   /** Number of remote images that were blocked (0 when shown or none) */
   blockedImages: number
+  /** The sender is on the "always show images" list */
+  senderTrusted: boolean
   attachments: AttachmentInfo[]
 }
 
@@ -196,6 +205,8 @@ export interface AddressBook {
   contacts: Contact[]
   groups: ContactGroup[]
   collected: CollectedAddress[]
+  /** Senders whose remote images are always shown (lowercase addresses) */
+  trustedSenders: string[]
 }
 
 /** One suggestion in a recipient field. A group carries all its members' addresses. */
@@ -212,8 +223,10 @@ export interface ComposeFields {
   cc: string[]
   bcc: string[]
   subject: string
-  /** Editor HTML (the user's text only; the quoted original is kept in the main process) */
+  /** Editor HTML (the user's text only; signature and quote are kept in the main process) */
   html: string
+  /** Append the signature (shown below the editor) to this message */
+  includeSignature: boolean
 }
 
 export interface ComposeAttachment {
@@ -228,7 +241,12 @@ export interface ComposeInit {
   fields: ComposeFields
   /** hosther-msg:// URL previewing the quoted original, or null */
   quoteUrl: string | null
+  /** hosther-msg:// URL previewing the signature, or null when there is none */
+  signatureUrl: string | null
   attachments: ComposeAttachment[]
+  /** Writing font for the editor (CSS font-family) and size in px */
+  fontFamily: string
+  fontSize: number
 }
 
 export interface SaveDraftRequest {
@@ -260,9 +278,21 @@ export interface RecoveredDraft {
   savedAt: string
 }
 
+export interface ReplyTemplate {
+  id: string
+  name: string
+  html: string
+}
+
 export interface Settings {
   senderName: string
   signatureHtml: string
+  /** simple: edited in the small editor; html: pasted HTML code (e.g. a designed footer) */
+  signatureMode: 'simple' | 'html'
+  fontFamily: FontChoice
+  fontSize: number
+  textSize: TextSize
+  templates: ReplyTemplate[]
 }
 
 /** Upper limit for a whole outgoing message, attachments included (after encoding). */
@@ -311,6 +341,15 @@ export interface HostherApi {
   settings: {
     get(): Promise<Result<Settings>>
     set(settings: Settings): Promise<Result<Settings>>
+    /** Opens a file picker for a signature image; returns a data: URL (max ~300 KB) or null */
+    pickImage(): Promise<Result<string | null>>
+    /** hosther-msg:// URL showing sanitized HTML (signature preview), with the writing font */
+    previewHtml(html: string, fontFamily: FontChoice, fontSize: number): Promise<Result<string>>
+    /** Applies the text size to the window */
+    applyTextSize(size: TextSize): Promise<Result<null>>
+    trustedSenders(): Promise<Result<string[]>>
+    trustSender(email: string): Promise<Result<string[]>>
+    untrustSender(email: string): Promise<Result<string[]>>
   }
   contacts: {
     list(): Promise<Result<AddressBook>>

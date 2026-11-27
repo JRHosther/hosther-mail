@@ -8,7 +8,7 @@ import { logger } from '../diagnostics/logger'
 
 const MAX_COLLECTED = 2000
 
-const empty = (): AddressBook => ({ contacts: [], groups: [], collected: [] })
+const empty = (): AddressBook => ({ contacts: [], groups: [], collected: [], trustedSenders: [] })
 
 function fileFor(account: string): string {
   // The file name does not reveal the address.
@@ -51,7 +51,10 @@ export class ContactStore {
       return {
         contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
         groups: Array.isArray(parsed.groups) ? parsed.groups : [],
-        collected: Array.isArray(parsed.collected) ? parsed.collected : []
+        collected: Array.isArray(parsed.collected) ? parsed.collected : [],
+        trustedSenders: Array.isArray(parsed.trustedSenders)
+          ? parsed.trustedSenders.filter((x): x is string => typeof x === 'string')
+          : []
       }
     } catch (err) {
       // Never lose the old data: set the unreadable file aside (it may decrypt later),
@@ -161,6 +164,26 @@ export class ContactStore {
       book.collected = byRecency(book.collected).slice(0, MAX_COLLECTED)
     }
     await this.save()
+  }
+
+  async isTrusted(email: string): Promise<boolean> {
+    return (await this.get()).trustedSenders.includes(email.toLowerCase())
+  }
+
+  /** "Zawsze pokazuj obrazki od tego nadawcy". Images only; scripts and links stay blocked. */
+  async trust(email: string): Promise<string[]> {
+    const book = await this.get()
+    const key = email.toLowerCase()
+    if (!book.trustedSenders.includes(key)) book.trustedSenders.push(key)
+    await this.save()
+    return book.trustedSenders
+  }
+
+  async untrust(email: string): Promise<string[]> {
+    const book = await this.get()
+    book.trustedSenders = book.trustedSenders.filter((x) => x !== email.toLowerCase())
+    await this.save()
+    return book.trustedSenders
   }
 
   async removeCollected(email: string): Promise<AddressBook> {

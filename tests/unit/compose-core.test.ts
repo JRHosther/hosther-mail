@@ -145,7 +145,7 @@ describe('splitQuote', () => {
   })
 
   it('returns everything as body when there is no quote', async () => {
-    expect(await splitQuote('<p>x</p>')).toEqual({ body: '<p>x</p>', quote: null })
+    expect(await splitQuote('<p>x</p>')).toEqual({ body: '<p>x</p>', quote: null, signature: null })
   })
 })
 

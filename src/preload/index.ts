@@ -50,7 +50,14 @@ const api: HostherApi = {
   },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
-    set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings)
+    set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings),
+    pickImage: () => ipcRenderer.invoke(IPC.settingsPickImage),
+    previewHtml: (html, fontFamily, fontSize) =>
+      ipcRenderer.invoke(IPC.settingsPreview, { html, fontFamily, fontSize }),
+    applyTextSize: (size) => ipcRenderer.invoke(IPC.settingsTextSize, size),
+    trustedSenders: () => ipcRenderer.invoke(IPC.trustedList),
+    trustSender: (email) => ipcRenderer.invoke(IPC.trustedAdd, email),
+    untrustSender: (email) => ipcRenderer.invoke(IPC.trustedRemove, email)
   },
   contacts: {
     list: () => ipcRenderer.invoke(IPC.contactsList),

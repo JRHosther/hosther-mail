@@ -70,6 +70,13 @@ Format: data — decyzja — powód.
 - **Powód:** Plesk nie przechowuje kontaktów; Roundcube trzyma je we własnej bazie bez API, a dostęp do niej z aplikacji klienckiej jest wykluczony (jak klucze Pleska). Odrzucony „ukryty folder IMAP z vCardami” — myli klientów w webmailu.
 - **Na przyszłość:** model zgodny z vCard (UID dla każdego kontaktu), żeby później dołożyć synchronizację CardDAV razem z serwerem kalendarza bez przerabiania danych.
 
+## 2026-11-27 — M7: personalizacja
+- **Ciemny motyw przeniesiony do etapu wyglądu Hosther** (decyzja właściciela): paleta ciemna projektowana od razu w barwach Hosther. W M7 tylko tokeny kolorów (zmienne CSS) i wielkość tekstu (powiększenie okna).
+- **Podpis poza edytorem** (decyzja właściciela): stopki HTML z tabelkami nie przetrwałyby edytora, więc podpis jest podglądem pod treścią, doklejanym przy wysyłce, z opcją „Dołącz podpis”.
+- **Obrazki w stopce wbudowywane** (decyzja właściciela): obrazki https ze stopki HTML pobierane jednorazowo przy zapisie ustawień (limit ~300 KB, tylko PNG/JPEG/GIF/WebP), żeby odbiorcy widzieli logo bez „Pokaż obrazki”.
+- **Czcionki**: tylko bezpieczne dla odbiorców (bez Calibri — na Macu i telefonach zamienia się na inną).
+- **Zaufani nadawcy**: odblokowują wyłącznie obrazki; adres nadawcy da się podrobić, więc nigdy skrypty ani pomijanie potwierdzenia linków.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

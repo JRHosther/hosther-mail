@@ -72,9 +72,12 @@ if (!app.requestSingleInstanceLock()) {
       new ComposeService(mailSession, cache, (account, recipients) =>
         contacts.storeFor(account).collect(recipients)
       ),
-      mailSession
+      mailSession,
+      cache
     )
     registerContactsIpc(contacts, mailSession)
+    mailSession.isTrustedSender = (account, email) =>
+      account ? contacts.storeFor(account).isTrusted(email) : Promise.resolve(false)
     app.on('web-contents-created', (_e, contents) => attachContextMenu(contents))
     setSpellCheckLanguages()
     createMainWindow()

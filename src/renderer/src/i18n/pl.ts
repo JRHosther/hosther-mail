@@ -57,6 +57,9 @@ export const errorMessages: Record<ErrorCode, string> = {
     'Sprawdź dane kontaktu — potrzebny jest co najmniej jeden poprawny adres e-mail, a telefon może zawierać tylko cyfry, spacje, +, -, ( ).',
   CONTACT_NOT_FOUND: 'Tego kontaktu już nie ma — mógł zostać usunięty. Odśwież listę.',
   GROUP_EXISTS: 'Grupa o takiej nazwie już istnieje — wybierz inną nazwę.',
+  IMAGE_TOO_LARGE:
+    'Ten obrazek jest za duży do podpisu (najwyżej 300 KB) — zmniejsz go albo wybierz mniejszy plik.',
+  IMAGE_INVALID: 'To nie wygląda na obrazek — wybierz plik PNG, JPG, GIF albo WebP.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -181,6 +184,37 @@ export const t = {
   quota: (used: string, limit: string) => `Zajęte ${used} z ${limit}`,
   quotaUsed: (used: string) => `Zajęte ${used}`,
   quotaAlmostFull: 'Skrzynka jest prawie pełna — usuń stare wiadomości albo opróżnij Kosz.',
+  // settings tabs and personalization
+  tabGeneral: 'Ogólne',
+  tabWriting: 'Pisanie',
+  tabTemplates: 'Szablony',
+  tabTrusted: 'Zaufani nadawcy',
+  textSize: 'Wielkość tekstu w programie',
+  textSizes: { normal: 'Normalna', large: 'Duża', xlarge: 'Bardzo duża' } as Record<string, string>,
+  writingFont: 'Czcionka nowych wiadomości',
+  writingSize: 'Rozmiar czcionki',
+  fontPreview: 'Tak będzie wyglądał Twój tekst u odbiorcy.',
+  signatureSimple: 'Prosty podpis',
+  signatureHtml: 'Kod HTML (gotowa stopka)',
+  signatureHtmlHint:
+    'Wklej kod stopki, np. od grafika. Obrazki z internetu zostaną wbudowane w podpis, żeby odbiorcy widzieli je od razu.',
+  signaturePreview: 'Podgląd podpisu',
+  insertImage: 'Wstaw obrazek',
+  includeSignature: 'Dołącz podpis',
+  signatureLabel: 'Podpis',
+  templatesHint: 'Gotowe teksty, które wstawisz w oknie pisania przyciskiem „Wstaw szablon”.',
+  newTemplate: 'Nowy szablon',
+  templateName: 'Nazwa szablonu',
+  templateText: 'Treść szablonu',
+  deleteTemplate: 'Usuń szablon',
+  noTemplates: 'Nie masz jeszcze szablonów.',
+  insertTemplate: 'Wstaw szablon…',
+  trustedHint:
+    'Od tych nadawców obrazki pokazują się od razu. Skrypty są nadal blokowane, a linki nadal wymagają potwierdzenia.',
+  noTrusted: 'Nie ma zaufanych nadawców. Dodasz ich przyciskiem przy zablokowanych obrazkach.',
+  removeTrusted: 'Usuń',
+  alwaysShowFrom: (email: string) => `Zawsze pokazuj od ${email}`,
+  imagesFromTrusted: 'Obrazki od tego nadawcy są zawsze pokazywane.',
   // contacts
   contacts: 'Kontakty',
   mail: 'Poczta',
