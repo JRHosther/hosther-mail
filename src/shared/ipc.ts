@@ -67,12 +67,16 @@ export interface ListMessagesRequest {
   folder: string
   /** Load messages older than this UID (for "load older"); omit for the newest page */
   beforeUid?: number
+  /** Only messages matching this phrase (sender, recipients, subject, body) */
+  query?: string
 }
 
 export interface MessagePage {
   folder: string
   messages: MessageSummary[]
   hasMore: boolean
+  /** The search phrase these results belong to, if any */
+  query?: string
 }
 
 export interface MessageRef {

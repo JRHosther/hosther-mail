@@ -5,6 +5,7 @@ import { IPC } from '@shared/ipc'
 import { logger } from '../services/diagnostics/logger'
 import type { ComposeService } from '../services/compose/compose-service'
 import type { MailSession } from '../services/mail/mail-session'
+import { normalizeQuery } from '../services/mail/search-query'
 import { getSettings, saveSettings } from '../services/settings'
 import { isTrustedRendererUrl } from '../window'
 
@@ -16,7 +17,11 @@ const loginSchema = z.object({
 const folderSchema = z.string().min(1).max(1000)
 const uidSchema = z.number().int().positive()
 
-const listSchema = z.object({ folder: folderSchema, beforeUid: uidSchema.optional() })
+const listSchema = z.object({
+  folder: folderSchema,
+  beforeUid: uidSchema.optional(),
+  query: z.string().max(1000).optional()
+})
 const refSchema = z.object({ folder: folderSchema, uid: uidSchema })
 const saveSchema = refSchema.extend({ attachmentId: z.number().int().min(0).max(10_000) })
 
@@ -51,7 +56,11 @@ export function registerIpc(session: MailSession): void {
   handle(IPC.mailListMessages, async (_e, raw) => {
     const parsed = listSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
-    return session.listMessages(parsed.data.folder, parsed.data.beforeUid)
+    const { folder, beforeUid, query } = parsed.data
+    if (query === undefined) return session.listMessages(folder, beforeUid)
+    const phrase = normalizeQuery(query)
+    if (!phrase) return { ok: true, data: { folder, messages: [], hasMore: false, query } }
+    return session.listMessages(folder, beforeUid, phrase)
   })
 
   handle(IPC.mailOpenMessage, async (_e, raw) => {

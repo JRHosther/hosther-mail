@@ -135,6 +135,13 @@ export const t = {
   insertLink: 'Wstaw link',
   removeLink: 'Usuń link',
   invalidLink: 'Wpisz adres zaczynający się od https:// lub adres e-mail.',
+  // search
+  searchIn: (folder: string) => `Szukaj w: ${folder}`,
+  searching: 'Szukam…',
+  resultsFor: (q: string) => `Wyniki dla „${q}”`,
+  clearSearch: 'Wyczyść',
+  noResults: (folder: string) =>
+    `Nic nie znaleziono w folderze ${folder} — sprawdź pisownię albo poszukaj w innym folderze.`,
   // settings
   settings: 'Ustawienia',
   senderName: 'Imię i nazwisko (widoczne dla odbiorców)',

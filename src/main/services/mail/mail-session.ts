@@ -159,8 +159,10 @@ export class MailSession {
     return this.withClient('listFolders', (c) => listFolders(c))
   }
 
-  listMessages(folder: string, beforeUid?: number): Promise<Result<MessagePage>> {
-    return this.withClient('listMessages', (c) => listMessages(c, folder, beforeUid))
+  listMessages(folder: string, beforeUid?: number, query?: string): Promise<Result<MessagePage>> {
+    return this.withClient(query ? 'search' : 'listMessages', (c) =>
+      listMessages(c, folder, beforeUid, query)
+    )
   }
 
   openMessage(ref: MessageRef): Promise<Result<MessageDetail>> {

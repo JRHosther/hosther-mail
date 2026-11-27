@@ -48,6 +48,11 @@ Format: data — decyzja — powód.
 - **Sprawdzanie pisowni i menu pod prawym przyciskiem** (Wytnij / Kopiuj / Wklej + podpowiedzi pisowni) — bez tego wklejanie myszką nie działa, co dla nietechnicznych użytkowników jest barierą.
 - **Wyszukiwanie przeniesione do M4.**
 
+## 2026-11-27 — M4: wyszukiwanie
+- **Decyzja:** wyszukiwanie po stronie serwera (IMAP SEARCH: nadawca, odbiorcy, temat, treść) tylko w bieżącym folderze, uruchamiane automatycznie po 0,8 s przerwy w pisaniu (od 2 znaków) albo od razu po Enter. Wyniki po 50, jak zwykła lista.
+- **Powód:** wybór właściciela (wariant „automatycznie”). Plesk domyślnie nie ma indeksu pełnotekstowego, więc szukanie przy każdym klawiszu obciążałoby serwer; nieaktualne wyniki są odrzucane.
+- **Bezpieczeństwo:** fraza oczyszczana ze znaków sterujących i ograniczona do 200 znaków; skrzynka otwierana tylko do odczytu.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

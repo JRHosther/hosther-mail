@@ -24,6 +24,13 @@ interface Props {
 }
 
 const INBOX = 'INBOX'
+const SEARCH_DELAY_MS = 800
+
+/** The phrase to search for, or '' when too short (at least 2 characters). */
+function normalizeSearch(text: string): string {
+  const q = text.replace(/\s+/g, ' ').trim()
+  return q.length >= 2 ? q : ''
+}
 
 export function Mailbox({ email, onLoggedOut }: Props) {
   const [folders, setFolders] = useState<FolderInfo[] | null>(null)
@@ -40,6 +47,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [connection, setConnection] = useState<ConnectionState>('online')
   // Bumped whenever the server reports a change or the user clicks "Odśwież".
   const [tick, setTick] = useState(0)
+  // What is typed in the search box, and the phrase actually searched (after a short pause).
+  const [searchText, setSearchText] = useState('')
+  const [query, setQuery] = useState('')
   const openRequest = useRef(0)
   const [compose, setCompose] = useState<{ init: ComposeInit; existing: boolean } | null>(null)
   const [composeError, setComposeError] = useState<ErrorCode>()
@@ -85,7 +95,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
 
   useEffect(() => {
     let live = true
-    void window.hosther.mail.listMessages({ folder }).then((res) => {
+    void window.hosther.mail.listMessages({ folder, query: query || undefined }).then((res) => {
       if (!live) return
       setRefreshing(false)
       if (!res.ok) {
@@ -98,7 +108,28 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     return () => {
       live = false
     }
-  }, [folder, tick, endsSession])
+  }, [folder, query, tick, endsSession])
+
+  // Search automatically once the user pauses typing.
+  useEffect(() => {
+    const phrase = normalizeSearch(searchText)
+    if (phrase === query) return
+    const timer = setTimeout(() => {
+      setQuery(phrase)
+      setList(null)
+      setListError(undefined)
+    }, SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [searchText, query])
+
+  function clearSearch() {
+    setSearchText('')
+    if (query) {
+      setQuery('')
+      setList(null)
+      setListError(undefined)
+    }
+  }
 
   // Messages left unsaved after a crash or while offline.
   useEffect(() => {
@@ -164,6 +195,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     setComposeError(undefined)
     openRequest.current++
     setFolder(path)
+    // A search belongs to one folder.
+    setSearchText('')
+    setQuery('')
     setList(null)
     setListError(undefined)
     setSelected(null)
@@ -181,16 +215,20 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     const oldest = list?.messages.at(-1)?.uid
     if (!oldest) return
     setLoadingMore(true)
-    const res = await window.hosther.mail.listMessages({ folder, beforeUid: oldest })
+    const res = await window.hosther.mail.listMessages({
+      folder,
+      beforeUid: oldest,
+      query: query || undefined
+    })
     setLoadingMore(false)
     if (!res.ok) {
       if (!endsSession(res.code)) setListError(res.code)
       return
     }
     setList((prev) =>
-      prev && prev.folder === res.data.folder
+      prev && prev.folder === res.data.folder && (prev.query ?? '') === (res.data.query ?? '')
         ? {
-            folder: prev.folder,
+            ...prev,
             messages: [...prev.messages, ...res.data.messages.filter((m) => m.uid < oldest)],
             hasMore: res.data.hasMore
           }
@@ -314,13 +352,50 @@ export function Mailbox({ email, onLoggedOut }: Props) {
               {refreshing ? t.refreshing : t.refresh}
             </button>
           </div>
+          <div className="search-row">
+            <input
+              type="search"
+              aria-label={t.searchIn(folderName)}
+              placeholder={t.searchIn(folderName)}
+              value={searchText}
+              maxLength={200}
+              spellCheck={false}
+              onChange={(e) => setSearchText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') clearSearch()
+                if (e.key === 'Enter') {
+                  // Enter searches at once, without waiting for the pause.
+                  const phrase = normalizeSearch(searchText)
+                  if (phrase !== query) {
+                    setQuery(phrase)
+                    setList(null)
+                    setListError(undefined)
+                  }
+                }
+              }}
+            />
+            {query && (
+              <div className="search-info">
+                <span>{t.resultsFor(query)}</span>
+                <button type="button" className="link-button" onClick={clearSearch}>
+                  {t.clearSearch}
+                </button>
+              </div>
+            )}
+          </div>
           {listError && (
             <p className="error" role="alert">
               {errorMessages[listError]}
             </p>
           )}
-          {list === null && !listError && <p className="muted pad">{t.loading}</p>}
-          {list?.messages.length === 0 && <p className="muted pad">{t.emptyFolder}</p>}
+          {list === null && !listError && (
+            <p className="muted pad" role="status">
+              {query ? t.searching : t.loading}
+            </p>
+          )}
+          {list?.messages.length === 0 && (
+            <p className="muted pad">{query ? t.noResults(folderName) : t.emptyFolder}</p>
+          )}
           {list && list.messages.length > 0 && (
             <MessageList
               messages={list.messages}

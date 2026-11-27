@@ -1,5 +1,19 @@
 # Status projektu
 
+## 2026-11-27 — M4: wyszukiwanie (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- Pole „Szukaj w: <folder>” nad listą; szukanie po 0,8 s przerwy w pisaniu (od 2 znaków) albo od razu po Enter; nagłówek „Wyniki dla …” z przyciskiem „Wyczyść”; Esc czyści; zmiana folderu czyści wyszukiwanie.
+- Serwer szuka w nadawcy, odbiorcach, temacie i treści (IMAP SEARCH, tylko do odczytu); wyniki po 50 z „Wczytaj starsze”; wyniki nie mieszają się ze zwykłą listą; nowa poczta odświeża wyniki.
+- Testy: 109 jednostkowych (m.in. oczyszczanie frazy, kryteria wyszukiwania, scalanie wyników) + scenariusz interfejsu w trybie produkcyjnym i deweloperskim (jedno zapytanie przy pisaniu, polskie znaki, brak wyników, Enter, Esc, zmiana folderu) — bez błędów konsoli.
+
+### Lista kontrolna testu na żywo (M4)
+1. Wpisz fragment tematu znanego maila — po chwili widać go w wynikach.
+2. Szukanie po adresie nadawcy i po słowie z treści maila.
+3. Polskie znaki (np. „faktura” vs „fakturę”, „gęślą”).
+4. Fraza, której nie ma — komunikat „Nic nie znaleziono…”.
+5. Wyczyść / Esc / zmiana folderu przywracają zwykłą listę; kliknięcie wyniku otwiera maila.
+
 ## 2026-11-27 — M3: pisanie i wysyłanie — **zamknięty**
 
 ### Zrobione
@@ -74,4 +88,4 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M4: wyszukiwanie (przeniesione z M3).
+Po M4: kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.

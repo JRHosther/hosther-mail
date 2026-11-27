@@ -3,6 +3,7 @@ import type { FolderInfo, MessagePage, MessageSummary } from '@shared/ipc'
 import { AppError } from '../../errors/app-error'
 import type { ServerInfo } from '../server-resolver'
 import { buildFolderList } from './folders'
+import { buildSearchCriteria } from './search-query'
 
 export const PAGE_SIZE = 50
 /** Messages larger than this are not downloaded for display. */
@@ -29,24 +30,27 @@ export async function listFolders(client: ImapFlow): Promise<FolderInfo[]> {
 }
 
 /**
- * Lists one page of messages, newest first. The folder is opened read-only
- * (EXAMINE), so listing never changes flags on the server.
+ * Lists one page of messages, newest first, optionally only those matching a
+ * search phrase. The folder is opened read-only (EXAMINE), so listing and
+ * searching never change flags on the server.
  */
 export async function listMessages(
   client: ImapFlow,
   folder: string,
-  beforeUid?: number
+  beforeUid?: number,
+  query?: string
 ): Promise<MessagePage> {
   const lock = await client.getMailboxLock(folder, { readOnly: true, acquireTimeout: LOCK_TIMEOUT })
   try {
     if (!client.mailbox || client.mailbox.exists === 0) {
-      return { folder, messages: [], hasMore: false }
+      return { folder, messages: [], hasMore: false, query }
     }
-    let uids = (await client.search({ all: true }, { uid: true })) || []
+    const criteria = query ? buildSearchCriteria(query) : { all: true }
+    let uids = (await client.search(criteria, { uid: true })) || []
     uids.sort((a, b) => a - b)
     if (beforeUid !== undefined) uids = uids.filter((u) => u < beforeUid)
     const page = uids.slice(-PAGE_SIZE)
-    if (page.length === 0) return { folder, messages: [], hasMore: false }
+    if (page.length === 0) return { folder, messages: [], hasMore: false, query }
 
     const messages: MessageSummary[] = []
     for await (const msg of client.fetch(
@@ -65,7 +69,7 @@ export async function listMessages(
       })
     }
     messages.sort((a, b) => b.uid - a.uid)
-    return { folder, messages, hasMore: uids.length > page.length }
+    return { folder, messages, hasMore: uids.length > page.length, query }
   } finally {
     lock.release()
   }
