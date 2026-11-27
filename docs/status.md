@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-27 — M3: pisanie i wysyłanie (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M3: pisanie i wysyłanie — **zamknięty**
 
 ### Zrobione
 - Okno pisania w miejscu podglądu: Do / DW / UDW jako „kafelki” z walidacją, Temat, edytor TipTap (pogrubienie, kursywa, podkreślenie, listy, link — tylko http/https/mailto).
@@ -13,8 +13,9 @@
 - Testy: 100 jednostkowych (m.in. budowa MIME z polskimi znakami, Bcc tylko w kopii, odbiorcy odpowiedzi, cytaty, błędy SMTP, zapomniany załącznik, bezpieczne usuwanie szkiców) + smoke e2e + scenariusz interfejsu z udawanym API (pisanie, walidacja, autozapis, Cofnij, wysyłka, odpowiedź, ustawienia) — bez błędów konsoli przy produkcyjnym CSP.
 
 ### Do zrobienia, żeby zamknąć M3
-- [ ] Test na żywo na skrzynce deweloperskiej (lista kontrolna poniżej). Wysyłka tylko na adresy, które kontroluje właściciel.
-- [ ] Sprawdzić w Plesku limit rozmiaru wiadomości (Narzędzia i ustawienia → Ustawienia serwera poczty) i porównać z 25 MB w aplikacji.
+- [x] Naprawiony błąd: w trybie deweloperskim „Wyślij” nic nie robił (zniszczona kopia edytora po podwójnym renderze StrictMode) — commit 32dd23e; scenariusz interfejsu sprawdzany teraz w obu trybach.
+- [x] Test na żywo na skrzynce deweloperskiej: wszystkie 9 punktów działają (2026-11-27).
+- [ ] (przeniesione do otwartych spraw) Sprawdzić w Plesku limit rozmiaru wiadomości (Narzędzia i ustawienia → Ustawienia serwera poczty) i porównać z 25 MB w aplikacji.
 
 ### Lista kontrolna testu na żywo (M3)
 1. Ustawienia: wpisz imię i nazwisko oraz podpis.
@@ -69,6 +70,8 @@
 - Bundle renderera ~570 kB (niezminifikowany) — do sprawdzenia przy konfiguracji instalatora.
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
+- Limit rozmiaru wiadomości w Plesku (Narzędzia i ustawienia → Ustawienia serwera poczty) do porównania z 25 MB w aplikacji.
+- Log w trybie `npm run dev` u właściciela trafia tylko do terminala, nie do pliku `%APPDATA%Hosther Maillogsmain.log` (przy `electron .` plik się zapisuje). Do naprawy przed etapem „Napisz do supportu” (dołączanie diagnostyki).
 
 ## Następny kamień milowy (propozycja)
 M4: wyszukiwanie (przeniesione z M3).
