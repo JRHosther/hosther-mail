@@ -147,7 +147,7 @@
 
 ## Otwarte sprawy
 - Czy pilotaż obejmuje macOS? (na razie założenie: tylko Windows)
-- Adres supportu (`MAIN_VITE_SUPPORT_EMAIL`) i format diagnostyki.
+- Adres supportu ustalony (2026-11-27): **biuro@hosther.pl** (mailto). Format diagnostyki — do ustalenia przy etapie supportu.
 - Bundle renderera ~570 kB (niezminifikowany) — do sprawdzenia przy konfiguracji instalatora.
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
@@ -155,6 +155,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-Dalej (decyzja właściciela 2026-11-27): M6 kontakty (książka adresowa, grupy, zbieranie adresów, podpowiadanie przy pisaniu — **bez importu/eksportu**), M7 personalizacja; potem kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
+M5–M7 zamknięte. Kolejne kandydaty (stan na 2026-11-27): support z diagnostyką (adres biuro@hosther.pl), panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
-Po etapach technicznych: **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
+Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
