@@ -55,6 +55,7 @@ Format: data — decyzja — powód.
 
 ## 2026-11-27 — Zakres ulepszeń poczty (wzorowany na Roundcube)
 - **Decyzja (właściciel):** M5 porządkowanie poczty, M6 kontakty, M7 personalizacja; kalendarz później.
+- **M6 bez importu/eksportu kontaktów** (vCard/CSV, Outlook) — decyzja właściciela z 2026-11-27: niepotrzebne w pilotażu.
 - **Bierzemy:** foldery, kontakty, stopka HTML z logo, domyślna czcionka i rozmiar, motyw jasny/ciemny i wielkość tekstu, „zawsze pokazuj obrazki od nadawcy”, szablony odpowiedzi, zajętość skrzynki.
 - **Pomijamy:** „Foldery specjalne” (rozpoznawane automatycznie; ręczna zmiana psuje Wysłane/Kosz), „Ustawienia serwera” (zasada zero konfiguracji serwera).
 - **Później:** zmiana hasła (przez backend Hosther), filtry, PGP — poza MVP wg CLAUDE.md.

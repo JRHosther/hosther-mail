@@ -111,6 +111,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-Dalej (decyzja właściciela 2026-11-27): M6 kontakty, M7 personalizacja; potem kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
+Dalej (decyzja właściciela 2026-11-27): M6 kontakty (książka adresowa, grupy, zbieranie adresów, podpowiadanie przy pisaniu — **bez importu/eksportu**), M7 personalizacja; potem kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
 
 Po etapach technicznych: **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
