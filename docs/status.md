@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-27 — M7: personalizacja (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M7: personalizacja — **zamknięty**
 
 ### Zrobione
 - Ustawienia w czterech zakładkach: Ogólne, Pisanie, Szablony, Zaufani nadawcy.
@@ -12,6 +12,8 @@
 - Zaufani nadawcy: „Zawsze pokazuj od …” na pasku zablokowanych obrazków; lista z usuwaniem w Ustawieniach; zaszyfrowana razem z kontaktami.
 - Szablony odpowiedzi: tworzenie w Ustawieniach, „Wstaw szablon…” w oknie pisania.
 - Testy: 148 jednostkowych (m.in. wbudowywanie i odrzucanie obrazków w stopce, oczyszczanie stopki z tabelkami, rozdzielanie podpisu w szkicach, walidacja ustawień, zaufani nadawcy) + scenariusze interfejsu (personalizacja, pisanie, kontakty, porządkowanie, wyszukiwanie) w trybie produkcyjnym i deweloperskim — bez błędów konsoli.
+
+### Test na żywo (2026-11-27): wszystkie 7 punktów działa
 
 ### Lista kontrolna testu na żywo (M7)
 1. Ustawienia → Ogólne: „Duża” wielkość tekstu — całe okno się powiększa i zostaje po ponownym uruchomieniu.
