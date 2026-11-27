@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-27 — M8: support z diagnostyką (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M8: support z diagnostyką — **zamknięty**
 
 ### Zrobione
 - „Napisz do supportu Hosther” (górny pasek, ekran logowania, a także przy każdym komunikacie błędu i powiadomieniu, które odsyła do supportu) przygotowuje diagnostykę: najpierw okienko „Sprawdzamy połączenie…”, najwyżej ok. 10 s.
@@ -10,6 +10,8 @@
 - Prywatność: bez haseł (usuwane dwukrotnie), bez treści maili; adresy innych osób zamaskowane (`j***@f***.pl`), zostaje adres konta i supportu; ścieżki z nazwą użytkownika Windows zamienione na `~`.
 - Adres supportu wpisany w program na stałe; ustawienie `MAIN_VITE_SUPPORT_EMAIL` usunięte z `.env.example` (w swoim `.env` możesz je skasować, nie przeszkadza).
 - Testy: 158 jednostkowych (nowe: maskowanie adresów, brak hasła, ukrywanie ścieżek także w zapisie JSON — test wyłapał ten błąd, skład raportu i podsumowania) + scenariusze interfejsu (support: zalogowany / skrzynka nie działa / ekran logowania; regresja pisania, wyszukiwania, porządkowania, kontaktów, personalizacji) w trybie produkcyjnym i deweloperskim — bez błędów konsoli. Prawdziwe sprawdzanie połączenia nie było uruchamiane przez asystenta (wymaga Twojego logowania) — sprawdzi je test na żywo.
+
+### Test na żywo (2026-11-27): wszystkie 4 punkty działają
 
 ### Lista kontrolna testu na żywo (M8)
 1. Zalogowany: „Napisz do supportu Hosther” na górnym pasku — po kilku sekundach okno pisania do biuro@hosther.pl z załącznikiem; „Zobacz, co wysyłamy” pokazuje raport: oba sprawdzenia „działa”, zapełnienie, brak hasła.
@@ -172,6 +174,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M5–M7 zamknięte, M8 (support) czeka na test na żywo. Kolejny kandydat (stan na 2026-11-27): panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
+M5–M8 zamknięte. Kolejny kandydat (stan na 2026-11-27): panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
 Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
