@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
-import type { ConnectionState, FolderInfo, MessageDetail, MessagePage } from '@shared/ipc'
+import type {
+  ComposeInit,
+  ComposeStartRequest,
+  ConnectionState,
+  FolderInfo,
+  MessageDetail,
+  MessagePage,
+  RecoveredDraft
+} from '@shared/ipc'
+import { ComposeView, type ComposeHandle, type ComposeOutcome } from '../components/ComposeView'
 import { FolderList } from '../components/FolderList'
 import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
+import { SettingsDialog } from '../components/SettingsDialog'
 import { SupportButton } from '../components/SupportButton'
 import { errorMessages, t } from '../i18n/pl'
 import { mergeFirstPage } from '../merge-page'
@@ -31,6 +41,12 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   // Bumped whenever the server reports a change or the user clicks "Odśwież".
   const [tick, setTick] = useState(0)
   const openRequest = useRef(0)
+  const [compose, setCompose] = useState<{ init: ComposeInit; existing: boolean } | null>(null)
+  const [composeError, setComposeError] = useState<ErrorCode>()
+  const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
+  const [toast, setToast] = useState<string | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const composeRef = useRef<ComposeHandle>(null)
 
   /** Returns true when the error ended the session (the caller should stop). */
   const endsSession = useCallback(
@@ -84,8 +100,68 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     }
   }, [folder, tick, endsSession])
 
-  function selectFolder(path: string) {
+  // Messages left unsaved after a crash or while offline.
+  useEffect(() => {
+    let live = true
+    void window.hosther.compose.listRecovered().then((res) => {
+      if (live && res.ok) setRecovered(res.data)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = setTimeout(() => setToast(null), 5000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  /** Saves and closes an open composer before the right pane shows something else. */
+  async function leaveComposer() {
+    await composeRef.current?.saveAndClose()
+  }
+
+  async function startCompose(req: ComposeStartRequest) {
+    await leaveComposer()
+    setComposeError(undefined)
+    const res = await window.hosther.compose.start(req)
+    if (res.ok) setCompose({ init: res.data, existing: false })
+    else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
+  async function openDraft(uid: number) {
+    await leaveComposer()
+    openRequest.current++
+    setSelected(uid)
+    setComposeError(undefined)
+    const res = await window.hosther.compose.openDraft({ folder, uid })
+    if (res.ok) setCompose({ init: res.data, existing: true })
+    else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
+  async function restoreRecovered(backupId: string) {
+    await leaveComposer()
+    const res = await window.hosther.compose.restore(backupId)
+    setRecovered((list) => list.filter((r) => r.backupId !== backupId))
+    if (res.ok) setCompose({ init: res.data, existing: true })
+    else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
+  async function dropRecovered(backupId: string) {
+    await window.hosther.compose.dropRecovered(backupId)
+    setRecovered((list) => list.filter((r) => r.backupId !== backupId))
+  }
+
+  const onComposeClosed = useCallback((outcome: ComposeOutcome) => {
+    setCompose(null)
+    if (outcome.kind === 'sent') setToast(outcome.savedToSent ? t.sent : t.sentNoCopy)
+  }, [])
+
+  async function selectFolder(path: string) {
     if (path === folder) return
+    await leaveComposer()
+    setComposeError(undefined)
     openRequest.current++
     setFolder(path)
     setList(null)
@@ -123,6 +199,12 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   }
 
   async function openMessage(uid: number) {
+    if (currentFolder?.special === 'drafts') {
+      await openDraft(uid)
+      return
+    }
+    await leaveComposer()
+    setComposeError(undefined)
     const request = ++openRequest.current
     setSelected(uid)
     setDetail(null)
@@ -171,19 +253,30 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   }
 
   async function logout() {
+    await leaveComposer()
     await window.hosther.auth.logout()
     onLoggedOut()
   }
 
-  const folderName =
-    folders?.find((f) => f.path === folder)?.name ?? (folder === INBOX ? 'Odebrane' : folder)
+  const currentFolder = folders?.find((f) => f.path === folder)
+  const folderName = currentFolder?.name ?? (folder === INBOX ? 'Odebrane' : folder)
 
   return (
     <div className="shell">
       <header className="topbar">
         <div className="brand">{t.appName}</div>
+        <button
+          type="button"
+          className="primary-inline"
+          onClick={() => void startCompose({ mode: 'new' })}
+        >
+          {t.compose}
+        </button>
         <div className="account">{email}</div>
         <SupportButton />
+        <button type="button" onClick={() => setShowSettings(true)}>
+          {t.settings}
+        </button>
         <button type="button" onClick={logout}>
           {t.logout}
         </button>
@@ -195,8 +288,24 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         </div>
       )}
 
+      {recovered[0] && !compose && (
+        <div className="recovered-banner" role="status">
+          <span>{t.recovered(recovered[0].subject)}</span>
+          <button
+            type="button"
+            className="primary-inline"
+            onClick={() => void restoreRecovered(recovered[0]!.backupId)}
+          >
+            {t.openRecovered}
+          </button>
+          <button type="button" onClick={() => void dropRecovered(recovered[0]!.backupId)}>
+            {t.discard}
+          </button>
+        </div>
+      )}
+
       <div className="panes">
-        <FolderList folders={folders} current={folder} onSelect={selectFolder} />
+        <FolderList folders={folders} current={folder} onSelect={(p) => void selectFolder(p)} />
 
         <section className="list-pane">
           <div className="list-header">
@@ -224,15 +333,43 @@ export function Mailbox({ email, onLoggedOut }: Props) {
           )}
         </section>
 
-        <MessageView
-          detail={detail}
-          loading={opening}
-          error={detailError}
-          saveError={saveError}
-          onShowImages={() => void showImages()}
-          onSaveAttachment={(id) => void saveAttachment(id)}
-        />
+        {compose ? (
+          <ComposeView
+            key={compose.init.composeId}
+            ref={composeRef}
+            init={compose.init}
+            existing={compose.existing}
+            onClosed={onComposeClosed}
+            endsSession={endsSession}
+          />
+        ) : composeError ? (
+          <section className="reader">
+            <p className="error" role="alert">
+              {errorMessages[composeError]}
+            </p>
+          </section>
+        ) : (
+          <MessageView
+            detail={detail}
+            loading={opening}
+            error={detailError}
+            saveError={saveError}
+            onShowImages={() => void showImages()}
+            onSaveAttachment={(id) => void saveAttachment(id)}
+            onReply={(mode) =>
+              detail && void startCompose({ mode, ref: { folder: detail.folder, uid: detail.uid } })
+            }
+          />
+        )}
       </div>
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+
+      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
     </div>
   )
 }

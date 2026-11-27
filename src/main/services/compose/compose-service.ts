@@ -1,0 +1,690 @@
+import { dialog, net, type BrowserWindow } from 'electron'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
+import type { ImapFlow } from 'imapflow'
+import type { AddressObject, ParsedMail } from 'mailparser'
+import type { Result } from '@shared/errors'
+import {
+  MAX_SEND_BYTES,
+  MESSAGE_SCHEME,
+  type Address,
+  type ComposeAttachment,
+  type ComposeFields,
+  type ComposeInit,
+  type ComposeMode,
+  type ComposeStartRequest,
+  type DraftSaveResult,
+  type MessageRef,
+  type RecoveredDraft,
+  type SendResult
+} from '@shared/ipc'
+import { AppError } from '../../errors/app-error'
+import { mapSmtpError } from '../../errors/map-smtp-error'
+import { logger } from '../diagnostics/logger'
+import { safeFilename } from '../mail/filename'
+import {
+  addFlags,
+  appendMessage,
+  deleteDraftVersion,
+  fetchMessageSource,
+  findSpecialFolder
+} from '../mail/imap-client'
+import type { MessageCache } from '../mail/message-cache'
+import type { ActiveAccount, MailSession } from '../mail/mail-session'
+import { getSettings } from '../settings'
+import * as backup from './draft-backup'
+import { buildMime, envelopeRecipients, newMessageId, type OutgoingMessage } from './mime'
+import { htmlToText, sanitizeOutgoingHtml, splitQuote } from './outgoing-html'
+import {
+  buildQuote,
+  forwardSubject,
+  replyRecipients,
+  replySubject,
+  threadHeaders,
+  type OriginalMessage
+} from './reply'
+import { sendRaw } from './smtp'
+
+const SERVER_SYNC_INTERVAL_MS = 30_000
+/** base64 grows attachments by about a third; keep room for headers and body. */
+const ENCODING_OVERHEAD = 1.37
+const BODY_RESERVE = 512 * 1024
+
+interface StoredAttachment {
+  id: number
+  filename: string
+  contentType?: string
+  content: Buffer
+}
+
+interface ServerDraft {
+  folder: string
+  uid: number
+  uidValidity: string | null
+  /** The draft the user opened from the Drafts folder (may lack our header). */
+  openedByUser: boolean
+}
+
+interface ComposeSession {
+  id: string
+  account: string
+  mode: ComposeMode
+  draftId: string
+  original: { folder: string; uid: number; messageId?: string; references: string[] } | null
+  quoteHtml: string | null
+  quoteUrl: string | null
+  attachments: Map<number, StoredAttachment>
+  nextAttachmentId: number
+  fields: ComposeFields
+  serverDraft: ServerDraft | null
+  lastSyncedHash: string | null
+  lastSyncAt: number
+  syncTimer: NodeJS.Timeout | null
+  /** Serializes operations on one session (save, send, discard). */
+  queue: Promise<unknown>
+  closed: boolean
+}
+
+const EMPTY_FIELDS: ComposeFields = { to: [], cc: [], bcc: [], subject: '', html: '<p></p>' }
+
+/** Everything about writing and sending messages. Main process only. */
+export class ComposeService {
+  private sessions = new Map<string, ComposeSession>()
+
+  constructor(
+    private readonly mail: MailSession,
+    private readonly cache: MessageCache
+  ) {
+    mail.onLogout(() => this.reset())
+  }
+
+  // ---- starting --------------------------------------------------------------
+
+  start(req: ComposeStartRequest): Promise<Result<ComposeInit>> {
+    return this.mail.withClient('compose.start', async (client, account) => {
+      const settings = await getSettings(account.email)
+      const signature = settings.signatureHtml ? `<p></p>${settings.signatureHtml}` : ''
+      const session = this.newSession(account, req.mode)
+
+      if (req.mode === 'new') {
+        session.fields = { ...EMPTY_FIELDS, html: `<p></p>${signature}` }
+        return this.toInit(session)
+      }
+
+      const mail = await this.mail.getOrFetch(client, req.ref)
+      const orig = toOriginal(mail)
+      const quoteSource = await sanitizeOutgoingHtml(orig.html, domainOf(account.email), {
+        images: 'keep'
+      })
+      session.quoteHtml = buildQuote(req.mode, orig, quoteSource.html)
+      session.original = {
+        folder: req.ref.folder,
+        uid: req.ref.uid,
+        messageId: orig.messageId,
+        references: orig.references
+      }
+
+      if (req.mode === 'forward') {
+        session.fields = {
+          ...EMPTY_FIELDS,
+          subject: forwardSubject(orig.subject),
+          html: `<p></p>${signature}`
+        }
+        for (const a of mail.attachments) {
+          if (a.related) continue
+          this.addBuffer(session, safeFilename(a.filename), a.contentType, a.content)
+        }
+      } else {
+        const { to, cc } = replyRecipients(orig, account.email, req.mode === 'replyAll')
+        session.fields = {
+          ...EMPTY_FIELDS,
+          to,
+          cc,
+          subject: replySubject(orig.subject),
+          html: `<p></p>${signature}`
+        }
+      }
+      return this.toInit(session)
+    })
+  }
+
+  /** Opens a message from the Drafts folder for editing. */
+  openDraft(ref: MessageRef): Promise<Result<ComposeInit>> {
+    return this.mail.withClient('compose.openDraft', async (client, account) => {
+      // Always fresh from the server: the draft may have been edited elsewhere.
+      const { source, uidValidity } = await fetchMessageSource(client, ref.folder, ref.uid)
+      const { simpleParser } = await import('mailparser')
+      const mail = await simpleParser(source)
+
+      const header = (name: string) => {
+        const v = mail.headers.get(name)
+        return typeof v === 'string' ? v.trim() : ''
+      }
+      const modeHeader = header('x-hosther-mode')
+      const mode: ComposeMode = ['reply', 'replyAll', 'forward'].includes(modeHeader)
+        ? (modeHeader as ComposeMode)
+        : 'new'
+      const session = this.newSession(account, mode)
+      const ourId = header('x-hosther-draft-id')
+      if (/^[a-f0-9-]{36}$/.test(ourId)) session.draftId = ourId
+
+      const replyFolder = header('x-hosther-reply-folder')
+      const replyUid = Number(header('x-hosther-reply-uid'))
+      if (replyFolder && Number.isInteger(replyUid) && replyUid > 0) {
+        session.original = {
+          folder: decodeURIComponent(replyFolder),
+          uid: replyUid,
+          messageId: mail.inReplyTo,
+          references: toList(mail.references).filter((r) => r !== mail.inReplyTo)
+        }
+      }
+
+      const { body, quote } = await splitQuote(mail.html || mail.textAsHtml || '')
+      session.quoteHtml = quote
+      session.fields = {
+        to: addressList(mail.to),
+        cc: addressList(mail.cc),
+        bcc: addressList(mail.bcc),
+        subject: mail.subject ?? '',
+        html: body || '<p></p>'
+      }
+      for (const a of mail.attachments) {
+        if (a.related) continue
+        this.addBuffer(session, safeFilename(a.filename), a.contentType, a.content)
+      }
+      session.serverDraft = { folder: ref.folder, uid: ref.uid, uidValidity, openedByUser: true }
+      session.lastSyncedHash = hashOf(session)
+      session.lastSyncAt = Date.now()
+      return this.toInit(session)
+    })
+  }
+
+  // ---- attachments -----------------------------------------------------------
+
+  async addFiles(
+    composeId: string,
+    win: BrowserWindow | null
+  ): Promise<Result<ComposeAttachment[]>> {
+    const options: Electron.OpenDialogOptions = {
+      title: 'Dołącz pliki',
+      properties: ['openFile', 'multiSelections']
+    }
+    const choice = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    if (choice.canceled) {
+      const s = this.sessions.get(composeId)
+      return s ? { ok: true, data: listAttachments(s) } : { ok: false, code: 'COMPOSE_EXPIRED' }
+    }
+    return this.addPaths(composeId, choice.filePaths)
+  }
+
+  addPaths(composeId: string, paths: string[]): Promise<Result<ComposeAttachment[]>> {
+    return this.withSession(composeId, 'compose.addPaths', async (s) => {
+      for (const path of paths) {
+        let size: number
+        try {
+          const info = await stat(path)
+          if (!info.isFile()) throw new AppError('ATTACHMENT_READ_FAILED')
+          size = info.size
+        } catch (err) {
+          if (err instanceof AppError) throw err
+          throw new AppError('ATTACHMENT_READ_FAILED')
+        }
+        if (estimatedSize(s) + size * ENCODING_OVERHEAD > MAX_SEND_BYTES) {
+          throw new AppError('ATTACHMENT_TOO_LARGE')
+        }
+        let content: Buffer
+        try {
+          content = await readFile(path)
+        } catch {
+          throw new AppError('ATTACHMENT_READ_FAILED')
+        }
+        const att = this.addBuffer(s, safeFilename(basename(path)), undefined, content)
+        await backup
+          .writeAttachment(s.id, att.id, content)
+          .catch((err) => logger.warn('attachment backup failed', err))
+      }
+      await this.writeBackup(s)
+      return listAttachments(s)
+    })
+  }
+
+  removeAttachment(composeId: string, id: number): Promise<Result<ComposeAttachment[]>> {
+    return this.withSession(composeId, 'compose.removeAttachment', async (s) => {
+      s.attachments.delete(id)
+      await backup.removeAttachment(s.id, id)
+      await this.writeBackup(s)
+      return listAttachments(s)
+    })
+  }
+
+  // ---- drafts ------------------------------------------------------------------
+
+  saveDraft(
+    composeId: string,
+    fields: ComposeFields,
+    force: boolean
+  ): Promise<Result<DraftSaveResult>> {
+    return this.withSession(composeId, 'compose.saveDraft', async (s) => {
+      s.fields = fields
+      await this.writeBackup(s)
+      const due = Date.now() - s.lastSyncAt >= SERVER_SYNC_INTERVAL_MS
+      let onServer = s.lastSyncedHash === hashOf(s)
+      if (!onServer && (force || due)) {
+        onServer = await this.syncToServer(s)
+      } else if (!onServer) {
+        this.scheduleSync(s)
+      }
+      return { savedAt: new Date().toISOString(), onServer }
+    })
+  }
+
+  async discard(composeId: string): Promise<Result<null>> {
+    const s = this.sessions.get(composeId)
+    if (!s) return { ok: true, data: null }
+    // Wait for a save in progress, then close locally first: discarding must work offline too.
+    await s.queue
+    this.close(s)
+    await backup.removeBackup(s.id).catch((err) => logger.warn('removing backup failed', err))
+    const draft = s.serverDraft
+    if (draft) {
+      const res = await this.mail.withClient('compose.discard', (c) =>
+        deleteDraftVersion(c, draft, s.draftId, draft.openedByUser)
+      )
+      if (res.ok) this.mail.notifyChanged(draft.folder)
+      else logger.warn('server draft not removed on discard', { code: res.code })
+    }
+    logger.info('draft discarded')
+    return { ok: true, data: null }
+  }
+
+  // ---- sending -----------------------------------------------------------------
+
+  send(composeId: string, fields: ComposeFields): Promise<Result<SendResult>> {
+    return this.withSession(composeId, 'compose.send', async (s, client, account) => {
+      s.fields = fields
+      if (fields.to.length + fields.cc.length + fields.bcc.length === 0) {
+        throw new AppError('NO_RECIPIENTS')
+      }
+      const msg = await this.buildOutgoing(s, account, false)
+      const raw = await buildMime(msg, false)
+      if (raw.length > MAX_SEND_BYTES) throw new AppError('SEND_TOO_LARGE')
+
+      try {
+        await sendRaw(
+          account.server,
+          { user: account.email, pass: account.password },
+          { from: account.email, to: envelopeRecipients(msg) },
+          raw
+        )
+      } catch (err) {
+        const code = mapSmtpError(err, net.isOnline())
+        logger.warn('smtp send failed', { code }, err)
+        throw new AppError(code)
+      }
+      logger.info('message sent', { recipients: envelopeRecipients(msg).length, size: raw.length })
+      this.close(s)
+
+      // The message is out. Everything below is best effort and must not report failure.
+      const savedToSent = await this.saveSentCopy(client, msg)
+      await this.flagOriginal(client, s)
+      if (s.serverDraft) {
+        const draft = s.serverDraft
+        await deleteDraftVersion(client, draft, s.draftId, draft.openedByUser)
+          .then(() => this.mail.notifyChanged(draft.folder))
+          .catch((err) => logger.warn('deleting sent draft failed', err))
+      }
+      await backup.removeBackup(s.id).catch(() => undefined)
+      return { savedToSent }
+    })
+  }
+
+  // ---- recovery ------------------------------------------------------------------
+
+  async listRecovered(): Promise<Result<RecoveredDraft[]>> {
+    const account = this.mail.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const list = await backup.listBackups(account.email)
+    return {
+      ok: true,
+      data: list
+        .filter((m) => !this.sessions.has(m.composeId))
+        .map((m) => ({ backupId: m.composeId, subject: m.fields.subject, savedAt: m.savedAt }))
+    }
+  }
+
+  async restore(backupId: string): Promise<Result<ComposeInit>> {
+    const account = this.mail.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const data = await backup.readBackup(backupId).catch(() => null)
+    if (!data || data.meta.account.toLowerCase() !== account.email.toLowerCase()) {
+      return { ok: false, code: 'COMPOSE_EXPIRED' }
+    }
+    const { meta } = data
+    const session = this.newSession(account, meta.mode, meta.composeId)
+    session.draftId = meta.draftId
+    session.original = meta.original
+    session.quoteHtml = meta.quoteHtml
+    session.fields = meta.fields
+    session.serverDraft = meta.serverDraft
+    for (const a of meta.attachments) {
+      const content = data.attachments.get(a.id)
+      if (!content) continue
+      session.attachments.set(a.id, {
+        id: a.id,
+        filename: a.filename,
+        contentType: a.contentType,
+        content
+      })
+      session.nextAttachmentId = Math.max(session.nextAttachmentId, a.id + 1)
+    }
+    return { ok: true, data: await this.toInit(session) }
+  }
+
+  async dropRecovered(backupId: string): Promise<Result<null>> {
+    if (this.sessions.has(backupId)) return { ok: false, code: 'UNKNOWN' }
+    await backup.removeBackup(backupId)
+    return { ok: true, data: null }
+  }
+
+  // ---- internals -----------------------------------------------------------------
+
+  private newSession(
+    account: ActiveAccount,
+    mode: ComposeMode,
+    id: string = randomUUID()
+  ): ComposeSession {
+    const s: ComposeSession = {
+      id,
+      account: account.email,
+      mode,
+      draftId: randomUUID(),
+      original: null,
+      quoteHtml: null,
+      quoteUrl: null,
+      attachments: new Map(),
+      nextAttachmentId: 0,
+      fields: { ...EMPTY_FIELDS },
+      serverDraft: null,
+      lastSyncedHash: null,
+      lastSyncAt: 0,
+      syncTimer: null,
+      queue: Promise.resolve(),
+      closed: false
+    }
+    this.sessions.set(id, s)
+    return s
+  }
+
+  private addBuffer(
+    s: ComposeSession,
+    filename: string,
+    contentType: string | undefined,
+    content: Buffer
+  ): StoredAttachment {
+    const att = { id: s.nextAttachmentId++, filename, contentType, content }
+    s.attachments.set(att.id, att)
+    return att
+  }
+
+  private async toInit(s: ComposeSession): Promise<ComposeInit> {
+    if (s.quoteHtml && !s.quoteUrl) {
+      const render = await this.cache.renderHtml(s.quoteHtml, false)
+      s.quoteUrl = `${MESSAGE_SCHEME}://message/${render.token}`
+    }
+    return {
+      composeId: s.id,
+      mode: s.mode,
+      fields: s.fields,
+      quoteUrl: s.quoteUrl,
+      attachments: listAttachments(s)
+    }
+  }
+
+  /** Runs fn on an open session, one operation at a time, with the IMAP connection. */
+  private withSession<T>(
+    composeId: string,
+    op: string,
+    fn: (s: ComposeSession, client: ImapFlow, account: ActiveAccount) => Promise<T>
+  ): Promise<Result<T>> {
+    const s = this.sessions.get(composeId)
+    if (!s || s.closed) return Promise.resolve({ ok: false, code: 'COMPOSE_EXPIRED' })
+    const run = s.queue.then(() =>
+      s.closed
+        ? ({ ok: false, code: 'COMPOSE_EXPIRED' } as Result<T>)
+        : this.mail.withClient(op, (client, account) => fn(s, client, account))
+    )
+    s.queue = run.catch(() => undefined)
+    return run
+  }
+
+  private close(s: ComposeSession): void {
+    s.closed = true
+    if (s.syncTimer) clearTimeout(s.syncTimer)
+    s.syncTimer = null
+    this.sessions.delete(s.id)
+  }
+
+  private reset(): void {
+    for (const s of this.sessions.values()) {
+      if (s.syncTimer) clearTimeout(s.syncTimer)
+      s.closed = true
+    }
+    this.sessions.clear()
+  }
+
+  private scheduleSync(s: ComposeSession): void {
+    if (s.syncTimer) return
+    const wait = Math.max(1000, SERVER_SYNC_INTERVAL_MS - (Date.now() - s.lastSyncAt))
+    s.syncTimer = setTimeout(() => {
+      s.syncTimer = null
+      if (s.closed) return
+      void this.withSession(s.id, 'compose.syncTimer', (session) => this.syncToServer(session))
+    }, wait)
+  }
+
+  private async writeBackup(s: ComposeSession): Promise<void> {
+    await backup
+      .writeMeta({
+        composeId: s.id,
+        account: s.account,
+        mode: s.mode,
+        draftId: s.draftId,
+        original: s.original,
+        quoteHtml: s.quoteHtml,
+        fields: s.fields,
+        serverDraft: s.serverDraft,
+        attachments: [...s.attachments.values()].map((a) => ({
+          id: a.id,
+          filename: a.filename,
+          contentType: a.contentType,
+          size: a.content.length
+        })),
+        savedAt: new Date().toISOString()
+      })
+      .catch((err) => logger.warn('draft backup failed', err))
+  }
+
+  /** Uploads the current version to Drafts and removes the previous one. */
+  private async syncToServer(s: ComposeSession): Promise<boolean> {
+    const hash = hashOf(s)
+    if (hash === s.lastSyncedHash) return true
+    const result = await this.mail.withClient('compose.syncDraft', async (client, account) => {
+      const folder = await findSpecialFolder(client, 'drafts')
+      if (!folder) {
+        logger.warn('no Drafts folder on server; draft kept locally only')
+        return false
+      }
+      const msg = await this.buildOutgoing(s, account, true)
+      const raw = await buildMime(msg, true)
+      const appended = await appendMessage(client, folder, raw, ['\\Draft', '\\Seen'])
+      const previous = s.serverDraft
+      s.serverDraft = appended.uid
+        ? { folder, uid: appended.uid, uidValidity: appended.uidValidity, openedByUser: false }
+        : null
+      if (previous) {
+        await deleteDraftVersion(client, previous, s.draftId, previous.openedByUser).catch((err) =>
+          logger.warn('deleting previous draft version failed', err)
+        )
+      }
+      s.lastSyncedHash = hash
+      s.lastSyncAt = Date.now()
+      this.mail.notifyChanged(folder)
+      return true
+    })
+    if (!result.ok) {
+      logger.info('draft kept locally (server sync failed)', { code: result.code })
+      s.lastSyncAt = Date.now()
+      this.scheduleSync(s)
+      return false
+    }
+    if (result.data) await backup.removeBackup(s.id).catch(() => undefined)
+    return result.data
+  }
+
+  private async buildOutgoing(
+    s: ComposeSession,
+    account: ActiveAccount,
+    asDraft: boolean
+  ): Promise<OutgoingMessage> {
+    const settings = await getSettings(account.email)
+    const domain = domainOf(account.email)
+    const body = await sanitizeOutgoingHtml(`${s.fields.html}${s.quoteHtml ?? ''}`, domain)
+    const isReply = s.mode === 'reply' || s.mode === 'replyAll'
+    const thread =
+      isReply && s.original
+        ? threadHeaders({
+            messageId: s.original.messageId,
+            references: s.original.references,
+            subject: '',
+            from: [],
+            replyTo: [],
+            to: [],
+            cc: [],
+            date: null,
+            html: ''
+          })
+        : { references: [] as string[] }
+
+    const headers: Record<string, string> = {}
+    if (asDraft) {
+      headers['X-Hosther-Draft-Id'] = s.draftId
+      headers['X-Hosther-Mode'] = s.mode
+      if (s.original) {
+        headers['X-Hosther-Reply-Folder'] = encodeURIComponent(s.original.folder)
+        headers['X-Hosther-Reply-Uid'] = String(s.original.uid)
+      }
+    }
+
+    return {
+      from: { name: settings.senderName, address: account.email },
+      to: s.fields.to,
+      cc: s.fields.cc,
+      bcc: s.fields.bcc,
+      subject: s.fields.subject,
+      html: body.html,
+      text: await htmlToText(body.html),
+      inReplyTo: 'inReplyTo' in thread ? thread.inReplyTo : undefined,
+      references: thread.references,
+      attachments: [...s.attachments.values()].map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        content: a.content
+      })),
+      inline: body.inline,
+      headers,
+      messageId: newMessageId(account.email),
+      date: new Date()
+    }
+  }
+
+  private async saveSentCopy(client: ImapFlow, msg: OutgoingMessage): Promise<boolean> {
+    try {
+      const folder = await findSpecialFolder(client, 'sent')
+      if (!folder) {
+        logger.warn('no Sent folder on server; sent copy not saved')
+        return false
+      }
+      await appendMessage(client, folder, await buildMime(msg, true), ['\\Seen'])
+      this.mail.notifyChanged(folder)
+      return true
+    } catch (err) {
+      logger.warn('saving sent copy failed', err)
+      return false
+    }
+  }
+
+  private async flagOriginal(client: ImapFlow, s: ComposeSession): Promise<void> {
+    if (!s.original || s.mode === 'new') return
+    const flag = s.mode === 'forward' ? '$Forwarded' : '\\Answered'
+    try {
+      await addFlags(client, s.original.folder, s.original.uid, [flag])
+      this.mail.notifyChanged(s.original.folder)
+    } catch (err) {
+      logger.warn('flagging original failed', err)
+    }
+  }
+}
+
+// ---- helpers -----------------------------------------------------------------------
+
+function domainOf(email: string): string {
+  return email.split('@')[1] || 'hosther.mail'
+}
+
+function listAttachments(s: ComposeSession): ComposeAttachment[] {
+  return [...s.attachments.values()].map((a) => ({
+    id: a.id,
+    filename: a.filename,
+    size: a.content.length
+  }))
+}
+
+function estimatedSize(s: ComposeSession): number {
+  let total = BODY_RESERVE
+  for (const a of s.attachments.values()) total += a.content.length * ENCODING_OVERHEAD
+  return total
+}
+
+function hashOf(s: ComposeSession): string {
+  const h = createHash('sha256')
+  h.update(JSON.stringify(s.fields))
+  h.update(s.quoteHtml ?? '')
+  for (const a of s.attachments.values()) h.update(`|${a.id}:${a.content.length}`)
+  return h.digest('hex')
+}
+
+function toList(v: string | string[] | undefined): string[] {
+  if (!v) return []
+  return Array.isArray(v) ? v : v.split(/\s+/).filter(Boolean)
+}
+
+function toAddress(v: { name?: string; address?: string }): Address {
+  return { name: v.name ?? '', address: v.address ?? '' }
+}
+
+function addresses(field: AddressObject | AddressObject[] | undefined): Address[] {
+  if (!field) return []
+  const list = Array.isArray(field) ? field : [field]
+  return list.flatMap((o) => o.value.map(toAddress)).filter((a) => a.address)
+}
+
+function addressList(field: AddressObject | AddressObject[] | undefined): string[] {
+  return addresses(field).map((a) => a.address)
+}
+
+function toOriginal(mail: ParsedMail): OriginalMessage {
+  return {
+    messageId: mail.messageId,
+    references: toList(mail.references),
+    subject: mail.subject ?? '',
+    from: addresses(mail.from),
+    replyTo: addresses(mail.replyTo),
+    to: addresses(mail.to),
+    cc: addresses(mail.cc),
+    date: mail.date ?? null,
+    html: mail.html || mail.textAsHtml || ''
+  }
+}

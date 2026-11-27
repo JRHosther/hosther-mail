@@ -10,6 +10,7 @@ interface Props {
   saveError?: ErrorCode
   onShowImages(): void
   onSaveAttachment(id: number): void
+  onReply(mode: 'reply' | 'replyAll' | 'forward'): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
@@ -32,6 +33,17 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
 
   return (
     <section className="reader">
+      <div className="reader-actions">
+        <button type="button" onClick={() => actions.onReply('reply')}>
+          {t.reply}
+        </button>
+        <button type="button" onClick={() => actions.onReply('replyAll')}>
+          {t.replyAll}
+        </button>
+        <button type="button" onClick={() => actions.onReply('forward')}>
+          {t.forward}
+        </button>
+      </div>
       <header className="reader-header">
         <h2>{detail.subject || t.noSubject}</h2>
         <dl>

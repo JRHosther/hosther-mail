@@ -79,7 +79,7 @@ export async function fetchMessageSource(
   client: ImapFlow,
   folder: string,
   uid: number
-): Promise<{ source: Buffer; seen: boolean }> {
+): Promise<{ source: Buffer; seen: boolean; uidValidity: string | null }> {
   const lock = await client.getMailboxLock(folder, { readOnly: true, acquireTimeout: LOCK_TIMEOUT })
   try {
     const meta = await client.fetchOne(
@@ -91,7 +91,11 @@ export async function fetchMessageSource(
     if ((meta.size ?? 0) > MAX_MESSAGE_BYTES) throw new AppError('MESSAGE_TOO_LARGE')
     const full = await client.fetchOne(String(uid), { uid: true, source: true }, { uid: true })
     if (!full || !full.source) throw new AppError('MESSAGE_NOT_FOUND')
-    return { source: full.source, seen: meta.flags?.has('\\Seen') ?? false }
+    return {
+      source: full.source,
+      seen: meta.flags?.has('\\Seen') ?? false,
+      uidValidity: client.mailbox ? String(client.mailbox.uidValidity) : null
+    }
   } finally {
     lock.release()
   }
@@ -99,9 +103,82 @@ export async function fetchMessageSource(
 
 /** Sets the \Seen flag. This is a write operation (approved for M2). */
 export async function markSeen(client: ImapFlow, folder: string, uid: number): Promise<void> {
+  await addFlags(client, folder, uid, ['\\Seen'])
+}
+
+/** Adds flags to one message, e.g. \Answered after a reply (approved for M3). */
+export async function addFlags(
+  client: ImapFlow,
+  folder: string,
+  uid: number,
+  flags: string[]
+): Promise<void> {
   const lock = await client.getMailboxLock(folder, { acquireTimeout: LOCK_TIMEOUT })
   try {
-    await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true })
+    await client.messageFlagsAdd(String(uid), flags, { uid: true })
+  } finally {
+    lock.release()
+  }
+}
+
+/** Path of a special folder (Sent, Drafts...) or null when the server has none. */
+export async function findSpecialFolder(
+  client: ImapFlow,
+  kind: 'sent' | 'drafts'
+): Promise<string | null> {
+  const folders = buildFolderList(await client.list(), client.namespace?.prefix ?? '')
+  return folders.find((f) => f.special === kind)?.path ?? null
+}
+
+export interface AppendedMessage {
+  folder: string
+  uid: number | null
+  uidValidity: string | null
+}
+
+/** Uploads a raw message to a folder (Sent copy, draft version). */
+export async function appendMessage(
+  client: ImapFlow,
+  folder: string,
+  raw: Buffer,
+  flags: string[]
+): Promise<AppendedMessage> {
+  const res = await client.append(folder, raw, flags, new Date())
+  return {
+    folder,
+    uid: res && res.uid ? res.uid : null,
+    uidValidity: res && res.uidValidity !== undefined ? String(res.uidValidity) : null
+  }
+}
+
+/**
+ * Deletes one earlier draft version, only when it is safe:
+ * - the server supports UIDPLUS (otherwise EXPUNGE would remove every \Deleted message),
+ * - the folder's UIDVALIDITY still matches (the UID still means the same message),
+ * - and the message is ours (carries our draft id) or is the draft the user opened.
+ * Returns true when the message was deleted.
+ */
+export async function deleteDraftVersion(
+  client: ImapFlow,
+  target: { folder: string; uid: number; uidValidity: string | null },
+  draftId: string,
+  openedByUser: boolean
+): Promise<boolean> {
+  if (!client.capabilities.has('UIDPLUS')) return false
+  const lock = await client.getMailboxLock(target.folder, { acquireTimeout: LOCK_TIMEOUT })
+  try {
+    const current = client.mailbox ? String(client.mailbox.uidValidity) : null
+    if (target.uidValidity && current !== target.uidValidity) return false
+    if (!openedByUser) {
+      const msg = await client.fetchOne(
+        String(target.uid),
+        { uid: true, headers: ['x-hosther-draft-id'] },
+        { uid: true }
+      )
+      const header = msg && msg.headers ? msg.headers.toString('utf8') : ''
+      if (!header.toLowerCase().includes(draftId.toLowerCase())) return false
+    }
+    return await client.messageDelete(String(target.uid), { uid: true })
   } finally {
     lock.release()
   }

@@ -46,7 +46,9 @@ describe('StaticServerResolver', () => {
   it('resolves known domains to TLS port 993', async () => {
     expect(await resolver.resolve('jan@firma.pl')).toEqual({
       imapHost: 'srv1.hosther.pl',
-      imapPort: 993
+      imapPort: 993,
+      smtpHost: 'srv1.hosther.pl',
+      smtpPort: 465
     })
   })
 

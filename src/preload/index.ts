@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC, type ConnectionState, type HostherApi } from '@shared/ipc'
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -23,6 +23,29 @@ const api: HostherApi = {
     onChanged: (cb) => subscribe<string>(IPC.evtMailChanged, cb),
     onConnection: (cb) => subscribe<ConnectionState>(IPC.evtConnection, cb),
     onSessionExpired: (cb) => subscribe<void>(IPC.evtSessionExpired, () => cb())
+  },
+  compose: {
+    start: (req) => ipcRenderer.invoke(IPC.composeStart, req),
+    openDraft: (ref) => ipcRenderer.invoke(IPC.composeOpenDraft, ref),
+    addFiles: (composeId) => ipcRenderer.invoke(IPC.composeAddFiles, composeId),
+    // Dropped files: only their paths cross the bridge, the main process reads them.
+    addDroppedFiles: (composeId, files) =>
+      ipcRenderer.invoke(IPC.composeAddPaths, {
+        composeId,
+        paths: files.map((f) => webUtils.getPathForFile(f)).filter(Boolean)
+      }),
+    removeAttachment: (composeId, id) =>
+      ipcRenderer.invoke(IPC.composeRemoveAttachment, { composeId, id }),
+    saveDraft: (req) => ipcRenderer.invoke(IPC.composeSaveDraft, req),
+    discard: (composeId) => ipcRenderer.invoke(IPC.composeDiscard, composeId),
+    send: (req) => ipcRenderer.invoke(IPC.composeSend, req),
+    listRecovered: () => ipcRenderer.invoke(IPC.composeListRecovered),
+    restore: (backupId) => ipcRenderer.invoke(IPC.composeRestore, backupId),
+    dropRecovered: (backupId) => ipcRenderer.invoke(IPC.composeDropRecovered, backupId)
+  },
+  settings: {
+    get: () => ipcRenderer.invoke(IPC.settingsGet),
+    set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings)
   },
   support: {
     contact: () => ipcRenderer.invoke(IPC.supportContact)

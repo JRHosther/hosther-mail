@@ -1,0 +1,444 @@
+import type { Editor } from '@tiptap/react'
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type DragEvent
+} from 'react'
+import { mentionsAttachment } from '@shared/attachment-hint'
+import type { ErrorCode } from '@shared/errors'
+import type { ComposeAttachment, ComposeFields, ComposeInit } from '@shared/ipc'
+import { formatSize } from '../format'
+import { errorMessages, t } from '../i18n/pl'
+import { isValidEmail } from '../recipients'
+import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
+import { RecipientInput } from './RecipientInput'
+import { RichEditor } from './RichEditor'
+
+export type ComposeOutcome =
+  { kind: 'sent'; savedToSent: boolean } | { kind: 'saved' } | { kind: 'discarded' }
+
+export interface ComposeHandle {
+  /** Saves the message to Drafts (if anything was written) and closes the composer. */
+  saveAndClose(): Promise<void>
+}
+
+interface Props {
+  init: ComposeInit
+  /** True when the message already exists as a draft (opened from Drafts or recovered). */
+  existing: boolean
+  onClosed(outcome: ComposeOutcome): void
+  /** Returns true when the error ended the session (the composer should stop). */
+  endsSession(code: ErrorCode): boolean
+}
+
+const AUTOSAVE_DELAY_MS = 1500
+const UNDO_SECONDS = 5
+const savedTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' })
+
+type Phase = 'editing' | 'countdown' | 'sending'
+
+export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView(
+  { init, existing, onClosed, endsSession },
+  ref
+) {
+  const { composeId } = init
+  const [to, setTo] = useState(init.fields.to)
+  const [cc, setCc] = useState(init.fields.cc)
+  const [bcc, setBcc] = useState(init.fields.bcc)
+  const [showCcBcc, setShowCcBcc] = useState(init.fields.cc.length + init.fields.bcc.length > 0)
+  const [subject, setSubject] = useState(init.fields.subject)
+  const [attachments, setAttachments] = useState<ComposeAttachment[]>(init.attachments)
+  const [quoteOpen, setQuoteOpen] = useState(init.mode === 'forward')
+  const [status, setStatus] = useState<string>('')
+  const [error, setError] = useState<ErrorCode>()
+  const [phase, setPhase] = useState<Phase>('editing')
+  const [countdown, setCountdown] = useState(UNDO_SECONDS)
+  const [confirm, setConfirm] = useState<(ConfirmRequest & { resolve(v: boolean): void }) | null>(
+    null
+  )
+  const [dragOver, setDragOver] = useState(false)
+
+  const editorRef = useRef<Editor | null>(null)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const dirty = useRef(false)
+  const closed = useRef(false)
+  const mounted = useRef(false)
+  // Latest values for timers and imperative calls.
+  const latest = useRef({ to, cc, bcc, subject })
+  latest.current = { to, cc, bcc, subject }
+
+  const busy = phase !== 'editing'
+
+  const collectFields = useCallback((): ComposeFields => {
+    const { to: t1, cc: c1, bcc: b1, subject: s1 } = latest.current
+    // Drafts may be saved with half-typed addresses: keep only valid ones there.
+    return {
+      to: t1.filter(isValidEmail),
+      cc: c1.filter(isValidEmail),
+      bcc: b1.filter(isValidEmail),
+      subject: s1,
+      html: editorRef.current?.getHTML() ?? init.fields.html
+    }
+  }, [init.fields.html])
+
+  const save = useCallback(
+    async (force: boolean) => {
+      if (closed.current) return
+      const res = await window.hosther.compose.saveDraft({
+        composeId,
+        fields: collectFields(),
+        force
+      })
+      if (res.ok) {
+        setStatus(
+          res.data.onServer
+            ? t.savedAt(savedTime.format(new Date(res.data.savedAt)))
+            : t.savedLocally
+        )
+      } else {
+        endsSession(res.code)
+      }
+    },
+    [composeId, collectFields, endsSession]
+  )
+
+  const scheduleSave = useCallback(() => {
+    dirty.current = true
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      saveTimer.current = null
+      void save(false)
+    }, AUTOSAVE_DELAY_MS)
+  }, [save])
+
+  // Header fields changed → autosave (not on the first render).
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true
+      return
+    }
+    scheduleSave()
+  }, [to, cc, bcc, subject, scheduleSave])
+
+  useEffect(
+    () => () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      if (countdownTimer.current) clearInterval(countdownTimer.current)
+    },
+    []
+  )
+
+  const saveAndClose = useCallback(async () => {
+    if (closed.current) return
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    if (countdownTimer.current) clearInterval(countdownTimer.current)
+    if (!dirty.current && !existing) {
+      // Nothing was written: leave no empty draft behind.
+      closed.current = true
+      await window.hosther.compose.discard(composeId)
+      onClosed({ kind: 'discarded' })
+      return
+    }
+    if (dirty.current) await save(true)
+    closed.current = true
+    onClosed({ kind: 'saved' })
+  }, [composeId, existing, onClosed, save])
+
+  useImperativeHandle(ref, () => ({ saveAndClose }), [saveAndClose])
+
+  function ask(req: ConfirmRequest): Promise<boolean> {
+    return new Promise((resolve) => setConfirm({ ...req, resolve }))
+  }
+
+  async function discard() {
+    if (dirty.current || existing) {
+      const yes = await ask({ message: t.confirmDiscard, confirmLabel: t.discard, danger: true })
+      if (!yes) return
+    }
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    closed.current = true
+    await window.hosther.compose.discard(composeId)
+    onClosed({ kind: 'discarded' })
+  }
+
+  async function addFiles() {
+    setError(undefined)
+    const res = await window.hosther.compose.addFiles(composeId)
+    applyAttachments(res)
+  }
+
+  async function onDrop(e: DragEvent) {
+    e.preventDefault()
+    setDragOver(false)
+    if (busy) return
+    const files = Array.from(e.dataTransfer.files)
+    if (files.length === 0) return
+    setError(undefined)
+    applyAttachments(await window.hosther.compose.addDroppedFiles(composeId, files))
+  }
+
+  async function removeAttachment(id: number) {
+    applyAttachments(await window.hosther.compose.removeAttachment(composeId, id))
+  }
+
+  function applyAttachments(
+    res: Awaited<ReturnType<typeof window.hosther.compose.removeAttachment>>
+  ) {
+    if (res.ok) {
+      setAttachments(res.data)
+      scheduleSave()
+    } else if (!endsSession(res.code)) {
+      setError(res.code)
+    }
+  }
+
+  async function startSend() {
+    setError(undefined)
+    const all = [...to, ...cc, ...bcc]
+    if (all.length === 0) {
+      setError('NO_RECIPIENTS')
+      return
+    }
+    if (all.some((a) => !isValidEmail(a))) {
+      setError('INVALID_RECIPIENT')
+      return
+    }
+    if (!subject.trim()) {
+      const yes = await ask({ message: t.confirmNoSubject, confirmLabel: t.send })
+      if (!yes) return
+    }
+    const text = editorRef.current?.getText() ?? ''
+    if (attachments.length === 0 && mentionsAttachment(`${subject}\n${text}`)) {
+      const yes = await ask({
+        message: t.confirmForgotAttachment,
+        confirmLabel: t.sendAnyway,
+        cancelLabel: t.addAttachment
+      })
+      if (!yes) return
+    }
+
+    // "Cofnij" window: nothing leaves the computer until the countdown ends.
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    setPhase('countdown')
+    setCountdown(UNDO_SECONDS)
+    let left = UNDO_SECONDS
+    countdownTimer.current = setInterval(() => {
+      left -= 1
+      setCountdown(left)
+      if (left <= 0) {
+        if (countdownTimer.current) clearInterval(countdownTimer.current)
+        countdownTimer.current = null
+        void doSend()
+      }
+    }, 1000)
+  }
+
+  function undoSend() {
+    if (countdownTimer.current) clearInterval(countdownTimer.current)
+    countdownTimer.current = null
+    setPhase('editing')
+    scheduleSave()
+  }
+
+  async function doSend() {
+    setPhase('sending')
+    const fields = { ...collectFields(), to, cc, bcc }
+    const res = await window.hosther.compose.send({ composeId, fields })
+    if (res.ok) {
+      closed.current = true
+      onClosed({ kind: 'sent', savedToSent: res.data.savedToSent })
+      return
+    }
+    setPhase('editing')
+    if (!endsSession(res.code)) setError(res.code)
+  }
+
+  const title =
+    subject.trim() ||
+    (init.mode === 'forward' ? t.forward : init.mode === 'new' ? t.newMessage : t.reply)
+
+  return (
+    <section
+      className="composer"
+      aria-label={t.newMessage}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          setDragOver(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragOver(false)
+      }}
+      onDrop={(e) => void onDrop(e)}
+    >
+      <div className="composer-body">
+        <h2 className="composer-title">{title}</h2>
+
+        <div className="composer-fields">
+          <div className="field-with-toggle">
+            <RecipientInput
+              id="compose-to"
+              label={t.to}
+              value={to}
+              disabled={busy}
+              autoFocus={to.length === 0}
+              onChange={setTo}
+            />
+            {!showCcBcc && (
+              <button type="button" className="link-button" onClick={() => setShowCcBcc(true)}>
+                {t.showCcBcc}
+              </button>
+            )}
+          </div>
+          {showCcBcc && (
+            <>
+              <RecipientInput
+                id="compose-cc"
+                label={t.cc}
+                value={cc}
+                disabled={busy}
+                onChange={setCc}
+              />
+              <RecipientInput
+                id="compose-bcc"
+                label={t.bcc}
+                value={bcc}
+                disabled={busy}
+                onChange={setBcc}
+              />
+            </>
+          )}
+          <div className="field-row">
+            <label htmlFor="compose-subject">{t.subject}</label>
+            <input
+              id="compose-subject"
+              type="text"
+              value={subject}
+              disabled={busy}
+              maxLength={998}
+              autoFocus={to.length > 0 && !subject}
+              onChange={(e) => setSubject(e.target.value)}
+              onKeyDown={(e) => {
+                // Tab / Enter from the subject: start typing at the top, above the signature.
+                if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') {
+                  e.preventDefault()
+                  editorRef.current?.commands.focus('start')
+                }
+              }}
+            />
+          </div>
+        </div>
+
+        {attachments.length > 0 && (
+          <div className="attachments" aria-label={t.attachments}>
+            {attachments.map((a) => (
+              <div key={a.id} className="attachment">
+                <span className="attachment-name" title={a.filename}>
+                  {a.filename}
+                </span>
+                <span className="muted">{formatSize(a.size)}</span>
+                <button
+                  type="button"
+                  aria-label={t.removeAttachment(a.filename)}
+                  disabled={busy}
+                  onClick={() => void removeAttachment(a.id)}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <RichEditor
+          className="composer-editor"
+          initialHtml={init.fields.html}
+          placeholder={t.bodyPlaceholder}
+          disabled={busy}
+          onReady={(e) => {
+            editorRef.current = e
+            // Cursor at the start, above the signature and the quote.
+            if (init.mode !== 'new' || to.length > 0) e.commands.focus('start')
+          }}
+          onChange={scheduleSave}
+        />
+
+        {init.quoteUrl && (
+          <div className="quote">
+            <button type="button" className="link-button" onClick={() => setQuoteOpen((v) => !v)}>
+              {quoteOpen ? t.hideQuote : t.showQuote}
+            </button>
+            {quoteOpen && (
+              <iframe
+                className="quote-frame"
+                title={t.quotedMessage}
+                sandbox=""
+                referrerPolicy="no-referrer"
+                src={init.quoteUrl}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <p className="error composer-error" role="alert">
+          {errorMessages[error]}
+        </p>
+      )}
+
+      {phase === 'countdown' ? (
+        <footer className="composer-actions sending-bar" role="status">
+          <span>{t.sendingIn(countdown)}</span>
+          <button type="button" className="primary-inline" onClick={undoSend}>
+            {t.undo}
+          </button>
+        </footer>
+      ) : (
+        <footer className="composer-actions">
+          <button
+            type="button"
+            className="primary-inline"
+            disabled={busy}
+            onClick={() => void startSend()}
+          >
+            {phase === 'sending' ? t.sending : t.send}
+          </button>
+          <button type="button" disabled={busy} onClick={() => void addFiles()}>
+            {t.attachFile}
+          </button>
+          <span className="muted save-status">{status}</span>
+          <button type="button" disabled={busy} onClick={() => void discard()}>
+            {t.discard}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            title={t.closeHint}
+            onClick={() => void saveAndClose()}
+          >
+            {t.close}
+          </button>
+        </footer>
+      )}
+
+      {dragOver && <div className="drop-overlay">{t.dropFiles}</div>}
+
+      {confirm && (
+        <ConfirmDialog
+          {...confirm}
+          onAnswer={(yes) => {
+            confirm.resolve(yes)
+            setConfirm(null)
+          }}
+        />
+      )}
+    </section>
+  )
+})

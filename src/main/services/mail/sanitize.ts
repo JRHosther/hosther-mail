@@ -14,7 +14,7 @@ export interface SanitizedHtml {
 
 // Tags that have no place in a displayed e-mail: active content, forms,
 // anything that loads or embeds other documents, and things that change URL resolution.
-const FORBID_TAGS = [
+export const FORBID_TAGS = [
   'script',
   'noscript',
   'form',
@@ -41,7 +41,7 @@ const FORBID_TAGS = [
   'template',
   'portal'
 ]
-const FORBID_ATTR = ['action', 'formaction', 'ping', 'srcset', 'xmlns', 'http-equiv']
+export const FORBID_ATTR = ['action', 'formaction', 'ping', 'srcset', 'xmlns', 'http-equiv']
 
 const BASE_STYLE = `
 html { color-scheme: light; }
@@ -58,11 +58,11 @@ const REMOTE_URL = /^(?:https?:)?\/\//i
 const REMOTE_CSS_URL = /url\(\s*['"]?\s*(?:https?:)?\/\//i
 
 type CreatePurify = typeof import('dompurify').default
-type Purifier = ReturnType<CreatePurify>
+export type Purifier = ReturnType<CreatePurify>
 let purifier: Promise<Purifier> | null = null
 
 // jsdom takes seconds to load, so it is imported on first use (not at app start) and reused.
-function getPurifier(): Promise<Purifier> {
+export function getPurifier(): Promise<Purifier> {
   purifier ??= (async () => {
     const [{ JSDOM }, { default: createDOMPurify }] = await Promise.all([
       import('jsdom'),

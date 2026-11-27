@@ -30,6 +30,21 @@ export const errorMessages: Record<ErrorCode, string> = {
   MESSAGE_TOO_LARGE:
     'Ta wiadomość jest zbyt duża, żeby ją tu wyświetlić — otwórz ją w poczcie przez przeglądarkę.',
   SAVE_FAILED: 'Nie udało się zapisać pliku — wybierz inny folder, np. Pulpit, i spróbuj ponownie.',
+  NO_RECIPIENTS: 'Dodaj co najmniej jednego odbiorcę w polu „Do”.',
+  INVALID_RECIPIENT: 'Jeden z adresów jest niepoprawny — popraw adresy zaznaczone na czerwono.',
+  RECIPIENT_REJECTED:
+    'Serwer odrzucił jednego z odbiorców — sprawdź, czy adresy są wpisane poprawnie, i wyślij ponownie.',
+  SEND_TOO_LARGE:
+    'Wiadomość jest za duża — usuń część załączników albo wyślij je w kilku osobnych wiadomościach.',
+  SEND_TEMPORARY:
+    'Serwer chwilowo nie przyjął wiadomości — spróbuj ponownie za kilka minut. Treść jest zapisana.',
+  SMTP_AUTH_FAILED:
+    'Serwer nie pozwolił wysłać wiadomości z tego konta — napisz do supportu Hosther, pomożemy.',
+  ATTACHMENT_TOO_LARGE:
+    'Ten plik jest za duży, żeby wysłać go mailem (wszystkie załączniki razem do ok. 18 MB) — udostępnij go np. przez link do chmury.',
+  ATTACHMENT_READ_FAILED:
+    'Nie udało się odczytać pliku — sprawdź, czy nie jest otwarty w innym programie, i spróbuj ponownie.',
+  COMPOSE_EXPIRED: 'Ta wiadomość została już zamknięta — otwórz ją ponownie z folderu Robocze.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -68,5 +83,62 @@ export const t = {
   noSubject: '(bez tematu)',
   unknownSender: '(nieznany nadawca)',
   unread: 'nieprzeczytana',
-  starting: 'Uruchamianie…'
+  starting: 'Uruchamianie…',
+
+  // compose
+  compose: 'Napisz',
+  reply: 'Odpowiedz',
+  replyAll: 'Odpowiedz wszystkim',
+  forward: 'Przekaż',
+  newMessage: 'Nowa wiadomość',
+  bcc: 'UDW',
+  showCcBcc: 'DW / UDW',
+  subject: 'Temat',
+  bodyPlaceholder: 'Napisz wiadomość…',
+  recipientsHint: 'Wpisz adres i naciśnij Enter',
+  removeRecipient: (a: string) => `Usuń ${a}`,
+  send: 'Wyślij',
+  sending: 'Wysyłam…',
+  sendingIn: (s: number) => `Wysyłam za ${s} s…`,
+  undo: 'Cofnij',
+  close: 'Zamknij',
+  closeHint: 'Wiadomość zostanie zapisana w folderze Robocze.',
+  discard: 'Odrzuć',
+  attachFile: 'Dołącz plik',
+  dropFiles: 'Upuść pliki, aby je dołączyć',
+  removeAttachment: (n: string) => `Usuń załącznik ${n}`,
+  showQuote: 'Pokaż cytowaną wiadomość',
+  hideQuote: 'Ukryj cytowaną wiadomość',
+  quotedMessage: 'Cytowana wiadomość',
+  savedAt: (time: string) => `Zapisano w Roboczych o ${time}`,
+  savedLocally: 'Zapisano na tym komputerze (bez połączenia z serwerem)',
+  sent: 'Wiadomość wysłana.',
+  sentNoCopy: 'Wiadomość wysłana, ale nie udało się zapisać jej kopii w folderze Wysłane.',
+  confirmNoSubject: 'Wysłać wiadomość bez tematu?',
+  confirmForgotAttachment:
+    'W treści jest mowa o załączniku, ale żaden plik nie jest dołączony. Wysłać mimo to?',
+  confirmDiscard: 'Odrzucić tę wiadomość? Szkic zostanie usunięty i nie da się go przywrócić.',
+  sendAnyway: 'Wyślij mimo to',
+  addAttachment: 'Dodaj załącznik',
+  cancel: 'Anuluj',
+  recovered: (subject: string) =>
+    `Masz niedokończoną wiadomość${subject ? ` „${subject}”` : ''}, która nie została zapisana na serwerze.`,
+  openRecovered: 'Otwórz',
+  // editor toolbar
+  bold: 'Pogrubienie',
+  italic: 'Kursywa',
+  underline: 'Podkreślenie',
+  bulletList: 'Lista punktowana',
+  orderedList: 'Lista numerowana',
+  link: 'Link',
+  linkAddress: 'Adres linku',
+  insertLink: 'Wstaw link',
+  removeLink: 'Usuń link',
+  invalidLink: 'Wpisz adres zaczynający się od https:// lub adres e-mail.',
+  // settings
+  settings: 'Ustawienia',
+  senderName: 'Imię i nazwisko (widoczne dla odbiorców)',
+  signature: 'Podpis (dodawany do nowych wiadomości)',
+  saveSettings: 'Zapisz',
+  settingsSaved: 'Zapisano ustawienia.'
 }

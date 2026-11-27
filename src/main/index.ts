@@ -1,6 +1,8 @@
-import { app, BrowserWindow, powerMonitor } from 'electron'
+import { app, BrowserWindow, powerMonitor, session } from 'electron'
 import { IPC } from '@shared/ipc'
-import { registerIpc } from './ipc/register'
+import { attachContextMenu } from './context-menu'
+import { registerComposeIpc, registerIpc } from './ipc/register'
+import { ComposeService } from './services/compose/compose-service'
 import { logger } from './services/diagnostics/logger'
 import { MessageCache } from './services/mail/message-cache'
 import {
@@ -56,6 +58,9 @@ if (!app.requestSingleInstanceLock()) {
     })
     handleMessageProtocol(cache)
     registerIpc(mailSession)
+    registerComposeIpc(new ComposeService(mailSession, cache), mailSession)
+    app.on('web-contents-created', (_e, contents) => attachContextMenu(contents))
+    setSpellCheckLanguages()
     createMainWindow()
 
     powerMonitor.on('resume', () => {
@@ -75,4 +80,12 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     void mailSession.shutdown()
   })
+}
+
+/** Polish first, English as a fallback. On Windows the OS spellchecker is used automatically. */
+function setSpellCheckLanguages(): void {
+  if (process.platform === 'win32' || process.platform === 'darwin') return
+  const available = new Set(session.defaultSession.availableSpellCheckerLanguages)
+  const wanted = ['pl', 'pl-PL', 'en-US'].filter((l) => available.has(l))
+  if (wanted.length > 0) session.defaultSession.setSpellCheckerLanguages(wanted)
 }

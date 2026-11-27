@@ -3,7 +3,9 @@ import { z } from 'zod'
 import type { Result } from '@shared/errors'
 import { IPC } from '@shared/ipc'
 import { logger } from '../services/diagnostics/logger'
+import type { ComposeService } from '../services/compose/compose-service'
 import type { MailSession } from '../services/mail/mail-session'
+import { getSettings, saveSettings } from '../services/settings'
 import { isTrustedRendererUrl } from '../window'
 
 const loginSchema = z.object({
@@ -85,5 +87,121 @@ export function registerIpc(session: MailSession): void {
       })
     }
     return { ok: true, data: null }
+  })
+}
+
+// ---- compose ----------------------------------------------------------------
+
+const composeIdSchema = z.uuid()
+const emailList = z.array(z.string().trim().max(254).pipe(z.email())).max(100)
+const fieldsSchema = z.object({
+  to: emailList,
+  cc: emailList,
+  bcc: emailList,
+  // Header-safe: line breaks in a subject could inject headers.
+  subject: z
+    .string()
+    .max(998)
+    .transform((s) => s.replace(/[\r\n]+/g, ' ')),
+  html: z.string().max(5 * 1024 * 1024)
+})
+const startSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('new') }),
+  z.object({ mode: z.enum(['reply', 'replyAll', 'forward']), ref: refSchema })
+])
+const saveDraftSchema = z.object({
+  composeId: composeIdSchema,
+  fields: fieldsSchema,
+  force: z.boolean()
+})
+const sendSchema = z.object({ composeId: composeIdSchema, fields: fieldsSchema })
+const addPathsSchema = z.object({
+  composeId: composeIdSchema,
+  paths: z.array(z.string().min(1).max(4096)).max(50)
+})
+const removeAttachmentSchema = z.object({
+  composeId: composeIdSchema,
+  id: z.number().int().min(0).max(100_000)
+})
+const settingsSchema = z.object({
+  senderName: z.string().max(200),
+  signatureHtml: z.string().max(50_000)
+})
+
+export function registerComposeIpc(compose: ComposeService, session: MailSession): void {
+  handle(IPC.composeStart, async (_e, raw) => {
+    const parsed = startSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.start(parsed.data)
+  })
+
+  handle(IPC.composeOpenDraft, async (_e, raw) => {
+    const parsed = refSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.openDraft(parsed.data)
+  })
+
+  handle(IPC.composeAddFiles, async (e, raw) => {
+    const parsed = composeIdSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.addFiles(parsed.data, BrowserWindow.fromWebContents(e.sender))
+  })
+
+  handle(IPC.composeAddPaths, async (_e, raw) => {
+    const parsed = addPathsSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.addPaths(parsed.data.composeId, parsed.data.paths)
+  })
+
+  handle(IPC.composeRemoveAttachment, async (_e, raw) => {
+    const parsed = removeAttachmentSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.removeAttachment(parsed.data.composeId, parsed.data.id)
+  })
+
+  handle(IPC.composeSaveDraft, async (_e, raw) => {
+    const parsed = saveDraftSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_RECIPIENT' }
+    return compose.saveDraft(parsed.data.composeId, parsed.data.fields, parsed.data.force)
+  })
+
+  handle(IPC.composeDiscard, async (_e, raw) => {
+    const parsed = composeIdSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.discard(parsed.data)
+  })
+
+  handle(IPC.composeSend, async (_e, raw) => {
+    const parsed = sendSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_RECIPIENT' }
+    return compose.send(parsed.data.composeId, parsed.data.fields)
+  })
+
+  handle(IPC.composeListRecovered, () => compose.listRecovered())
+
+  handle(IPC.composeRestore, async (_e, raw) => {
+    const parsed = composeIdSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.restore(parsed.data)
+  })
+
+  handle(IPC.composeDropRecovered, async (_e, raw) => {
+    const parsed = composeIdSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.dropRecovered(parsed.data)
+  })
+
+  handle(IPC.settingsGet, async () => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    return { ok: true, data: await getSettings(account.email) }
+  })
+
+  handle(IPC.settingsSet, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = settingsSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return { ok: true, data: await saveSettings(account.email, parsed.data) }
   })
 }

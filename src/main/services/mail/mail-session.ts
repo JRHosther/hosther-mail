@@ -32,7 +32,7 @@ import { InboxWatcher } from './inbox-watcher'
 import type { MessageCache } from './message-cache'
 import { warmUpSanitizer } from './sanitize'
 
-interface ActiveAccount {
+export interface ActiveAccount {
   email: string
   password: string
   server: ServerInfo
@@ -55,6 +55,17 @@ export class MailSession {
   private connecting: Promise<ImapFlow> | null = null
   private readonly watcher: InboxWatcher
   private readonly pendingChanges = new Map<string, NodeJS.Timeout>()
+  private readonly logoutHandlers: (() => void)[] = []
+
+  /** Called on logout and session expiry, e.g. to drop open compose sessions. */
+  onLogout(handler: () => void): void {
+    this.logoutHandlers.push(handler)
+  }
+
+  /** The logged-in account, if any. */
+  get currentAccount(): ActiveAccount | null {
+    return this.account
+  }
 
   constructor(
     private readonly resolver: ServerResolver,
@@ -125,6 +136,7 @@ export class MailSession {
     await this.disconnect()
     this.account = null
     this.cache.clear()
+    for (const handler of this.logoutHandlers) handler()
     await clearCredentials()
     forgetSecrets()
     logger.info('logged out')
@@ -205,7 +217,8 @@ export class MailSession {
 
   // ---- internals -----------------------------------------------------------
 
-  private async getOrFetch(client: ImapFlow, ref: MessageRef): Promise<ParsedMail> {
+  /** Parsed message from the cache, or downloaded (without changing flags). */
+  async getOrFetch(client: ImapFlow, ref: MessageRef): Promise<ParsedMail> {
     const cached = this.cache.getParsed(ref.folder, ref.uid)
     if (cached) return cached
     const { source } = await fetchMessageSource(client, ref.folder, ref.uid)
@@ -237,11 +250,16 @@ export class MailSession {
     }
   }
 
-  private async withClient<T>(op: string, fn: (c: ImapFlow) => Promise<T>): Promise<Result<T>> {
-    if (!this.account) return { ok: false, code: 'NOT_LOGGED_IN' }
+  /** Runs an IMAP operation with the shared connection and maps failures to error codes. */
+  async withClient<T>(
+    op: string,
+    fn: (c: ImapFlow, account: ActiveAccount) => Promise<T>
+  ): Promise<Result<T>> {
+    const account = this.account
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
     try {
       const client = await this.ensureClient()
-      return { ok: true, data: await fn(client) }
+      return { ok: true, data: await fn(client, account) }
     } catch (err) {
       const code = mapImapError(err, net.isOnline())
       logger.warn(`${op} failed`, { code }, err)
@@ -261,7 +279,8 @@ export class MailSession {
     this.events.sessionExpired()
   }
 
-  private notifyChanged(folder: string): void {
+  /** Tells the window a folder changed (debounced). */
+  notifyChanged(folder: string): void {
     const pending = this.pendingChanges.get(folder)
     if (pending) clearTimeout(pending)
     this.pendingChanges.set(

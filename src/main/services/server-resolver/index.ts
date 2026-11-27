@@ -1,6 +1,9 @@
 export interface ServerInfo {
   imapHost: string
   imapPort: 993
+  /** Same server as IMAP; port 465 = TLS from the first byte */
+  smtpHost: string
+  smtpPort: 465
 }
 
 /** Finds the Hosther server for an e-mail address; null when the domain is not hosted by Hosther. */
@@ -54,6 +57,6 @@ export class StaticServerResolver implements ServerResolver {
     const domain = domainOf(email)
     if (!domain) return null
     const host = this.map.get(domain)
-    return host ? { imapHost: host, imapPort: 993 } : null
+    return host ? { imapHost: host, imapPort: 993, smtpHost: host, smtpPort: 465 } : null
   }
 }

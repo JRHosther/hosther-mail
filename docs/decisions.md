@@ -38,6 +38,16 @@ Format: data — decyzja — powód.
 - **Skrzynka:** testy M2 na osobnej skrzynce deweloperskiej zamiast `admin@hosther.pl`.
 - **Zasada bez zmian:** pobieranie treści nie zmienia flag (`BODY.PEEK`); flagę ustawia tylko jawna akcja otwarcia. Załączniki nigdy nie są otwierane automatycznie.
 
+## 2026-11-27 — M3: pisanie i wysyłanie
+- **Zgoda właściciela (2026-11-27):** wysyłanie ze skrzynki testowej (w testach tylko na adresy, które właściciel kontroluje), dopisywanie kopii do Wysłanych, flagi `\Answered` / `$Forwarded` na oryginałach, synchronizacja szkiców z folderem Robocze (w tym usuwanie poprzednich wersji szkicu).
+- **SMTP:** nodemailer, ten sam host co IMAP, port 465 z TLS od początku połączenia, ten sam login. Wiadomość budowana raz (MailComposer, z blokadą dostępu do plików i URL-i), ta sama treść wysyłana i dopisywana do Wysłanych (z `Bcc` tylko w kopii).
+- **Edytor:** TipTap (ProseMirror) z wąskim zestawem formatowania: pogrubienie, kursywa, podkreślenie, listy, link (tylko http/https/mailto). Wysyłany HTML + tekst alternatywny.
+- **Cytowany oryginał poza edytorem:** cytat przygotowuje proces główny (oczyszczony), w oknie pisania widać go jako podgląd w sandboxowanym iframe, a doklejany jest przy wysyłce. Niezaufany HTML nie trafia do edytora w oknie aplikacji i zachowuje formatowanie oryginału.
+- **Szkice:** zapis na serwerze w folderze Robocze (najwyżej co 30 s przy zmianach i przy zamknięciu) + lokalna kopia zaszyfrowana przez `safeStorage` na wypadek awarii lub braku sieci. Poprzednia wersja szkicu jest usuwana z serwera tylko wtedy, gdy ma nasz nagłówek `X-Hosther-Draft-Id` (albo to szkic otwarty przez użytkownika) i serwer obsługuje UIDPLUS (usuwanie pojedynczej wiadomości bez ruszania innych).
+- **„Cofnij wysyłanie”:** 5 s opóźnienia po stronie okna aplikacji; zamknięcie aplikacji w tym czasie = wiadomość nie wysłana, zostaje szkic.
+- **Sprawdzanie pisowni i menu pod prawym przyciskiem** (Wytnij / Kopiuj / Wklej + podpowiedzi pisowni) — bez tego wklejanie myszką nie działa, co dla nietechnicznych użytkowników jest barierą.
+- **Wyszukiwanie przeniesione do M4.**
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

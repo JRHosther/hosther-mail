@@ -45,9 +45,13 @@ export class MessageCache {
   }
 
   /** Sanitizes a parsed message and registers it under a fresh unguessable token. */
-  async render(mail: ParsedMail, allowRemoteImages: boolean): Promise<Render> {
+  render(mail: ParsedMail, allowRemoteImages: boolean): Promise<Render> {
+    return this.renderHtml(mail.html || mail.textAsHtml || '', allowRemoteImages)
+  }
+
+  /** Same as render(), for HTML that is not a whole message (e.g. a quote preview). */
+  async renderHtml(source: string, allowRemoteImages: boolean): Promise<Render> {
     const token = randomBytes(16).toString('hex')
-    const source = mail.html || mail.textAsHtml || ''
     const out = await sanitizeEmailHtml(source, {
       allowRemoteImages,
       linkUrl: (i) => `${MESSAGE_SCHEME}://link/${token}/${i}`

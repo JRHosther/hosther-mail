@@ -1,5 +1,32 @@
 # Status projektu
 
+## 2026-11-27 — M3: pisanie i wysyłanie (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- Okno pisania w miejscu podglądu: Do / DW / UDW jako „kafelki” z walidacją, Temat, edytor TipTap (pogrubienie, kursywa, podkreślenie, listy, link — tylko http/https/mailto).
+- Nowa wiadomość, Odpowiedz, Odpowiedz wszystkim, Przekaż (z oryginalnymi załącznikami). Cytat przygotowuje proces główny (oczyszczony), w oknie widać go jako podgląd w sandboxowanym iframe.
+- Wysyłanie SMTP (nodemailer, port 465, TLS, ten sam login), kopia w Wysłanych, `\Answered` / `$Forwarded` na oryginale, wątki (In-Reply-To / References).
+- „Cofnij wysyłanie” przez 5 s; pytanie o brak tematu i o zapomniany załącznik; limit rozmiaru ~25 MB (załączniki do ok. 18 MB).
+- Szkice: autozapis po 1,5 s pisania, synchronizacja z Roboczymi najwyżej co 30 s i przy zamknięciu; usuwanie poprzedniej wersji tylko przy UIDPLUS, zgodnym UIDVALIDITY i naszym nagłówku. Lokalna kopia zaszyfrowana `safeStorage` (też załączniki) + pasek „Masz niedokończoną wiadomość” po awarii lub pracy offline. Kliknięcie maila w Roboczych otwiera go do edycji.
+- Ustawienia: imię i nazwisko nadawcy oraz podpis (oczyszczany, bez obrazków).
+- Menu pod prawym przyciskiem (Wytnij / Kopiuj / Wklej, podpowiedzi pisowni) i sprawdzanie pisowni.
+- Testy: 100 jednostkowych (m.in. budowa MIME z polskimi znakami, Bcc tylko w kopii, odbiorcy odpowiedzi, cytaty, błędy SMTP, zapomniany załącznik, bezpieczne usuwanie szkiców) + smoke e2e + scenariusz interfejsu z udawanym API (pisanie, walidacja, autozapis, Cofnij, wysyłka, odpowiedź, ustawienia) — bez błędów konsoli przy produkcyjnym CSP.
+
+### Do zrobienia, żeby zamknąć M3
+- [ ] Test na żywo na skrzynce deweloperskiej (lista kontrolna poniżej). Wysyłka tylko na adresy, które kontroluje właściciel.
+- [ ] Sprawdzić w Plesku limit rozmiaru wiadomości (Narzędzia i ustawienia → Ustawienia serwera poczty) i porównać z 25 MB w aplikacji.
+
+### Lista kontrolna testu na żywo (M3)
+1. Ustawienia: wpisz imię i nazwisko oraz podpis.
+2. Nowa wiadomość do siebie na inną skrzynkę (np. Gmail): dociera, polskie znaki w temacie i treści OK, nadawca z imieniem, podpis jest, formatowanie (pogrubienie, lista, link) widoczne. Nie trafia do spamu.
+3. Kopia pojawia się w Wysłanych w aplikacji.
+4. „Cofnij” w ciągu 5 s: wiadomość nie dociera.
+5. Odpowiedź na mail z Gmaila: w Gmailu układa się w wątek, cytat widoczny, oryginał ma w aplikacji znak „odpowiedziano” (w webmailu Pleska).
+6. Przekazanie maila z załącznikiem: załącznik dociera.
+7. Załącznik z dysku (przycisk i przeciągnięcie pliku): dociera i się otwiera.
+8. Szkic: zacznij pisać, zamknij aplikację, otwórz — wiadomość jest w Roboczych (albo pasek „niedokończona wiadomość”); kliknięcie otwiera ją do edycji; po wysłaniu znika z Roboczych.
+9. Prawy przycisk myszy w treści: Wklej działa, błędnie napisane słowo ma podpowiedzi.
+
 ## 2026-11-26 — M2: czytanie poczty, foldery, nowe maile na bieżąco — **zamknięty**
 
 ### Zrobione
@@ -44,4 +71,4 @@
 - Powiadomienia systemowe o nowej poczcie — poza M2.
 
 ## Następny kamień milowy (propozycja)
-M3: pisanie — nowa wiadomość, odpowiedź, przekazanie, załączniki, podpis (SMTP przez nodemailer), plus wyszukiwanie.
+M4: wyszukiwanie (przeniesione z M3).

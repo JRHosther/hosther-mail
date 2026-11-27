@@ -38,7 +38,9 @@ describe('sanitizeEmailHtml: active content', () => {
 
 describe('sanitizeEmailHtml: images', () => {
   it('blocks remote images by default and counts them', async () => {
-    const r = await clean('<img src="https://tracker.example/p.gif"><img src="http://x.example/a.png">')
+    const r = await clean(
+      '<img src="https://tracker.example/p.gif"><img src="http://x.example/a.png">'
+    )
     expect(r.blockedImages).toBe(2)
     expect(r.html).not.toContain('tracker.example')
     expect(r.html).toContain('data-hm-blocked')
@@ -98,7 +100,9 @@ describe('sanitizeEmailHtml: links', () => {
 
 describe('sanitizeEmailHtml: document shape', () => {
   it('keeps the email style block and adds the base style first', async () => {
-    const r = await clean('<html><head><style>p{color:red}</style></head><body><p>x</p></body></html>')
+    const r = await clean(
+      '<html><head><style>p{color:red}</style></head><body><p>x</p></body></html>'
+    )
     expect(r.html.startsWith('<!DOCTYPE html>')).toBe(true)
     expect(r.html).toContain('p{color:red}')
     expect(r.html.indexOf('overflow-wrap')).toBeLessThan(r.html.indexOf('p{color:red}'))
