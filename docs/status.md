@@ -71,7 +71,7 @@
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
 - Limit rozmiaru wiadomości w Plesku (Narzędzia i ustawienia → Ustawienia serwera poczty) do porównania z 25 MB w aplikacji.
-- Log w trybie `npm run dev` u właściciela trafia tylko do terminala, nie do pliku `%APPDATA%Hosther Maillogsmain.log` (przy `electron .` plik się zapisuje). Do naprawy przed etapem „Napisz do supportu” (dołączanie diagnostyki).
+- Log w trybie `npm run dev` u właściciela trafia tylko do terminala, nie do pliku `%APPDATA%/Hosther Mail/logs/main.log` (przy `electron .` plik się zapisuje). Do naprawy przed etapem „Napisz do supportu” (dołączanie diagnostyki).
 
 ## Następny kamień milowy (propozycja)
 M4: wyszukiwanie (przeniesione z M3).
