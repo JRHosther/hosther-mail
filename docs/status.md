@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-27 — M6: kontakty (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M6: kontakty — **zamknięty**
 
 ### Zrobione
 - Podpowiadanie w polach Do / DW / UDW: kontakty (wszystkie ich adresy), grupy (wstawiają wszystkich członków jako osobne adresy), zebrane adresy wg częstości i świeżości; bez polskich znaków i wielkości liter; strzałki, Enter, Tab, Esc, klik. Pełny wpisany adres zostaje taki, jak wpisany.
@@ -9,6 +9,8 @@
 - „+ Dodaj do kontaktów” przy nadawcy otwartej wiadomości (bez duplikatów).
 - Przechowywanie: lokalnie, osobno dla konta, zaszyfrowane `safeStorage`; nieczytelny plik jest odkładany na bok, nigdy nadpisywany.
 - Testy: jednostkowe kontaktów (ranking, polskie znaki, grupy, zbieranie, szyfrowany zapis, nieczytelny plik) + scenariusz interfejsu 14 kroków w trybie produkcyjnym i deweloperskim + regresja porządkowania i wyszukiwania — bez błędów konsoli.
+
+### Test na żywo (2026-11-27): wszystkie 5 punktów działa
 
 ### Lista kontrolna testu na żywo (M6)
 1. Dodaj 2–3 kontakty i grupę; wpisz w „Do” fragment imienia (np. bez polskich znaków) — kontakt się podpowiada.
