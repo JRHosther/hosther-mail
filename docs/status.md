@@ -91,3 +91,5 @@
 
 ## Następny kamień milowy (propozycja)
 Po M4: kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
+
+Po etapach technicznych: **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
