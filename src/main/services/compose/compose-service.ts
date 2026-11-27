@@ -8,6 +8,7 @@ import type { Result } from '@shared/errors'
 import {
   MAX_SEND_BYTES,
   MESSAGE_SCHEME,
+  SUPPORT_EMAIL,
   type Address,
   type ComposeAttachment,
   type ComposeFields,
@@ -52,6 +53,7 @@ import {
   type OriginalMessage
 } from './reply'
 import { sendRaw } from './smtp'
+import { noteError } from '../diagnostics/recent-errors'
 
 const SERVER_SYNC_INTERVAL_MS = 30_000
 /** base64 grows attachments by about a third; keep room for headers and body. */
@@ -103,6 +105,8 @@ const EMPTY_FIELDS: ComposeFields = {
   html: '<p></p>',
   includeSignature: true
 }
+
+export const SUPPORT_SUBJECT = 'Pomoc: Hosther Mail'
 
 /** Everything about writing and sending messages. Main process only. */
 export class ComposeService {
@@ -165,6 +169,21 @@ export class ComposeService {
       }
       return this.toInit(session)
     })
+  }
+
+  /**
+   * A new message to Hosther support with the diagnostics report attached. Needs no
+   * server round trip, so it opens even when the IMAP connection is shaky.
+   */
+  async startSupport(report: { filename: string; text: string }): Promise<Result<ComposeInit>> {
+    const account = this.mail.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const settings = await getSettings(account.email)
+    const session = this.newSession(account, 'new')
+    session.signatureHtml = settings.signatureHtml || null
+    session.fields = { ...EMPTY_FIELDS, to: [SUPPORT_EMAIL], subject: SUPPORT_SUBJECT }
+    this.addBuffer(session, report.filename, 'text/plain; charset=utf-8', Buffer.from(report.text))
+    return { ok: true, data: await this.toInit(session) }
   }
 
   /** Opens a message from the Drafts folder for editing. */
@@ -344,6 +363,7 @@ export class ComposeService {
       } catch (err) {
         const code = mapSmtpError(err, net.isOnline())
         logger.warn('smtp send failed', { code }, err)
+        noteError('send', code)
         throw new AppError(code)
       }
       logger.info('message sent', { recipients: envelopeRecipients(msg).length, size: raw.length })

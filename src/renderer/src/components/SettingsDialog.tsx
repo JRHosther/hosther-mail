@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import { FONT_CHOICES, FONT_SIZES, fontStack, type FontChoice, type TextSize } from '@shared/fonts'
 import type { ReplyTemplate, Settings } from '@shared/ipc'
-import { errorMessages, t } from '../i18n/pl'
+import { t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
+import { ErrorMessage } from './ErrorMessage'
 
 interface Props {
   onClose(): void
@@ -367,11 +368,7 @@ export function SettingsDialog({ onClose }: Props) {
           </div>
         )}
 
-        {error && (
-          <p className="error" role="alert">
-            {errorMessages[error]}
-          </p>
-        )}
+        {error && <ErrorMessage code={error} />}
         <div className="modal-actions">
           <button type="button" onClick={onClose}>
             {t.cancel}

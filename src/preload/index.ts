@@ -76,7 +76,9 @@ const api: HostherApi = {
     remove: (path) => ipcRenderer.invoke(IPC.folderDelete, path)
   },
   support: {
-    contact: () => ipcRenderer.invoke(IPC.supportContact)
+    contact: (typedEmail) => ipcRenderer.invoke(IPC.supportContact, typedEmail ?? null),
+    openMailto: () => ipcRenderer.invoke(IPC.supportMailto),
+    saveReport: () => ipcRenderer.invoke(IPC.supportSaveReport)
   }
 }
 

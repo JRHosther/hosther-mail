@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../components/ErrorMessage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import type {
@@ -21,7 +22,8 @@ import { MessageView } from '../components/MessageView'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
-import { errorMessages, t } from '../i18n/pl'
+import { errorMessages, suggestsSupport, t } from '../i18n/pl'
+import { registerSupportComposer } from '../support'
 import { mergeFirstPage } from '../merge-page'
 
 interface Props {
@@ -57,7 +59,11 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [searchText, setSearchText] = useState('')
   const [query, setQuery] = useState('')
   const openRequest = useRef(0)
-  const [compose, setCompose] = useState<{ init: ComposeInit; existing: boolean } | null>(null)
+  const [compose, setCompose] = useState<{
+    init: ComposeInit
+    existing: boolean
+    supportReport?: string
+  } | null>(null)
   const [composeError, setComposeError] = useState<ErrorCode>()
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
   const [toast, setToast] = useState<string | null>(null)
@@ -175,7 +181,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
 
   useEffect(() => {
     if (!toast) return
-    const timer = setTimeout(() => setToast(null), 5000)
+    const timer = setTimeout(() => setToast(null), suggestsSupport(toast) ? 10_000 : 5000)
     return () => clearTimeout(timer)
   }, [toast])
 
@@ -193,6 +199,18 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     if (res.ok) setCompose({ init: res.data, existing: false })
     else if (!endsSession(res.code)) setComposeError(res.code)
   }
+
+  // "Napisz do supportu" opens here, with the diagnostics report attached.
+  useEffect(
+    () =>
+      registerSupportComposer(async (init, report) => {
+        setView('mail')
+        await composeRef.current?.saveAndClose()
+        setComposeError(undefined)
+        setCompose({ init, existing: false, supportReport: report })
+      }),
+    []
+  )
 
   async function openDraft(uid: number) {
     await leaveComposer()
@@ -598,11 +616,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
                 </div>
               )}
             </div>
-            {listError && (
-              <p className="error" role="alert">
-                {errorMessages[listError]}
-              </p>
-            )}
+            {listError && <ErrorMessage code={listError} />}
             {list === null && !listError && (
               <p className="muted pad" role="status">
                 {query ? t.searching : t.loading}
@@ -630,14 +644,13 @@ export function Mailbox({ email, onLoggedOut }: Props) {
               ref={composeRef}
               init={compose.init}
               existing={compose.existing}
+              supportReport={compose.supportReport}
               onClosed={onComposeClosed}
               endsSession={endsSession}
             />
           ) : composeError ? (
             <section className="reader">
-              <p className="error" role="alert">
-                {errorMessages[composeError]}
-              </p>
+              <ErrorMessage code={composeError} />
             </section>
           ) : (
             <MessageView
@@ -708,6 +721,12 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       {toast && (
         <div className="toast" role="status">
           {toast}
+          {suggestsSupport(toast) && (
+            <>
+              {' '}
+              <SupportButton label={t.supportShort} />
+            </>
+          )}
         </div>
       )}
 

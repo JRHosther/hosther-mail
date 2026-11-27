@@ -1,10 +1,14 @@
-import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
-import { IPC } from '@shared/ipc'
+import { IPC, SUPPORT_EMAIL } from '@shared/ipc'
+import { collectReport, type CollectedReport } from '../services/diagnostics/collect'
+import { REPORT_FILENAME } from '../services/diagnostics/report'
+import type { ServerResolver } from '../services/server-resolver'
 import { logger } from '../services/diagnostics/logger'
-import type { ComposeService } from '../services/compose/compose-service'
+import { SUPPORT_SUBJECT, type ComposeService } from '../services/compose/compose-service'
 import type { MailSession } from '../services/mail/mail-session'
 import { listFolders } from '../services/mail/imap-client'
 import {
@@ -27,7 +31,7 @@ import { MAX_SIGNATURE_IMAGE_BYTES } from '../services/compose/outgoing-html'
 import { FONT_CHOICES, FONT_SIZES, fontStack, TEXT_ZOOM } from '@shared/fonts'
 import { MESSAGE_SCHEME } from '@shared/ipc'
 import type { MessageCache } from '../services/mail/message-cache'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
 
 const loginSchema = z.object({
@@ -101,22 +105,64 @@ export function registerIpc(session: MailSession): void {
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return session.saveAttachment(parsed.data, BrowserWindow.fromWebContents(e.sender))
   })
+}
 
-  handle(IPC.supportContact, async () => {
-    // M1 placeholder: diagnostics attachment comes with the support milestone.
-    const supportEmail = import.meta.env.MAIN_VITE_SUPPORT_EMAIL
-    if (supportEmail && z.email().safeParse(supportEmail).success) {
-      await shell.openExternal(
-        `mailto:${supportEmail}?subject=${encodeURIComponent('Pomoc: Hosther Mail')}`
-      )
-    } else {
-      await dialog.showMessageBox({
-        type: 'info',
-        title: 'Support Hosther',
-        message: 'Kontakt z supportem Hosther będzie dostępny tutaj wkrótce.'
-      })
+// ---- support ------------------------------------------------------------------
+
+const typedEmailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email()).nullable()
+
+export function registerSupportIpc(
+  session: MailSession,
+  compose: ComposeService,
+  resolver: ServerResolver
+): void {
+  // The last report, reused by "Napisz e-mail" and "Zapisz diagnostykę" in the offline dialog.
+  let last: CollectedReport | null = null
+
+  handle(IPC.supportContact, async (_e, raw) => {
+    const typed = typedEmailSchema.safeParse(raw ?? null)
+    const account = session.currentAccount
+    last = await collectReport(account, typed.success ? typed.data : null, resolver)
+    if (!account) {
+      return { ok: true, data: { mode: 'offline', reason: 'notLoggedIn', report: last.text } }
     }
+    if (!last.mailboxWorks) {
+      return {
+        ok: true,
+        data: { mode: 'offline', reason: 'mailboxUnavailable', report: last.text }
+      }
+    }
+    const res = await compose.startSupport({ filename: REPORT_FILENAME, text: last.text })
+    if (!res.ok) return res
+    return { ok: true, data: { mode: 'compose', init: res.data, report: last.text } }
+  })
+
+  handle(IPC.supportMailto, async () => {
+    const body = last?.summary ?? 'Opisz, co się dzieje:'
+    const query = `subject=${encodeURIComponent(SUPPORT_SUBJECT)}&body=${encodeURIComponent(body)}`
+    await shell.openExternal(`mailto:${SUPPORT_EMAIL}?${query}`)
     return { ok: true, data: null }
+  })
+
+  handle(IPC.supportSaveReport, async (e) => {
+    const report = last ?? (last = await collectReport(session.currentAccount, null, resolver))
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const options = {
+      title: 'Zapisz diagnostykę',
+      defaultPath: join(app.getPath('downloads'), REPORT_FILENAME),
+      filters: [{ name: 'Plik tekstowy', extensions: ['txt'] }]
+    }
+    const choice = win
+      ? await dialog.showSaveDialog(win, options)
+      : await dialog.showSaveDialog(options)
+    if (choice.canceled || !choice.filePath) return { ok: true, data: { saved: false } }
+    try {
+      await writeFile(choice.filePath, report.text, 'utf8')
+    } catch (err) {
+      logger.warn('saving support report failed', err)
+      return { ok: false, code: 'SAVE_FAILED' }
+    }
+    return { ok: true, data: { saved: true } }
   })
 }
 

@@ -1,5 +1,22 @@
 # Status projektu
 
+## 2026-11-27 — M8: support z diagnostyką (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- „Napisz do supportu Hosther” (górny pasek, ekran logowania, a także przy każdym komunikacie błędu i powiadomieniu, które odsyła do supportu) przygotowuje diagnostykę: najpierw okienko „Sprawdzamy połączenie…”, najwyżej ok. 10 s.
+- **Zalogowany i skrzynka działa:** otwiera się okno pisania do biuro@hosther.pl, temat „Pomoc: Hosther Mail”, z załącznikiem `diagnostyka-hosther-mail.txt` i notką z „Zobacz, co wysyłamy”. Kursor stoi w treści.
+- **Niezalogowany albo skrzynka nie działa** (logowanie IMAP lub SMTP się nie udaje): okienko z „Napisz e-mail” (domyślny program pocztowy, krótkie podsumowanie wpisane w treść), „Zapisz diagnostykę na dysku” (do Pobranych) i „Zobacz, co wysyłamy”. Na ekranie logowania brany jest wpisany adres: raport sprawdza, czy domena jest obsługiwana i czy serwer odpowiada z ważnym certyfikatem (bez hasła).
+- Raport: wersja programu i systemu, internet, konto i serwer, sprawdzenie połączenia na żywo (nowe logowanie IMAP i SMTP, niezależne od działającej sesji — nieudane nie wylogowuje), funkcje serwera (IDLE, MOVE, UIDPLUS, QUOTA), zapełnienie, ustawienia w skrócie (bez treści podpisu), 10 ostatnich kodów błędów, 300 ostatnich linii dziennika.
+- Prywatność: bez haseł (usuwane dwukrotnie), bez treści maili; adresy innych osób zamaskowane (`j***@f***.pl`), zostaje adres konta i supportu; ścieżki z nazwą użytkownika Windows zamienione na `~`.
+- Adres supportu wpisany w program na stałe; ustawienie `MAIN_VITE_SUPPORT_EMAIL` usunięte z `.env.example` (w swoim `.env` możesz je skasować, nie przeszkadza).
+- Testy: 158 jednostkowych (nowe: maskowanie adresów, brak hasła, ukrywanie ścieżek także w zapisie JSON — test wyłapał ten błąd, skład raportu i podsumowania) + scenariusze interfejsu (support: zalogowany / skrzynka nie działa / ekran logowania; regresja pisania, wyszukiwania, porządkowania, kontaktów, personalizacji) w trybie produkcyjnym i deweloperskim — bez błędów konsoli. Prawdziwe sprawdzanie połączenia nie było uruchamiane przez asystenta (wymaga Twojego logowania) — sprawdzi je test na żywo.
+
+### Lista kontrolna testu na żywo (M8)
+1. Zalogowany: „Napisz do supportu Hosther” na górnym pasku — po kilku sekundach okno pisania do biuro@hosther.pl z załącznikiem; „Zobacz, co wysyłamy” pokazuje raport: oba sprawdzenia „działa”, zapełnienie, brak hasła.
+2. Wyślij tę wiadomość (**trafi naprawdę na biuro@hosther.pl** — jeśli wolisz, zmień adresata na swój) i otwórz załącznik u odbiorcy: polskie znaki czytelne, adresy innych osób zamaskowane.
+3. Wyloguj się, wpisz adres (bez logowania) i kliknij „Napisz do supportu Hosther” na dole — okienko „Bez zalogowania…”; „Napisz e-mail” otwiera Twój program pocztowy z podsumowaniem; „Zapisz diagnostykę na dysku” zapisuje plik; w raporcie „Serwer serwer.hosther.pl: działa”.
+4. Ekran logowania z adresem w nieobsługiwanej domenie (np. jan@gmail.com) → support: w raporcie „Domena obsługiwana przez Hosther: NIE”.
+
 ## 2026-11-27 — M7: personalizacja — **zamknięty**
 
 ### Zrobione
@@ -147,7 +164,7 @@
 
 ## Otwarte sprawy
 - Czy pilotaż obejmuje macOS? (na razie założenie: tylko Windows)
-- Adres supportu ustalony (2026-11-27): **biuro@hosther.pl** (mailto). Format diagnostyki — do ustalenia przy etapie supportu.
+- Adres supportu: **biuro@hosther.pl**; format diagnostyki ustalony w M8 (plik tekstowy, patrz decisions.md).
 - Bundle renderera ~570 kB (niezminifikowany) — do sprawdzenia przy konfiguracji instalatora.
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
@@ -155,6 +172,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M5–M7 zamknięte. Kolejne kandydaty (stan na 2026-11-27): support z diagnostyką (adres biuro@hosther.pl), panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
+M5–M7 zamknięte, M8 (support) czeka na test na żywo. Kolejny kandydat (stan na 2026-11-27): panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
 Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.

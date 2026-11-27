@@ -8,6 +8,11 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? few : many
 }
 
+/** Messages that tell the user to contact support get the support button right next to them. */
+export function suggestsSupport(text: string): boolean {
+  return /supportu/i.test(text)
+}
+
 /** Every user-facing error: plain Polish, one concrete action. */
 export const errorMessages: Record<ErrorCode, string> = {
   INVALID_EMAIL:
@@ -265,5 +270,21 @@ export const t = {
   senderName: 'Imię i nazwisko (widoczne dla odbiorców)',
   signature: 'Podpis (dodawany do nowych wiadomości)',
   saveSettings: 'Zapisz',
-  settingsSaved: 'Zapisano ustawienia.'
+  settingsSaved: 'Zapisano ustawienia.',
+  // support
+  supportShort: 'Napisz do supportu',
+  supportPreparing: 'Sprawdzamy połączenie i przygotowujemy diagnostykę…',
+  supportNotLoggedIn:
+    'Bez zalogowania nie możemy wysłać wiadomości z programu. Napisz do nas ze swojego zwykłego programu pocztowego — najważniejsze informacje wpiszemy za Ciebie.',
+  supportMailboxDown:
+    'Twoja skrzynka nie działa teraz poprawnie, więc nie wyślemy wiadomości z programu. Napisz do nas z innego programu pocztowego albo z telefonu — najważniejsze informacje wpiszemy za Ciebie.',
+  supportFileHint:
+    'Możesz też zapisać plik z diagnostyką i dołączyć go do wiadomości. Nie ma w nim haseł ani treści maili.',
+  supportMailto: 'Napisz e-mail',
+  supportSave: 'Zapisz diagnostykę na dysku',
+  supportSaved: 'Zapisano plik z diagnostyką.',
+  supportShowReport: 'Zobacz, co wysyłamy',
+  supportComposeNote:
+    'Dołączyliśmy plik z diagnostyką (bez haseł i treści maili). Opisz poniżej, co się dzieje — np. co klikasz i jaki komunikat widzisz.',
+  supportReportTitle: 'Diagnostyka dla supportu Hosther'
 }

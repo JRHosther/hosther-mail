@@ -47,6 +47,8 @@ export const IPC = {
   trustedAdd: 'trusted:add',
   trustedRemove: 'trusted:remove',
   supportContact: 'support:contact',
+  supportMailto: 'support:mailto',
+  supportSaveReport: 'support:save-report',
   // main → renderer events
   evtMailChanged: 'evt:mail-changed',
   evtConnection: 'evt:connection',
@@ -298,6 +300,17 @@ export interface Settings {
 /** Upper limit for a whole outgoing message, attachments included (after encoding). */
 export const MAX_SEND_BYTES = 25 * 1024 * 1024
 
+/** Hosther support: the address behind every "Napisz do supportu Hosther" button. */
+export const SUPPORT_EMAIL = 'biuro@hosther.pl'
+
+/**
+ * compose: the mailbox works, so a message to support opens in our composer with the
+ * report attached. offline: not logged in, or the mailbox cannot send right now.
+ */
+export type SupportStart =
+  | { mode: 'compose'; init: ComposeInit; report: string }
+  | { mode: 'offline'; reason: 'notLoggedIn' | 'mailboxUnavailable'; report: string }
+
 /** The API exposed to the renderer as `window.hosther`. */
 export interface HostherApi {
   auth: {
@@ -373,6 +386,11 @@ export interface HostherApi {
     remove(path: string): Promise<Result<FolderInfo[]>>
   }
   support: {
-    contact(): Promise<Result<null>>
+    /** Builds the diagnostics report (with live checks, up to ~10 s) and starts a message */
+    contact(typedEmail?: string): Promise<Result<SupportStart>>
+    /** Opens the system mail program with a short summary (no attachment possible) */
+    openMailto(): Promise<Result<null>>
+    /** Saves the last report to a file chosen by the user */
+    saveReport(): Promise<Result<{ saved: boolean }>>
   }
 }

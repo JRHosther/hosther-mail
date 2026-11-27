@@ -3,6 +3,7 @@ import type { ErrorCode } from '@shared/errors'
 import type { Contact, ContactGroup } from '@shared/ipc'
 import { errorMessages, t } from '../i18n/pl'
 import { isValidEmail } from '../recipients'
+import { ErrorMessage } from './ErrorMessage'
 
 interface Props {
   contact: Contact
@@ -131,11 +132,7 @@ export function ContactForm({ contact, groups, error, onSave, onDelete, onWrite 
           {errorMessages.CONTACT_INVALID}
         </p>
       )}
-      {error && (
-        <p className="error" role="alert">
-          {errorMessages[error]}
-        </p>
-      )}
+      {error && <ErrorMessage code={error} />}
 
       <div className="form-actions">
         <button type="submit" className="primary-inline">

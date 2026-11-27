@@ -1,7 +1,8 @@
 import type { ErrorCode } from '@shared/errors'
 import type { FolderInfo, MessageDetail, SpecialFolder } from '@shared/ipc'
 import { formatAddress, formatFullDate, formatSize } from '../format'
-import { errorMessages, t } from '../i18n/pl'
+import { t } from '../i18n/pl'
+import { ErrorMessage } from './ErrorMessage'
 
 interface Props {
   detail: MessageDetail | null
@@ -29,9 +30,7 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
   if (error) {
     return (
       <section className="reader">
-        <p className="error" role="alert">
-          {errorMessages[error]}
-        </p>
+        <ErrorMessage code={error} />
       </section>
     )
   }
@@ -140,11 +139,7 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
           ))}
         </div>
       )}
-      {saveError && (
-        <p className="error" role="alert">
-          {errorMessages[saveError]}
-        </p>
-      )}
+      {saveError && <ErrorMessage code={saveError} />}
 
       {detail.blockedImages > 0 && (
         <div className="images-banner">

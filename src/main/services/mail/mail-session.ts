@@ -19,6 +19,7 @@ import { AppError } from '../../errors/app-error'
 import { mapImapError } from '../../errors/map-error'
 import { clearCredentials, loadCredentials, saveCredentials } from '../auth/credential-store'
 import { forgetSecrets, logger, registerSecret } from '../diagnostics/logger'
+import { noteError } from '../diagnostics/recent-errors'
 import type { ServerInfo, ServerResolver } from '../server-resolver'
 import { safeFilename } from './filename'
 import {
@@ -108,6 +109,7 @@ export class MailSession {
     const server = await this.resolver.resolve(email)
     if (!server) {
       logger.info('login rejected: domain not served', { domain: email.split('@')[1] })
+      noteError('login', 'DOMAIN_NOT_HOSTHER')
       return { ok: false, code: 'DOMAIN_NOT_HOSTHER' }
     }
 
@@ -119,6 +121,7 @@ export class MailSession {
     } catch (err) {
       const code = mapImapError(err, net.isOnline())
       logger.warn('login failed', { host: server.imapHost, code }, err)
+      noteError('login', code)
       return { ok: false, code }
     }
 
@@ -278,6 +281,7 @@ export class MailSession {
     } catch (err) {
       const code = mapImapError(err, net.isOnline())
       logger.warn(`${op} failed`, { code }, err)
+      noteError(op, code)
       if (code === 'AUTH_FAILED') {
         await this.expire()
         return { ok: false, code: 'SESSION_EXPIRED' }

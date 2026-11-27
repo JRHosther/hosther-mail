@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import { SupportButton } from '../components/SupportButton'
-import { errorMessages, t } from '../i18n/pl'
+import { t } from '../i18n/pl'
+import { ErrorMessage } from '../components/ErrorMessage'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -63,18 +64,14 @@ export function Login({ notice, onLoggedIn }: Props) {
           onChange={(e) => setPassword(e.target.value)}
         />
 
-        {error && (
-          <p className="error" role="alert">
-            {errorMessages[error]}
-          </p>
-        )}
+        {error && <ErrorMessage code={error} typedEmail={email} />}
 
         <button type="submit" className="primary" disabled={busy || !email || !password}>
           {busy ? t.loggingIn : t.loginButton}
         </button>
 
         <div className="card-footer">
-          <SupportButton />
+          <SupportButton typedEmail={email} />
         </div>
       </form>
     </main>

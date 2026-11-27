@@ -1,3 +1,5 @@
+import { ErrorMessage } from './ErrorMessage'
+import { showReport } from '../support'
 import type { Editor } from '@tiptap/react'
 import {
   forwardRef,
@@ -12,7 +14,7 @@ import { mentionsAttachment } from '@shared/attachment-hint'
 import type { ErrorCode } from '@shared/errors'
 import type { ComposeAttachment, ComposeFields, ComposeInit, ReplyTemplate } from '@shared/ipc'
 import { formatSize } from '../format'
-import { errorMessages, t } from '../i18n/pl'
+import { t } from '../i18n/pl'
 import { isValidEmail } from '../recipients'
 import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
 import { RecipientInput } from './RecipientInput'
@@ -33,6 +35,8 @@ interface Props {
   onClosed(outcome: ComposeOutcome): void
   /** Returns true when the error ended the session (the composer should stop). */
   endsSession(code: ErrorCode): boolean
+  /** Set for a message to Hosther support: the attached diagnostics, viewable by the user */
+  supportReport?: string
 }
 
 const AUTOSAVE_DELAY_MS = 1500
@@ -42,7 +46,7 @@ const savedTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2
 type Phase = 'editing' | 'countdown' | 'sending'
 
 export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView(
-  { init, existing, onClosed, endsSession },
+  { init, existing, onClosed, endsSession, supportReport },
   ref
 ) {
   const { composeId } = init
@@ -379,6 +383,15 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           </div>
         </div>
 
+        {supportReport && (
+          <p className="support-note">
+            {t.supportComposeNote}{' '}
+            <button type="button" className="link-button" onClick={() => showReport(supportReport)}>
+              {t.supportShowReport}
+            </button>
+          </p>
+        )}
+
         {attachments.length > 0 && (
           <div className="attachments" aria-label={t.attachments}>
             {attachments.map((a) => (
@@ -459,11 +472,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
         )}
       </div>
 
-      {error && (
-        <p className="error composer-error" role="alert">
-          {errorMessages[error]}
-        </p>
-      )}
+      {error && <ErrorMessage code={error} className="composer-error" />}
 
       {phase === 'countdown' ? (
         <footer className="composer-actions sending-bar" role="status">

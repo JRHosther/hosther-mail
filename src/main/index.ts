@@ -5,7 +5,8 @@ import {
   registerComposeIpc,
   registerContactsIpc,
   registerIpc,
-  registerOrganizeIpc
+  registerOrganizeIpc,
+  registerSupportIpc
 } from './ipc/register'
 import { ContactsService } from './services/contacts/contacts-service'
 import { ComposeService } from './services/compose/compose-service'
@@ -37,7 +38,8 @@ if (!app.requestSingleInstanceLock()) {
   if (map.size === 0) logger.warn('server map is empty: no domain can log in')
 
   const cache = new MessageCache()
-  const mailSession = new MailSession(new StaticServerResolver(map), cache, {
+  const resolver = new StaticServerResolver(map)
+  const mailSession = new MailSession(resolver, cache, {
     changed: (folder) => broadcast(IPC.evtMailChanged, folder),
     connection: (state) => broadcast(IPC.evtConnection, state),
     sessionExpired: () => broadcast(IPC.evtSessionExpired)
@@ -68,13 +70,11 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc(mailSession)
     registerOrganizeIpc(mailSession)
     const contacts = new ContactsService()
-    registerComposeIpc(
-      new ComposeService(mailSession, cache, (account, recipients) =>
-        contacts.storeFor(account).collect(recipients)
-      ),
-      mailSession,
-      cache
+    const compose = new ComposeService(mailSession, cache, (account, recipients) =>
+      contacts.storeFor(account).collect(recipients)
     )
+    registerComposeIpc(compose, mailSession, cache)
+    registerSupportIpc(mailSession, compose, resolver)
     registerContactsIpc(contacts, mailSession)
     mailSession.isTrustedSender = (account, email) =>
       account ? contacts.storeFor(account).isTrusted(email) : Promise.resolve(false)

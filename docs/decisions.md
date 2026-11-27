@@ -82,6 +82,12 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-11-27 — M8: support z diagnostyką
+- **Decyzje właściciela:** (1) zalogowany i skrzynka działa → nasze okno pisania z raportem w załączniku; bez logowania (albo gdy skrzynka nie działa) → `mailto:` z krótkim podsumowaniem i zapis raportu na dysk; (2) adresy innych osób w raporcie maskowane; (3) raport zawiera sprawdzenie połączenia na żywo; (4) adres supportu **biuro@hosther.pl** na stałe w kodzie, bez ustawienia w `.env`.
+- **Format:** plik tekstowy `diagnostyka-hosther-mail.txt` (czytelny dla supportu i dla klienta, który może go obejrzeć przed wysłaniem przez „Zobacz, co wysyłamy”).
+- **Sprawdzenie połączenia** to osobne, świeże logowanie IMAP i SMTP (bez wysyłania czegokolwiek), z limitem 10 s; nieudane nie kończy sesji programu. Gdy któreś nie działa, nie proponujemy wysyłki z programu (mogłaby się nie udać), tylko drogę awaryjną.
+- **Prywatność:** brak haseł (usuwane w raporcie i przez filtr dziennika), brak treści i tematów maili (dziennik ich nie zawiera z założenia), maskowanie cudzych adresów (mogą pojawić się w błędach serwera przy wysyłce), ścieżki z nazwą użytkownika Windows zamienione na `~`.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

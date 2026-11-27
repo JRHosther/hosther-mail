@@ -1,13 +1,22 @@
 import { t } from '../i18n/pl'
+import { contactSupport, useSupportState } from '../support'
 
-export function SupportButton() {
+interface Props {
+  /** Address typed on the login screen, so the report can check that domain */
+  typedEmail?: string
+  label?: string
+}
+
+export function SupportButton({ typedEmail, label }: Props) {
+  const state = useSupportState()
   return (
     <button
       type="button"
       className="link-button"
-      onClick={() => void window.hosther.support.contact()}
+      disabled={state.phase === 'preparing'}
+      onClick={() => void contactSupport(typedEmail?.trim().toLowerCase())}
     >
-      {t.support}
+      {label ?? t.support}
     </button>
   )
 }

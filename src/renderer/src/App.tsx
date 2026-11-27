@@ -3,6 +3,7 @@ import type { ErrorCode } from '@shared/errors'
 import { t } from './i18n/pl'
 import { Mailbox } from './screens/Mailbox'
 import { Login } from './screens/Login'
+import { SupportHost } from './components/SupportHost'
 
 type View =
   { name: 'starting' } | { name: 'login'; notice?: ErrorCode } | { name: 'inbox'; email: string }
@@ -19,13 +20,18 @@ export function App() {
     })
   }, [])
 
-  if (view.name === 'starting') {
-    return <div className="center muted">{t.starting}</div>
-  }
-  if (view.name === 'login') {
-    return <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
-  }
-  return <Mailbox email={view.email} onLoggedOut={handleLoggedOut} />
+  return (
+    <>
+      {view.name === 'starting' ? (
+        <div className="center muted">{t.starting}</div>
+      ) : view.name === 'login' ? (
+        <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
+      ) : (
+        <Mailbox email={view.email} onLoggedOut={handleLoggedOut} />
+      )}
+      <SupportHost />
+    </>
+  )
 }
 
 function handleLoggedOutFactory(setView: (v: View) => void) {
