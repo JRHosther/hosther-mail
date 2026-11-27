@@ -65,6 +65,11 @@ Format: data — decyzja — powód.
 - **Zgoda właściciela (2026-11-27):** przenoszenie (też do Kosza i Spamu), flagi (nieprzeczytane, ważne), tworzenie / zmiana nazwy / usuwanie folderów, opróżnianie Kosza i Spamu (trwałe usunięcie) — na skrzynce deweloperskiej.
 - **Bezpieczeństwo:** „Usuń” przenosi do Kosza; trwałe usunięcie tylko w Koszu/Spamie, zawsze z pytaniem i liczbą wiadomości. Przenoszenie wymaga MOVE albo UIDPLUS (bez nich serwer usunąłby przy okazji inne oznaczone wiadomości). Usunięcie folderu najpierw przenosi jego wiadomości do Kosza; folderów systemowych i folderów z podfolderami nie da się usunąć. Nowe foldery są subskrybowane, żeby były widoczne też w webmailu.
 
+## 2026-11-27 — M6: kontakty lokalnie, zaszyfrowane
+- **Decyzja (właściciel):** kontakty, grupy i zebrane adresy przechowywane lokalnie, osobno dla każdego konta, zaszyfrowane przez `safeStorage` (plik w `<userData>/contacts/`). Zbieranie adresów odbiorców po udanej wysyłce zawsze włączone, bez opcji w ustawieniach.
+- **Powód:** Plesk nie przechowuje kontaktów; Roundcube trzyma je we własnej bazie bez API, a dostęp do niej z aplikacji klienckiej jest wykluczony (jak klucze Pleska). Odrzucony „ukryty folder IMAP z vCardami” — myli klientów w webmailu.
+- **Na przyszłość:** model zgodny z vCard (UID dla każdego kontaktu), żeby później dołożyć synchronizację CardDAV razem z serwerem kalendarza bez przerabiania danych.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

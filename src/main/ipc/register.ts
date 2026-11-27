@@ -18,6 +18,10 @@ import {
   setFlag
 } from '../services/mail/organize'
 import { normalizeQuery } from '../services/mail/search-query'
+import type { ContactStore } from '../services/contacts/contact-store'
+import type { ContactsService } from '../services/contacts/contacts-service'
+import { suggestRecipients } from '../services/contacts/suggest'
+import { AppError } from '../errors/app-error'
 import { getSettings, saveSettings } from '../services/settings'
 import { isTrustedRendererUrl } from '../window'
 
@@ -127,7 +131,10 @@ const fieldsSchema = z.object({
   html: z.string().max(5 * 1024 * 1024)
 })
 const startSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('new') }),
+  z.object({
+    mode: z.literal('new'),
+    to: z.array(z.string().trim().max(254).pipe(z.email())).max(100).optional()
+  }),
   z.object({ mode: z.enum(['reply', 'replyAll', 'forward']), ref: refSchema })
 ])
 const saveDraftSchema = z.object({
@@ -320,5 +327,96 @@ export function registerOrganizeIpc(session: MailSession): void {
     const p = folderSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return thenList('folder deleted', (c) => deleteFolder(c, p.data))
+  })
+}
+
+// ---- contacts ------------------------------------------------------------------
+
+const contactSchema = z.object({
+  id: z.union([z.literal(''), z.uuid()]),
+  name: z.string().max(200),
+  emails: z.array(z.string().trim().max(254).pipe(z.email())).min(1).max(3),
+  phone: z
+    .string()
+    .max(50)
+    .regex(/^[0-9+()\-\s/.]*$/),
+  company: z.string().max(200),
+  note: z.string().max(2000),
+  groupIds: z.array(z.uuid()).max(50)
+})
+const groupSchema = z.object({
+  id: z.union([z.literal(''), z.uuid()]),
+  name: z.string().trim().min(1).max(100)
+})
+const senderSchema = z.object({
+  name: z.string().max(200),
+  email: z.string().trim().max(254).pipe(z.email())
+})
+const emailSchema = z.string().trim().max(254).pipe(z.email())
+
+export function registerContactsIpc(contacts: ContactsService, session: MailSession): void {
+  /** Runs fn on the logged-in account's address book. */
+  const withBook = async <T>(op: string, fn: (store: ContactStore) => Promise<T>) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' } as const
+    try {
+      return { ok: true, data: await fn(contacts.storeFor(account.email)) } as const
+    } catch (err) {
+      if (err instanceof AppError) return { ok: false, code: err.appCode } as const
+      logger.error(`${op} failed`, err)
+      return { ok: false, code: 'UNKNOWN' } as const
+    }
+  }
+
+  handle(IPC.contactsList, () => withBook('contacts.list', (s) => s.get()))
+
+  handle(IPC.contactsSave, async (_e, raw) => {
+    const p = contactSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'CONTACT_INVALID' }
+    return withBook('contacts.save', (s) => s.saveContact(p.data))
+  })
+
+  handle(IPC.contactsRemove, async (_e, raw) => {
+    const p = z.uuid().safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('contacts.remove', (s) => s.removeContact(p.data))
+  })
+
+  handle(IPC.contactsAddSender, async (_e, raw) => {
+    const p = senderSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'CONTACT_INVALID' }
+    return withBook('contacts.addSender', async (s) => ({
+      added: await s.addSender(p.data.name, p.data.email)
+    }))
+  })
+
+  handle(IPC.contactsSuggest, async (_e, raw) => {
+    const p = z.string().max(200).safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('contacts.suggest', async (s) => suggestRecipients(await s.get(), p.data))
+  })
+
+  handle(IPC.groupsSave, async (_e, raw) => {
+    const p = groupSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'CONTACT_INVALID' }
+    return withBook('groups.save', (s) => s.saveGroup(p.data))
+  })
+
+  handle(IPC.groupsRemove, async (_e, raw) => {
+    const p = z.uuid().safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('groups.remove', (s) => s.removeGroup(p.data))
+  })
+
+  handle(IPC.collectedRemove, async (_e, raw) => {
+    const p = emailSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('collected.remove', (s) => s.removeCollected(p.data))
+  })
+
+  handle(IPC.collectedPromote, async (_e, raw) => {
+    const p = emailSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return withBook('collected.promote', (s) => s.promoteCollected(p.data))
   })
 }

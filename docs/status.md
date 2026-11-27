@@ -1,5 +1,22 @@
 # Status projektu
 
+## 2026-11-27 — M6: kontakty (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- Podpowiadanie w polach Do / DW / UDW: kontakty (wszystkie ich adresy), grupy (wstawiają wszystkich członków jako osobne adresy), zebrane adresy wg częstości i świeżości; bez polskich znaków i wielkości liter; strzałki, Enter, Tab, Esc, klik. Pełny wpisany adres zostaje taki, jak wpisany.
+- Zebrane adresy: każdy odbiorca udanej wysyłki trafia do „Zebrane adresy” z licznikiem; adresy z kontaktów nie są dublowane; „Dodaj do kontaktów” / „Usuń”.
+- Ekran „Kontakty” (przycisk na górnym pasku): Wszystkie / Zebrane / grupy (nowa, zmiana nazwy, usuwanie), wyszukiwanie, formularz (imię i nazwisko, do 3 adresów, telefon, firma, notatka, grupy), usuwanie z pytaniem, „Napisz” do kontaktu.
+- „+ Dodaj do kontaktów” przy nadawcy otwartej wiadomości (bez duplikatów).
+- Przechowywanie: lokalnie, osobno dla konta, zaszyfrowane `safeStorage`; nieczytelny plik jest odkładany na bok, nigdy nadpisywany.
+- Testy: jednostkowe kontaktów (ranking, polskie znaki, grupy, zbieranie, szyfrowany zapis, nieczytelny plik) + scenariusz interfejsu 14 kroków w trybie produkcyjnym i deweloperskim + regresja porządkowania i wyszukiwania — bez błędów konsoli.
+
+### Lista kontrolna testu na żywo (M6)
+1. Dodaj 2–3 kontakty i grupę; wpisz w „Do” fragment imienia (np. bez polskich znaków) — kontakt się podpowiada.
+2. Wpisz nazwę grupy — wstawia wszystkie adresy z grupy.
+3. Wyślij wiadomość na nowy adres — pojawia się w „Zebrane adresy” i podpowiada się przy kolejnym pisaniu.
+4. W otwartej wiadomości „+ Dodaj do kontaktów” przy nadawcy.
+5. Zamknij i uruchom aplikację ponownie — kontakty, grupy i zebrane adresy są na miejscu.
+
 ## 2026-11-27 — M5: porządkowanie poczty — **zamknięty**
 
 ### Zrobione

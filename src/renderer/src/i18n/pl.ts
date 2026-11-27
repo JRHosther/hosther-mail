@@ -53,6 +53,10 @@ export const errorMessages: Record<ErrorCode, string> = {
   NO_TRASH_FOLDER: 'Na serwerze brakuje folderu Kosz — napisz do supportu Hosther, pomożemy.',
   MOVE_NOT_SUPPORTED:
     'Serwer nie pozwala bezpiecznie przenosić wiadomości — napisz do supportu Hosther, pomożemy.',
+  CONTACT_INVALID:
+    'Sprawdź dane kontaktu — potrzebny jest co najmniej jeden poprawny adres e-mail, a telefon może zawierać tylko cyfry, spacje, +, -, ( ).',
+  CONTACT_NOT_FOUND: 'Tego kontaktu już nie ma — mógł zostać usunięty. Odśwież listę.',
+  GROUP_EXISTS: 'Grupa o takiej nazwie już istnieje — wybierz inną nazwę.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -177,6 +181,44 @@ export const t = {
   quota: (used: string, limit: string) => `Zajęte ${used} z ${limit}`,
   quotaUsed: (used: string) => `Zajęte ${used}`,
   quotaAlmostFull: 'Skrzynka jest prawie pełna — usuń stare wiadomości albo opróżnij Kosz.',
+  // contacts
+  contacts: 'Kontakty',
+  mail: 'Poczta',
+  allContacts: 'Wszystkie kontakty',
+  collected: 'Zebrane adresy',
+  collectedHint:
+    'Adresy, na które wysłano wiadomości z tej skrzynki. Zapisują się same — możesz je dodać do kontaktów albo usunąć.',
+  groups: 'Grupy',
+  newGroup: 'Nowa grupa',
+  groupName: 'Nazwa grupy',
+  renameGroup: 'Zmień nazwę grupy',
+  deleteGroup: 'Usuń grupę',
+  confirmDeleteGroup: (name: string) =>
+    `Usunąć grupę „${name}”? Kontakty zostaną, znikną tylko z tej grupy.`,
+  groupMenu: (name: string) => `Opcje grupy ${name}`,
+  newContact: 'Nowy kontakt',
+  searchContacts: 'Szukaj w kontaktach',
+  noContacts: 'Nie ma tu jeszcze kontaktów.',
+  noCollected: 'Nie ma jeszcze zebranych adresów — pojawią się po wysłaniu wiadomości.',
+  selectContact: 'Wybierz kontakt z listy albo dodaj nowy.',
+  name: 'Imię i nazwisko',
+  emailN: (n: number) => (n === 1 ? 'Adres e-mail' : `Adres e-mail ${n}`),
+  addEmail: '+ Dodaj kolejny adres',
+  phone: 'Telefon',
+  company: 'Firma',
+  note: 'Notatka',
+  inGroups: 'Grupy',
+  saveContact: 'Zapisz',
+  deleteContact: 'Usuń kontakt',
+  confirmDeleteContact: (name: string) => `Usunąć kontakt „${name}”?`,
+  writeTo: 'Napisz',
+  contactSaved: 'Zapisano kontakt.',
+  addToContacts: 'Dodaj do kontaktów',
+  addedToContacts: 'Dodano do kontaktów.',
+  alreadyInContacts: 'Ten adres jest już w kontaktach.',
+  usedTimes: (n: number) => `${n} ${plural(n, 'raz', 'razy', 'razy')}`,
+  groupMembers: (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`,
+  suggestions: 'Podpowiedzi adresów',
   // search
   searchIn: (folder: string) => `Szukaj w: ${folder}`,
   searching: 'Szukam…',

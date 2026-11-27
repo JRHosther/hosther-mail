@@ -52,6 +52,17 @@ const api: HostherApi = {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings)
   },
+  contacts: {
+    list: () => ipcRenderer.invoke(IPC.contactsList),
+    save: (contact) => ipcRenderer.invoke(IPC.contactsSave, contact),
+    remove: (id) => ipcRenderer.invoke(IPC.contactsRemove, id),
+    addSender: (name, email) => ipcRenderer.invoke(IPC.contactsAddSender, { name, email }),
+    suggest: (query) => ipcRenderer.invoke(IPC.contactsSuggest, query),
+    saveGroup: (group) => ipcRenderer.invoke(IPC.groupsSave, group),
+    removeGroup: (id) => ipcRenderer.invoke(IPC.groupsRemove, id),
+    removeCollected: (email) => ipcRenderer.invoke(IPC.collectedRemove, email),
+    promoteCollected: (email) => ipcRenderer.invoke(IPC.collectedPromote, email)
+  },
   folders: {
     create: (parent, name) => ipcRenderer.invoke(IPC.folderCreate, { parent, name }),
     rename: (path, name) => ipcRenderer.invoke(IPC.folderRename, { path, name }),

@@ -32,6 +32,10 @@ export const ERROR_CODES = [
   'FOLDER_NOT_EDITABLE',
   'NO_TRASH_FOLDER',
   'MOVE_NOT_SUPPORTED',
+  // contacts
+  'CONTACT_INVALID',
+  'CONTACT_NOT_FOUND',
+  'GROUP_EXISTS',
   'UNKNOWN'
 ] as const
 

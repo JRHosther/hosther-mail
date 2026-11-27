@@ -94,7 +94,10 @@ export class ComposeService {
 
   constructor(
     private readonly mail: MailSession,
-    private readonly cache: MessageCache
+    private readonly cache: MessageCache,
+    /** Called after a successful send, e.g. to collect recipient addresses. */
+    private readonly onSent: (account: string, recipients: string[]) => Promise<void> = async () =>
+      undefined
   ) {
     mail.onLogout(() => this.reset())
   }
@@ -108,7 +111,7 @@ export class ComposeService {
       const session = this.newSession(account, req.mode)
 
       if (req.mode === 'new') {
-        session.fields = { ...EMPTY_FIELDS, html: `<p></p>${signature}` }
+        session.fields = { ...EMPTY_FIELDS, to: req.to ?? [], html: `<p></p>${signature}` }
         return this.toInit(session)
       }
 
@@ -328,6 +331,9 @@ export class ComposeService {
       this.close(s)
 
       // The message is out. Everything below is best effort and must not report failure.
+      await this.onSent(account.email, envelopeRecipients(msg)).catch((err) =>
+        logger.warn('collecting recipients failed', err)
+      )
       const savedToSent = await this.saveSentCopy(client, msg)
       await this.flagOriginal(client, s)
       if (s.serverDraft) {

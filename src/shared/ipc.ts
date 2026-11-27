@@ -14,6 +14,15 @@ export const IPC = {
   mailDelete: 'mail:delete',
   mailEmptyFolder: 'mail:empty-folder',
   mailQuota: 'mail:quota',
+  contactsList: 'contacts:list',
+  contactsSave: 'contacts:save',
+  contactsRemove: 'contacts:remove',
+  contactsAddSender: 'contacts:add-sender',
+  contactsSuggest: 'contacts:suggest',
+  groupsSave: 'groups:save',
+  groupsRemove: 'groups:remove',
+  collectedRemove: 'collected:remove',
+  collectedPromote: 'collected:promote',
   folderCreate: 'folder:create',
   folderRename: 'folder:rename',
   folderDelete: 'folder:delete',
@@ -158,8 +167,45 @@ export interface Quota {
 
 export type ComposeMode = 'new' | 'reply' | 'replyAll' | 'forward'
 
+/** A contact in the local address book (vCard-like, with a stable UID for future CardDAV sync). */
+export interface Contact {
+  id: string
+  name: string
+  /** 1 to 3 addresses; the first one is the main address */
+  emails: string[]
+  phone: string
+  company: string
+  note: string
+  groupIds: string[]
+}
+
+export interface ContactGroup {
+  id: string
+  name: string
+}
+
+/** An address the user sent mail to, collected automatically. */
+export interface CollectedAddress {
+  email: string
+  count: number
+  /** ISO 8601 */
+  lastUsed: string
+}
+
+export interface AddressBook {
+  contacts: Contact[]
+  groups: ContactGroup[]
+  collected: CollectedAddress[]
+}
+
+/** One suggestion in a recipient field. A group carries all its members' addresses. */
+export type RecipientSuggestion =
+  | { kind: 'contact'; id: string; name: string; email: string }
+  | { kind: 'collected'; email: string }
+  | { kind: 'group'; id: string; name: string; emails: string[] }
+
 export type ComposeStartRequest =
-  { mode: 'new' } | { mode: 'reply' | 'replyAll' | 'forward'; ref: MessageRef }
+  { mode: 'new'; to?: string[] } | { mode: 'reply' | 'replyAll' | 'forward'; ref: MessageRef }
 
 export interface ComposeFields {
   to: string[]
@@ -265,6 +311,20 @@ export interface HostherApi {
   settings: {
     get(): Promise<Result<Settings>>
     set(settings: Settings): Promise<Result<Settings>>
+  }
+  contacts: {
+    list(): Promise<Result<AddressBook>>
+    /** Creates (id '') or updates a contact */
+    save(contact: Contact): Promise<Result<AddressBook>>
+    remove(id: string): Promise<Result<AddressBook>>
+    /** Adds a message sender; returns the existing contact if the address is known */
+    addSender(name: string, email: string): Promise<Result<{ added: boolean }>>
+    suggest(query: string): Promise<Result<RecipientSuggestion[]>>
+    saveGroup(group: ContactGroup): Promise<Result<AddressBook>>
+    removeGroup(id: string): Promise<Result<AddressBook>>
+    removeCollected(email: string): Promise<Result<AddressBook>>
+    /** Turns a collected address into a contact */
+    promoteCollected(email: string): Promise<Result<AddressBook>>
   }
   folders: {
     /** parent: path of the parent folder, or null for a top-level folder */

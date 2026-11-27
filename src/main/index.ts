@@ -1,7 +1,13 @@
 import { app, BrowserWindow, powerMonitor, session } from 'electron'
 import { IPC } from '@shared/ipc'
 import { attachContextMenu } from './context-menu'
-import { registerComposeIpc, registerIpc, registerOrganizeIpc } from './ipc/register'
+import {
+  registerComposeIpc,
+  registerContactsIpc,
+  registerIpc,
+  registerOrganizeIpc
+} from './ipc/register'
+import { ContactsService } from './services/contacts/contacts-service'
 import { ComposeService } from './services/compose/compose-service'
 import { logFilePath, logger } from './services/diagnostics/logger'
 import { MessageCache } from './services/mail/message-cache'
@@ -61,7 +67,14 @@ if (!app.requestSingleInstanceLock()) {
     handleMessageProtocol(cache)
     registerIpc(mailSession)
     registerOrganizeIpc(mailSession)
-    registerComposeIpc(new ComposeService(mailSession, cache), mailSession)
+    const contacts = new ContactsService()
+    registerComposeIpc(
+      new ComposeService(mailSession, cache, (account, recipients) =>
+        contacts.storeFor(account).collect(recipients)
+      ),
+      mailSession
+    )
+    registerContactsIpc(contacts, mailSession)
     app.on('web-contents-created', (_e, contents) => attachContextMenu(contents))
     setSpellCheckLanguages()
     createMainWindow()

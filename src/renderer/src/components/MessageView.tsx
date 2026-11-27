@@ -20,6 +20,7 @@ interface Props {
   onMarkUnread(): void
   onToggleFlag(): void
   onSpam(isSpam: boolean): void
+  onAddSender(name: string, email: string): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
@@ -91,7 +92,18 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
           {detail.from && (
             <>
               <dt>{t.from}</dt>
-              <dd>{formatAddress(detail.from)}</dd>
+              <dd>
+                {formatAddress(detail.from)}
+                {detail.from.address && (
+                  <button
+                    type="button"
+                    className="link-button add-sender"
+                    onClick={() => actions.onAddSender(detail.from!.name, detail.from!.address)}
+                  >
+                    + {t.addToContacts}
+                  </button>
+                )}
+              </dd>
             </>
           )}
           {detail.to.length > 0 && (

@@ -19,6 +19,7 @@ import { FolderList } from '../components/FolderList'
 import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
 import { SettingsDialog } from '../components/SettingsDialog'
+import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
 import { errorMessages, t } from '../i18n/pl'
 import { mergeFirstPage } from '../merge-page'
@@ -61,6 +62,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [view, setView] = useState<'mail' | 'contacts'>('mail')
   const composeRef = useRef<ComposeHandle>(null)
   const [quota, setQuota] = useState<Quota | null>(null)
   const [confirm, setConfirm] = useState<(ConfirmRequest & { resolve(v: boolean): void }) | null>(
@@ -176,6 +178,8 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   }
 
   async function startCompose(req: ComposeStartRequest) {
+    // Writing always happens in the mail view.
+    setView('mail')
     await leaveComposer()
     setComposeError(undefined)
     const res = await window.hosther.compose.start(req)
@@ -477,6 +481,20 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         >
           {t.compose}
         </button>
+        <button
+          type="button"
+          aria-pressed={view === 'contacts'}
+          onClick={async () => {
+            if (view === 'mail') {
+              await leaveComposer()
+              setView('contacts')
+            } else {
+              setView('mail')
+            }
+          }}
+        >
+          {view === 'mail' ? t.contacts : t.mail}
+        </button>
         <div className="account">{email}</div>
         <SupportButton />
         <button type="button" onClick={() => setShowSettings(true)}>
@@ -509,128 +527,142 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         </div>
       )}
 
-      <div className="panes">
-        <FolderList
-          folders={folders}
-          current={folder}
-          quota={quota}
-          onSelect={(p) => void selectFolder(p)}
-          onDropMessage={(to, uid) => void moveMessage(uid, to)}
-          onCreate={(parent) => setFolderDialog({ kind: 'create', parent })}
-          onRename={(f) => setFolderDialog({ kind: 'rename', folder: f })}
-          onDelete={(f) => void deleteFolder(f)}
+      {view === 'contacts' ? (
+        <ContactsView
+          onWrite={(to) => void startCompose({ mode: 'new', to: [to] })}
+          onToast={setToast}
+          endsSession={endsSession}
         />
+      ) : (
+        <div className="panes">
+          <FolderList
+            folders={folders}
+            current={folder}
+            quota={quota}
+            onSelect={(p) => void selectFolder(p)}
+            onDropMessage={(to, uid) => void moveMessage(uid, to)}
+            onCreate={(parent) => setFolderDialog({ kind: 'create', parent })}
+            onRename={(f) => setFolderDialog({ kind: 'rename', folder: f })}
+            onDelete={(f) => void deleteFolder(f)}
+          />
 
-        <section className="list-pane">
-          <div className="list-header">
-            <h1>{folderName}</h1>
-            <div className="list-header-actions">
-              {canEmpty && (list?.messages.length ?? 0) > 0 && (
-                <button type="button" onClick={() => void emptyCurrentFolder()}>
-                  {t.emptyFolderAction(folderName)}
-                </button>
-              )}
-              <button type="button" onClick={refresh} disabled={refreshing}>
-                {refreshing ? t.refreshing : t.refresh}
-              </button>
-            </div>
-          </div>
-          <div className="search-row">
-            <input
-              type="search"
-              aria-label={t.searchIn(folderName)}
-              placeholder={t.searchIn(folderName)}
-              value={searchText}
-              maxLength={200}
-              spellCheck={false}
-              onChange={(e) => setSearchText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') clearSearch()
-                if (e.key === 'Enter') {
-                  // Enter searches at once, without waiting for the pause.
-                  const phrase = normalizeSearch(searchText)
-                  if (phrase !== query) {
-                    setQuery(phrase)
-                    setList(null)
-                    setListError(undefined)
-                  }
-                }
-              }}
-            />
-            {query && (
-              <div className="search-info">
-                <span>{t.resultsFor(query)}</span>
-                <button type="button" className="link-button" onClick={clearSearch}>
-                  {t.clearSearch}
+          <section className="list-pane">
+            <div className="list-header">
+              <h1>{folderName}</h1>
+              <div className="list-header-actions">
+                {canEmpty && (list?.messages.length ?? 0) > 0 && (
+                  <button type="button" onClick={() => void emptyCurrentFolder()}>
+                    {t.emptyFolderAction(folderName)}
+                  </button>
+                )}
+                <button type="button" onClick={refresh} disabled={refreshing}>
+                  {refreshing ? t.refreshing : t.refresh}
                 </button>
               </div>
+            </div>
+            <div className="search-row">
+              <input
+                type="search"
+                aria-label={t.searchIn(folderName)}
+                placeholder={t.searchIn(folderName)}
+                value={searchText}
+                maxLength={200}
+                spellCheck={false}
+                onChange={(e) => setSearchText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') clearSearch()
+                  if (e.key === 'Enter') {
+                    // Enter searches at once, without waiting for the pause.
+                    const phrase = normalizeSearch(searchText)
+                    if (phrase !== query) {
+                      setQuery(phrase)
+                      setList(null)
+                      setListError(undefined)
+                    }
+                  }
+                }}
+              />
+              {query && (
+                <div className="search-info">
+                  <span>{t.resultsFor(query)}</span>
+                  <button type="button" className="link-button" onClick={clearSearch}>
+                    {t.clearSearch}
+                  </button>
+                </div>
+              )}
+            </div>
+            {listError && (
+              <p className="error" role="alert">
+                {errorMessages[listError]}
+              </p>
             )}
-          </div>
-          {listError && (
-            <p className="error" role="alert">
-              {errorMessages[listError]}
-            </p>
-          )}
-          {list === null && !listError && (
-            <p className="muted pad" role="status">
-              {query ? t.searching : t.loading}
-            </p>
-          )}
-          {list?.messages.length === 0 && (
-            <p className="muted pad">{query ? t.noResults(folderName) : t.emptyFolder}</p>
-          )}
-          {list && list.messages.length > 0 && (
-            <MessageList
-              messages={list.messages}
-              selectedUid={selected}
-              hasMore={list.hasMore}
-              loadingMore={loadingMore}
-              onSelect={(uid) => void openMessage(uid)}
-              onLoadMore={() => void loadMore()}
-              onDelete={(uid) => void deleteMessage(uid)}
+            {list === null && !listError && (
+              <p className="muted pad" role="status">
+                {query ? t.searching : t.loading}
+              </p>
+            )}
+            {list?.messages.length === 0 && (
+              <p className="muted pad">{query ? t.noResults(folderName) : t.emptyFolder}</p>
+            )}
+            {list && list.messages.length > 0 && (
+              <MessageList
+                messages={list.messages}
+                selectedUid={selected}
+                hasMore={list.hasMore}
+                loadingMore={loadingMore}
+                onSelect={(uid) => void openMessage(uid)}
+                onLoadMore={() => void loadMore()}
+                onDelete={(uid) => void deleteMessage(uid)}
+              />
+            )}
+          </section>
+
+          {compose ? (
+            <ComposeView
+              key={compose.init.composeId}
+              ref={composeRef}
+              init={compose.init}
+              existing={compose.existing}
+              onClosed={onComposeClosed}
+              endsSession={endsSession}
+            />
+          ) : composeError ? (
+            <section className="reader">
+              <p className="error" role="alert">
+                {errorMessages[composeError]}
+              </p>
+            </section>
+          ) : (
+            <MessageView
+              detail={detail}
+              loading={opening}
+              error={detailError}
+              saveError={saveError}
+              onShowImages={() => void showImages()}
+              onSaveAttachment={(id) => void saveAttachment(id)}
+              onReply={(mode) =>
+                detail &&
+                void startCompose({ mode, ref: { folder: detail.folder, uid: detail.uid } })
+              }
+              flagged={selectedSummary?.flagged ?? false}
+              folderKind={currentFolder?.special}
+              moveTargets={(folders ?? []).filter((f) => f.path !== folder)}
+              onDelete={() => detail && void deleteMessage(detail.uid)}
+              onMove={(to) => detail && void moveMessage(detail.uid, to)}
+              onMarkUnread={() => detail && void setFlag(detail.uid, 'seen', false)}
+              onToggleFlag={() =>
+                detail && void setFlag(detail.uid, 'flagged', !(selectedSummary?.flagged ?? false))
+              }
+              onSpam={(isSpam) => detail && void markSpam(detail.uid, isSpam)}
+              onAddSender={async (name, address) => {
+                const res = await window.hosther.contacts.addSender(name, address)
+                if (res.ok) setToast(res.data.added ? t.addedToContacts : t.alreadyInContacts)
+                else if (!endsSession(res.code)) setToast(errorMessages[res.code])
+              }}
             />
           )}
-        </section>
-
-        {compose ? (
-          <ComposeView
-            key={compose.init.composeId}
-            ref={composeRef}
-            init={compose.init}
-            existing={compose.existing}
-            onClosed={onComposeClosed}
-            endsSession={endsSession}
-          />
-        ) : composeError ? (
-          <section className="reader">
-            <p className="error" role="alert">
-              {errorMessages[composeError]}
-            </p>
-          </section>
-        ) : (
-          <MessageView
-            detail={detail}
-            loading={opening}
-            error={detailError}
-            saveError={saveError}
-            onShowImages={() => void showImages()}
-            onSaveAttachment={(id) => void saveAttachment(id)}
-            onReply={(mode) =>
-              detail && void startCompose({ mode, ref: { folder: detail.folder, uid: detail.uid } })
-            }
-            flagged={selectedSummary?.flagged ?? false}
-            folderKind={currentFolder?.special}
-            moveTargets={(folders ?? []).filter((f) => f.path !== folder)}
-            onDelete={() => detail && void deleteMessage(detail.uid)}
-            onMove={(to) => detail && void moveMessage(detail.uid, to)}
-            onMarkUnread={() => detail && void setFlag(detail.uid, 'seen', false)}
-            onToggleFlag={() =>
-              detail && void setFlag(detail.uid, 'flagged', !(selectedSummary?.flagged ?? false))
-            }
-            onSpam={(isSpam) => detail && void markSpam(detail.uid, isSpam)}
-          />
-        )}
-      </div>
+        </div>
+      )}
 
       {confirm && (
         <ConfirmDialog
