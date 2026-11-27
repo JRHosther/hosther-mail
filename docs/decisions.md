@@ -77,6 +77,11 @@ Format: data — decyzja — powód.
 - **Czcionki**: tylko bezpieczne dla odbiorców (bez Calibri — na Macu i telefonach zamienia się na inną).
 - **Zaufani nadawcy**: odblokowują wyłącznie obrazki; adres nadawcy da się podrobić, więc nigdy skrypty ani pomijanie potwierdzenia linków.
 
+## 2026-11-27 — Limit rozmiaru wysyłanej wiadomości: 25 MB
+- **Dane z Pleska (właściciel):** pojemność skrzynki 1 GB, maksymalny załącznik 32 MB.
+- **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
+- **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

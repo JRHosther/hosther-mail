@@ -151,7 +151,7 @@
 - Bundle renderera ~570 kB (niezminifikowany) — do sprawdzenia przy konfiguracji instalatora.
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
-- Limit rozmiaru wiadomości w Plesku (Narzędzia i ustawienia → Ustawienia serwera poczty) do porównania z 25 MB w aplikacji.
+- ~~Limit rozmiaru wiadomości~~ — wyjaśnione 2026-11-27: w Plesku pojemność skrzynki 1 GB, limit załącznika 32 MB; aplikacja zostaje przy 25 MB na wiadomość (patrz decisions.md).
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
