@@ -1,4 +1,6 @@
+import { app } from 'electron'
 import log from 'electron-log/main'
+import { join } from 'node:path'
 
 // Secrets registered here are scrubbed from every log line, as a second line of
 // defence: code must never log passwords in the first place.
@@ -37,9 +39,17 @@ function scrubValue(value: unknown): unknown {
 log.initialize()
 log.transports.file.level = 'info'
 log.transports.file.maxSize = 2 * 1024 * 1024
+// One fixed place for the diagnostic log: <userData>/logs/main.log. Resolved lazily
+// (on the first write), so it follows --user-data-dir and the app name.
+log.transports.file.resolvePathFn = () => join(app.getPath('userData'), 'logs', 'main.log')
 log.hooks.push((message) => {
   message.data = message.data.map(scrubValue)
   return message
 })
 
 export const logger = log
+
+/** Full path of the current log file (for the startup line and, later, the support button). */
+export function logFilePath(): string {
+  return log.transports.file.getFile().path
+}

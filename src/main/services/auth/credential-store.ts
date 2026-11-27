@@ -41,17 +41,27 @@ export async function loadCredentials(): Promise<StoredCredentials | null> {
   } catch {
     return null
   }
+  let result: string
+  let shouldReEncrypt = false
   try {
-    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(buf)
+    ;({ result, shouldReEncrypt } = await safeStorage.decryptStringAsync(buf))
+  } catch (err) {
+    // Decryption can fail for reasons that pass (OS key store not ready, a different
+    // OS session). Keep the file: the next successful login simply overwrites it.
+    logger.warn('stored credentials could not be decrypted now; keeping them', err)
+    return null
+  }
+  try {
     const parsed = JSON.parse(result) as Partial<StoredCredentials>
     if (typeof parsed.email === 'string' && typeof parsed.password === 'string') {
       const creds = { email: parsed.email, password: parsed.password }
       if (shouldReEncrypt) await saveCredentials(creds)
       return creds
     }
-  } catch (err) {
-    logger.warn('stored credentials unreadable, discarding', err)
+  } catch {
+    // fall through: decrypted but not our format
   }
+  logger.warn('stored credentials malformed, discarding')
   await clearCredentials()
   return null
 }

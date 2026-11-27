@@ -71,7 +71,7 @@
 - Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
 - Limit rozmiaru wiadomości w Plesku (Narzędzia i ustawienia → Ustawienia serwera poczty) do porównania z 25 MB w aplikacji.
-- Log w trybie `npm run dev` u właściciela trafia tylko do terminala, nie do pliku `%APPDATA%/Hosther Mail/logs/main.log` (przy `electron .` plik się zapisuje). Do naprawy przed etapem „Napisz do supportu” (dołączanie diagnostyki).
+- ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
 M4: wyszukiwanie (przeniesione z M3).

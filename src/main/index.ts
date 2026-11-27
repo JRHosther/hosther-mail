@@ -3,7 +3,7 @@ import { IPC } from '@shared/ipc'
 import { attachContextMenu } from './context-menu'
 import { registerComposeIpc, registerIpc } from './ipc/register'
 import { ComposeService } from './services/compose/compose-service'
-import { logger } from './services/diagnostics/logger'
+import { logFilePath, logger } from './services/diagnostics/logger'
 import { MessageCache } from './services/mail/message-cache'
 import {
   handleLinkClick,
@@ -47,6 +47,8 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     logger.info('app start', { version: app.getVersion(), platform: process.platform })
+    // Printed to the console too, so the log location is visible in development.
+    logger.info('log file', { path: logFilePath() })
     applyAppSecurity({
       isAllowedFrameUrl: isMessageUrl,
       isLinkUrl,
