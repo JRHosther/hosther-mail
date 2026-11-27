@@ -1,11 +1,13 @@
 # Status projektu
 
-## 2026-11-27 — M4: wyszukiwanie (w trakcie — czeka na test na żywo)
+## 2026-11-27 — M4: wyszukiwanie — **zamknięty**
 
 ### Zrobione
 - Pole „Szukaj w: <folder>” nad listą; szukanie po 0,8 s przerwy w pisaniu (od 2 znaków) albo od razu po Enter; nagłówek „Wyniki dla …” z przyciskiem „Wyczyść”; Esc czyści; zmiana folderu czyści wyszukiwanie.
 - Serwer szuka w nadawcy, odbiorcach, temacie i treści (IMAP SEARCH, tylko do odczytu); wyniki po 50 z „Wczytaj starsze”; wyniki nie mieszają się ze zwykłą listą; nowa poczta odświeża wyniki.
 - Testy: 109 jednostkowych (m.in. oczyszczanie frazy, kryteria wyszukiwania, scalanie wyników) + scenariusz interfejsu w trybie produkcyjnym i deweloperskim (jedno zapytanie przy pisaniu, polskie znaki, brak wyników, Enter, Esc, zmiana folderu) — bez błędów konsoli.
+
+### Test na żywo (2026-11-27): wszystkie 5 punktów działa
 
 ### Lista kontrolna testu na żywo (M4)
 1. Wpisz fragment tematu znanego maila — po chwili widać go w wynikach.
