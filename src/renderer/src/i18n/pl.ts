@@ -45,6 +45,14 @@ export const errorMessages: Record<ErrorCode, string> = {
   ATTACHMENT_READ_FAILED:
     'Nie udało się odczytać pliku — sprawdź, czy nie jest otwarty w innym programie, i spróbuj ponownie.',
   COMPOSE_EXPIRED: 'Ta wiadomość została już zamknięta — otwórz ją ponownie z folderu Robocze.',
+  INVALID_FOLDER_NAME:
+    'Tej nazwy nie można użyć — wpisz inną (bez znaków / \\ * % " i nie taką jak foldery systemowe).',
+  FOLDER_EXISTS: 'Folder o takiej nazwie już istnieje — wybierz inną nazwę.',
+  FOLDER_HAS_SUBFOLDERS: 'Ten folder ma podfoldery — najpierw usuń lub przenieś podfoldery.',
+  FOLDER_NOT_EDITABLE: 'Tego folderu nie można zmieniać — to folder systemowy.',
+  NO_TRASH_FOLDER: 'Na serwerze brakuje folderu Kosz — napisz do supportu Hosther, pomożemy.',
+  MOVE_NOT_SUPPORTED:
+    'Serwer nie pozwala bezpiecznie przenosić wiadomości — napisz do supportu Hosther, pomożemy.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -135,6 +143,40 @@ export const t = {
   insertLink: 'Wstaw link',
   removeLink: 'Usuń link',
   invalidLink: 'Wpisz adres zaczynający się od https:// lub adres e-mail.',
+  // organizing
+  delete: 'Usuń',
+  deleteForever: 'Usuń na zawsze',
+  moveTo: 'Przenieś do…',
+  markUnread: 'Oznacz jako nieprzeczytane',
+  markRead: 'Oznacz jako przeczytane',
+  flag: 'Ważne',
+  unflag: 'Nieważne',
+  flaggedLabel: 'ważna',
+  spam: 'To spam',
+  notSpam: 'To nie spam',
+  movedToTrash: 'Wiadomość przeniesiona do Kosza.',
+  movedTo: (folder: string) => `Wiadomość przeniesiona do folderu ${folder}.`,
+  deletedForever: 'Wiadomość usunięta na zawsze.',
+  confirmDeleteForever: 'Usunąć tę wiadomość na zawsze? Tego nie da się cofnąć.',
+  emptyFolderAction: (folder: string) => `Opróżnij ${folder}`,
+  confirmEmpty: (folder: string, n: number) =>
+    `Usunąć na zawsze ${n} ${plural(n, 'wiadomość', 'wiadomości', 'wiadomości')} z folderu ${folder}? Tego nie da się cofnąć.`,
+  emptied: (folder: string) => `Folder ${folder} jest pusty.`,
+  newFolder: 'Nowy folder',
+  newSubfolder: 'Nowy podfolder',
+  renameFolder: 'Zmień nazwę',
+  deleteFolder: 'Usuń folder',
+  folderName: 'Nazwa folderu',
+  create: 'Utwórz',
+  rename: 'Zmień',
+  folderMenu: (name: string) => `Opcje folderu ${name}`,
+  confirmDeleteFolder: (name: string, n: number) =>
+    n > 0
+      ? `Usunąć folder „${name}”? ${n} ${plural(n, 'wiadomość trafi', 'wiadomości trafią', 'wiadomości trafi')} do Kosza.`
+      : `Usunąć pusty folder „${name}”?`,
+  quota: (used: string, limit: string) => `Zajęte ${used} z ${limit}`,
+  quotaUsed: (used: string) => `Zajęte ${used}`,
+  quotaAlmostFull: 'Skrzynka jest prawie pełna — usuń stare wiadomości albo opróżnij Kosz.',
   // search
   searchIn: (folder: string) => `Szukaj w: ${folder}`,
   searching: 'Szukam…',

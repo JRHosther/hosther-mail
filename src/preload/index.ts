@@ -20,6 +20,11 @@ const api: HostherApi = {
     openMessage: (ref) => ipcRenderer.invoke(IPC.mailOpenMessage, ref),
     showRemoteImages: (ref) => ipcRenderer.invoke(IPC.mailShowRemoteImages, ref),
     saveAttachment: (req) => ipcRenderer.invoke(IPC.mailSaveAttachment, req),
+    move: (req) => ipcRenderer.invoke(IPC.mailMove, req),
+    setFlag: (req) => ipcRenderer.invoke(IPC.mailSetFlag, req),
+    remove: (ref) => ipcRenderer.invoke(IPC.mailDelete, ref),
+    emptyFolder: (folder) => ipcRenderer.invoke(IPC.mailEmptyFolder, folder),
+    quota: () => ipcRenderer.invoke(IPC.mailQuota),
     onChanged: (cb) => subscribe<string>(IPC.evtMailChanged, cb),
     onConnection: (cb) => subscribe<ConnectionState>(IPC.evtConnection, cb),
     onSessionExpired: (cb) => subscribe<void>(IPC.evtSessionExpired, () => cb())
@@ -46,6 +51,11 @@ const api: HostherApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings)
+  },
+  folders: {
+    create: (parent, name) => ipcRenderer.invoke(IPC.folderCreate, { parent, name }),
+    rename: (path, name) => ipcRenderer.invoke(IPC.folderRename, { path, name }),
+    remove: (path) => ipcRenderer.invoke(IPC.folderDelete, path)
   },
   support: {
     contact: () => ipcRenderer.invoke(IPC.supportContact)

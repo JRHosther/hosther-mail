@@ -10,7 +10,8 @@ const msg = (uid: number): MessageSummary => ({
   fromAddress: '',
   subject: '',
   date: new Date(0).toISOString(),
-  seen: true
+  seen: true,
+  flagged: false
 })
 const page = (uids: number[], hasMore: boolean, folder = 'INBOX'): MessagePage => ({
   folder,

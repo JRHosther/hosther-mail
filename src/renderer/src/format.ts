@@ -13,7 +13,8 @@ export function formatFullDate(iso: string): string {
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${number.format(bytes / (1024 * 1024))} MB`
+  if (bytes < 1024 ** 3) return `${number.format(bytes / (1024 * 1024))} MB`
+  return `${number.format(bytes / 1024 ** 3)} GB`
 }
 
 /** "Jan Kowalski <jan@firma.pl>" or just the address */

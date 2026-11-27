@@ -1,5 +1,24 @@
 # Status projektu
 
+## 2026-11-27 — M5: porządkowanie poczty (w trakcie — czeka na test na żywo)
+
+### Zrobione
+- Przy otwartej wiadomości: Usuń (do Kosza; w Koszu/Spamie „Usuń na zawsze” z pytaniem), Przenieś do… (lista folderów), Oznacz jako nieprzeczytane, Ważne (★ na liście), To spam / To nie spam.
+- Przeciąganie wiadomości z listy na folder; klawisz Delete na wiadomości.
+- „Opróżnij Kosz” / „Opróżnij Spam” z pytaniem i liczbą wiadomości.
+- Foldery: „+ Nowy folder”, menu ⋯ przy folderach użytkownika (Nowy podfolder, Zmień nazwę, Usuń folder — wiadomości trafiają do Kosza). Foldery systemowe nie mają menu. Nowe foldery są subskrybowane (widoczne w webmailu).
+- Zajętość skrzynki pod folderami (IMAP QUOTA), ostrzeżenie od 90%.
+- Zabezpieczenia: przenoszenie tylko z MOVE albo UIDPLUS; trwałe usuwanie pojedynczych wiadomości tylko z UIDPLUS i tylko w Koszu/Spamie; opróżnianie tylko Kosza/Spamu.
+- Testy: 127 jednostkowych (m.in. Usuń→Kosz vs trwale, odmowy bez UIDPLUS/MOVE, foldery systemowe nietykalne, usuwanie folderu przez Kosz, nazwy folderów, zajętość) + scenariusz interfejsu w trybie produkcyjnym i deweloperskim (13 kroków) + regresja wyszukiwania — bez błędów konsoli.
+
+### Lista kontrolna testu na żywo (M5) — na skrzynce testowej
+1. Oznacz mail jako Ważny i jako nieprzeczytany — zmiana widoczna na liście i w webmailu.
+2. Przenieś mail do innego folderu przez „Przenieś do…” i przez przeciągnięcie na folder.
+3. Usuń mail (trafia do Kosza), potem w Koszu „Usuń na zawsze” i „Opróżnij Kosz”.
+4. „To spam” przenosi do Spamu, „To nie spam” wraca do Odebranych.
+5. Utwórz folder i podfolder, zmień nazwę, usuń folder z wiadomością (wiadomość w Koszu). Nowe foldery widoczne też w webmailu Pleska.
+6. Pod folderami widać zajętość skrzynki (np. „Zajęte 120 MB z 1 GB”) — porównaj z Pleskiem.
+
 ## 2026-11-27 — M4: wyszukiwanie — **zamknięty**
 
 ### Zrobione
@@ -90,6 +109,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-Po M4: kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
+Dalej (decyzja właściciela 2026-11-27): M6 kontakty, M7 personalizacja; potem kalendarz (CalDAV — najpierw wybór serwera), panel „Moja skrzynka” (wymaga backendu Hosther), support z diagnostyką.
 
 Po etapach technicznych: **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.

@@ -42,7 +42,8 @@ describe('mergeFirstPage with search', () => {
       fromAddress: '',
       subject: '',
       date: new Date(0).toISOString(),
-      seen: true
+      seen: true,
+      flagged: false
     }))
   })
 

@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@shared/errors'
-import type { MessageDetail } from '@shared/ipc'
+import type { FolderInfo, MessageDetail, SpecialFolder } from '@shared/ipc'
 import { formatAddress, formatFullDate, formatSize } from '../format'
 import { errorMessages, t } from '../i18n/pl'
 
@@ -11,9 +11,19 @@ interface Props {
   onShowImages(): void
   onSaveAttachment(id: number): void
   onReply(mode: 'reply' | 'replyAll' | 'forward'): void
+  /** Organizing: the open message's state and where it can be moved */
+  flagged: boolean
+  folderKind?: SpecialFolder
+  moveTargets: FolderInfo[]
+  onDelete(): void
+  onMove(to: string): void
+  onMarkUnread(): void
+  onToggleFlag(): void
+  onSpam(isSpam: boolean): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
+  const inBin = actions.folderKind === 'trash' || actions.folderKind === 'junk'
   if (error) {
     return (
       <section className="reader">
@@ -43,6 +53,37 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
         <button type="button" onClick={() => actions.onReply('forward')}>
           {t.forward}
         </button>
+        <span className="tool-sep" />
+        <button type="button" onClick={actions.onDelete}>
+          {inBin ? t.deleteForever : t.delete}
+        </button>
+        <select
+          aria-label={t.moveTo}
+          value=""
+          onChange={(e) => e.target.value && actions.onMove(e.target.value)}
+        >
+          <option value="">{t.moveTo}</option>
+          {actions.moveTargets.map((f) => (
+            <option key={f.path} value={f.path}>
+              {`${'  '.repeat(f.depth)}${f.name}`}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={actions.onMarkUnread}>
+          {t.markUnread}
+        </button>
+        <button type="button" aria-pressed={actions.flagged} onClick={actions.onToggleFlag}>
+          {actions.flagged ? `★ ${t.unflag}` : `☆ ${t.flag}`}
+        </button>
+        {actions.folderKind === 'junk' ? (
+          <button type="button" onClick={() => actions.onSpam(false)}>
+            {t.notSpam}
+          </button>
+        ) : (
+          <button type="button" onClick={() => actions.onSpam(true)}>
+            {t.spam}
+          </button>
+        )}
       </div>
       <header className="reader-header">
         <h2>{detail.subject || t.noSubject}</h2>

@@ -1,10 +1,22 @@
 import { BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron'
+import type { ImapFlow } from 'imapflow'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
 import { IPC } from '@shared/ipc'
 import { logger } from '../services/diagnostics/logger'
 import type { ComposeService } from '../services/compose/compose-service'
 import type { MailSession } from '../services/mail/mail-session'
+import { listFolders } from '../services/mail/imap-client'
+import {
+  createFolder,
+  deleteFolder,
+  deleteMessages,
+  emptyFolder,
+  getQuota,
+  moveMessages,
+  renameFolder,
+  setFlag
+} from '../services/mail/organize'
 import { normalizeQuery } from '../services/mail/search-query'
 import { getSettings, saveSettings } from '../services/settings'
 import { isTrustedRendererUrl } from '../window'
@@ -212,5 +224,101 @@ export function registerComposeIpc(compose: ComposeService, session: MailSession
     const parsed = settingsSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return { ok: true, data: await saveSettings(account.email, parsed.data) }
+  })
+}
+
+// ---- organizing: messages, folders, quota -------------------------------------
+
+const uidsSchema = z.array(uidSchema).min(1).max(1000)
+const messagesSchema = z.object({ folder: folderSchema, uids: uidsSchema })
+const moveSchema = messagesSchema.extend({ to: folderSchema })
+const flagSchema = messagesSchema.extend({
+  flag: z.enum(['seen', 'flagged']),
+  value: z.boolean()
+})
+const folderNameSchema = z.string().min(1).max(200)
+const createFolderSchema = z.object({ parent: folderSchema.nullable(), name: folderNameSchema })
+const renameFolderSchema = z.object({ path: folderSchema, name: folderNameSchema })
+
+export function registerOrganizeIpc(session: MailSession): void {
+  handle(IPC.mailMove, async (_e, raw) => {
+    const p = moveSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const res = await session.withClient('move', async (c) => {
+      await moveMessages(c, p.data.folder, p.data.uids, p.data.to)
+      return null
+    })
+    if (res.ok) {
+      session.notifyChanged(p.data.folder)
+      session.notifyChanged(p.data.to)
+    }
+    return res
+  })
+
+  handle(IPC.mailSetFlag, async (_e, raw) => {
+    const p = flagSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const res = await session.withClient('setFlag', async (c) => {
+      await setFlag(c, p.data.folder, p.data.uids, p.data.flag, p.data.value)
+      return null
+    })
+    if (res.ok) session.notifyChanged(p.data.folder)
+    return res
+  })
+
+  handle(IPC.mailDelete, async (_e, raw) => {
+    const p = messagesSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const res = await session.withClient('delete', (c) =>
+      deleteMessages(c, p.data.folder, p.data.uids)
+    )
+    if (res.ok) {
+      logger.info('messages deleted', { count: p.data.uids.length, permanent: res.data.permanent })
+      session.notifyChanged(p.data.folder)
+    }
+    return res
+  })
+
+  handle(IPC.mailEmptyFolder, async (_e, raw) => {
+    const p = folderSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const res = await session.withClient('emptyFolder', async (c) => {
+      await emptyFolder(c, p.data)
+      return null
+    })
+    if (res.ok) {
+      logger.info('folder emptied')
+      session.notifyChanged(p.data)
+    }
+    return res
+  })
+
+  handle(IPC.mailQuota, () => session.withClient('quota', (c) => getQuota(c)))
+
+  const thenList = async (op: string, run: (c: ImapFlow) => Promise<unknown>) => {
+    const res = await session.withClient(op, async (c) => {
+      await run(c)
+      return listFolders(c)
+    })
+    if (res.ok) logger.info(op)
+    return res
+  }
+
+  handle(IPC.folderCreate, async (_e, raw) => {
+    const p = createFolderSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'INVALID_FOLDER_NAME' }
+    return thenList('folder created', (c) => createFolder(c, p.data.parent, p.data.name))
+  })
+
+  handle(IPC.folderRename, async (_e, raw) => {
+    const p = renameFolderSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'INVALID_FOLDER_NAME' }
+    return thenList('folder renamed', (c) => renameFolder(c, p.data.path, p.data.name))
+  })
+
+  handle(IPC.folderDelete, async (_e, raw) => {
+    const p = folderSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return thenList('folder deleted', (c) => deleteFolder(c, p.data))
   })
 }

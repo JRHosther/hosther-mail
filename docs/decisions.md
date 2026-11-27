@@ -53,6 +53,17 @@ Format: data — decyzja — powód.
 - **Powód:** wybór właściciela (wariant „automatycznie”). Plesk domyślnie nie ma indeksu pełnotekstowego, więc szukanie przy każdym klawiszu obciążałoby serwer; nieaktualne wyniki są odrzucane.
 - **Bezpieczeństwo:** fraza oczyszczana ze znaków sterujących i ograniczona do 200 znaków; skrzynka otwierana tylko do odczytu.
 
+## 2026-11-27 — Zakres ulepszeń poczty (wzorowany na Roundcube)
+- **Decyzja (właściciel):** M5 porządkowanie poczty, M6 kontakty, M7 personalizacja; kalendarz później.
+- **Bierzemy:** foldery, kontakty, stopka HTML z logo, domyślna czcionka i rozmiar, motyw jasny/ciemny i wielkość tekstu, „zawsze pokazuj obrazki od nadawcy”, szablony odpowiedzi, zajętość skrzynki.
+- **Pomijamy:** „Foldery specjalne” (rozpoznawane automatycznie; ręczna zmiana psuje Wysłane/Kosz), „Ustawienia serwera” (zasada zero konfiguracji serwera).
+- **Później:** zmiana hasła (przez backend Hosther), filtry, PGP — poza MVP wg CLAUDE.md.
+- **Powód:** zasada „mniej opcji”: każda opcja ma konkretną korzyść dla nietechnicznego klienta; zamiast przełączników — dobre ustawienia domyślne.
+
+## 2026-11-27 — M5: operacje zapisu na wiadomościach i folderach
+- **Zgoda właściciela (2026-11-27):** przenoszenie (też do Kosza i Spamu), flagi (nieprzeczytane, ważne), tworzenie / zmiana nazwy / usuwanie folderów, opróżnianie Kosza i Spamu (trwałe usunięcie) — na skrzynce deweloperskiej.
+- **Bezpieczeństwo:** „Usuń” przenosi do Kosza; trwałe usunięcie tylko w Koszu/Spamie, zawsze z pytaniem i liczbą wiadomości. Przenoszenie wymaga MOVE albo UIDPLUS (bez nich serwer usunąłby przy okazji inne oznaczone wiadomości). Usunięcie folderu najpierw przenosi jego wiadomości do Kosza; folderów systemowych i folderów z podfolderami nie da się usunąć. Nowe foldery są subskrybowane, żeby były widoczne też w webmailu.
+
 ## 2026-11-26 — Platforma pilotażu: Windows (założenie)
 - **Decyzja:** budujemy i testujemy na Windows; kod nie zamyka drogi do macOS.
 - **Powód:** środowisko deweloperskie to Windows; pytanie o macOS pozostaje otwarte (patrz `status.md`).

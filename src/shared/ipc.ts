@@ -9,6 +9,14 @@ export const IPC = {
   mailOpenMessage: 'mail:open-message',
   mailShowRemoteImages: 'mail:show-remote-images',
   mailSaveAttachment: 'mail:save-attachment',
+  mailMove: 'mail:move',
+  mailSetFlag: 'mail:set-flag',
+  mailDelete: 'mail:delete',
+  mailEmptyFolder: 'mail:empty-folder',
+  mailQuota: 'mail:quota',
+  folderCreate: 'folder:create',
+  folderRename: 'folder:rename',
+  folderDelete: 'folder:delete',
   composeStart: 'compose:start',
   composeOpenDraft: 'compose:open-draft',
   composeAddFiles: 'compose:add-files',
@@ -49,6 +57,10 @@ export interface FolderInfo {
   special?: SpecialFolder
   /** Nesting level for user folders, 0 = top */
   depth: number
+  /** False for INBOX and special folders: they cannot be renamed or deleted */
+  editable: boolean
+  /** True when other folders are nested in this one */
+  hasChildren: boolean
   unread: number
   total: number
 }
@@ -61,6 +73,8 @@ export interface MessageSummary {
   /** ISO 8601 */
   date: string
   seen: boolean
+  /** Marked as important (\Flagged) */
+  flagged: boolean
 }
 
 export interface ListMessagesRequest {
@@ -116,6 +130,31 @@ export interface SaveAttachmentRequest extends MessageRef {
 }
 
 export type ConnectionState = 'online' | 'reconnecting'
+
+export interface MessagesRef {
+  folder: string
+  uids: number[]
+}
+
+export interface MoveRequest extends MessagesRef {
+  to: string
+}
+
+export interface SetFlagRequest extends MessagesRef {
+  flag: 'seen' | 'flagged'
+  value: boolean
+}
+
+/** Where deleted messages went: to Trash, or permanently removed (when already in Trash/Spam). */
+export interface DeleteResult {
+  permanent: boolean
+}
+
+export interface Quota {
+  /** Bytes used and limit; limit is null when the server reports none */
+  used: number
+  limit: number | null
+}
 
 export type ComposeMode = 'new' | 'reply' | 'replyAll' | 'forward'
 
@@ -196,6 +235,13 @@ export interface HostherApi {
     openMessage(ref: MessageRef): Promise<Result<MessageDetail>>
     showRemoteImages(ref: MessageRef): Promise<Result<MessageDetail>>
     saveAttachment(req: SaveAttachmentRequest): Promise<Result<{ saved: boolean }>>
+    move(req: MoveRequest): Promise<Result<null>>
+    setFlag(req: SetFlagRequest): Promise<Result<null>>
+    /** To Trash; permanently when the folder is Trash or Spam */
+    remove(ref: MessagesRef): Promise<Result<DeleteResult>>
+    /** Permanently removes everything in Trash or Spam */
+    emptyFolder(folder: string): Promise<Result<null>>
+    quota(): Promise<Result<Quota | null>>
     /** Returns an unsubscribe function */
     onChanged(cb: (folder: string) => void): () => void
     onConnection(cb: (state: ConnectionState) => void): () => void
@@ -219,6 +265,13 @@ export interface HostherApi {
   settings: {
     get(): Promise<Result<Settings>>
     set(settings: Settings): Promise<Result<Settings>>
+  }
+  folders: {
+    /** parent: path of the parent folder, or null for a top-level folder */
+    create(parent: string | null, name: string): Promise<Result<FolderInfo[]>>
+    rename(path: string, name: string): Promise<Result<FolderInfo[]>>
+    /** Moves the folder's messages to Trash, then removes the folder */
+    remove(path: string): Promise<Result<FolderInfo[]>>
   }
   support: {
     contact(): Promise<Result<null>>

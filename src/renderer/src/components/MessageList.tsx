@@ -1,6 +1,7 @@
 import type { MessageSummary } from '@shared/ipc'
 import { formatMailDate } from '../format-date'
 import { t } from '../i18n/pl'
+import { MESSAGE_DRAG_TYPE } from './FolderList'
 
 interface Props {
   messages: MessageSummary[]
@@ -9,10 +10,12 @@ interface Props {
   loadingMore: boolean
   onSelect(uid: number): void
   onLoadMore(): void
+  /** Delete key on a message */
+  onDelete(uid: number): void
 }
 
 export function MessageList(props: Props) {
-  const { messages, selectedUid, hasMore, loadingMore, onSelect, onLoadMore } = props
+  const { messages, selectedUid, hasMore, loadingMore, onSelect, onLoadMore, onDelete } = props
   return (
     <>
       <ul className="message-list">
@@ -22,14 +25,36 @@ export function MessageList(props: Props) {
           if (m.uid === selectedUid) classes.push('selected')
           return (
             <li key={m.uid}>
-              <button type="button" className={classes.join(' ')} onClick={() => onSelect(m.uid)}>
+              <button
+                type="button"
+                className={classes.join(' ')}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(MESSAGE_DRAG_TYPE, String(m.uid))
+                  e.dataTransfer.effectAllowed = 'move'
+                }}
+                onClick={() => onSelect(m.uid)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Delete') {
+                    e.preventDefault()
+                    onDelete(m.uid)
+                  }
+                }}
+              >
                 <span className="from" title={m.fromAddress}>
                   {!m.seen && <span className="sr-only">{t.unread}: </span>}
                   {m.fromName || m.fromAddress || t.unknownSender}
                 </span>
-                <time className="date" dateTime={m.date}>
-                  {formatMailDate(m.date)}
-                </time>
+                <span className="meta">
+                  {m.flagged && (
+                    <span className="flag-mark" title={t.flag} aria-label={t.flaggedLabel}>
+                      ★
+                    </span>
+                  )}
+                  <time className="date" dateTime={m.date}>
+                    {formatMailDate(m.date)}
+                  </time>
+                </span>
                 <span className="subject">{m.subject || t.noSubject}</span>
               </button>
             </li>

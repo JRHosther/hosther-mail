@@ -7,9 +7,14 @@ import type {
   FolderInfo,
   MessageDetail,
   MessagePage,
-  RecoveredDraft
+  MessageSummary,
+  Quota,
+  RecoveredDraft,
+  SpecialFolder
 } from '@shared/ipc'
 import { ComposeView, type ComposeHandle, type ComposeOutcome } from '../components/ComposeView'
+import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
+import { PromptDialog } from '../components/PromptDialog'
 import { FolderList } from '../components/FolderList'
 import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
@@ -57,6 +62,19 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [toast, setToast] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const composeRef = useRef<ComposeHandle>(null)
+  const [quota, setQuota] = useState<Quota | null>(null)
+  const [confirm, setConfirm] = useState<(ConfirmRequest & { resolve(v: boolean): void }) | null>(
+    null
+  )
+  const [folderDialog, setFolderDialog] = useState<
+    | { kind: 'create'; parent: string | null; error?: string }
+    | { kind: 'rename'; folder: FolderInfo; error?: string }
+    | null
+  >(null)
+
+  function ask(req: ConfirmRequest): Promise<boolean> {
+    return new Promise((resolve) => setConfirm({ ...req, resolve }))
+  }
 
   /** Returns true when the error ended the session (the caller should stop). */
   const endsSession = useCallback(
@@ -87,6 +105,10 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       if (!live) return
       if (res.ok) setFolders(res.data)
       else endsSession(res.code)
+    })
+    // Mailbox usage changes with new mail and deletions: refresh it alongside the folders.
+    void window.hosther.mail.quota().then((res) => {
+      if (live && res.ok) setQuota(res.data)
     })
     return () => {
       live = false
@@ -296,8 +318,153 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     onLoggedOut()
   }
 
+  // ---- organizing ---------------------------------------------------------------
+
+  const specialPath = (kind: SpecialFolder) => folders?.find((f) => f.special === kind)?.path
+  const folderLabel = (path: string) => folders?.find((f) => f.path === path)?.name ?? path
+
+  /** Unread counts and mailbox usage right after an operation (server events may come later). */
+  function refreshFolders() {
+    void window.hosther.mail.listFolders().then((res) => {
+      if (res.ok) setFolders(res.data)
+    })
+    void window.hosther.mail.quota().then((res) => {
+      if (res.ok) setQuota(res.data)
+    })
+  }
+
+  /** The message left the current folder: drop it from the list and close it. */
+  function removeFromList(uid: number) {
+    setList((prev) =>
+      prev ? { ...prev, messages: prev.messages.filter((m) => m.uid !== uid) } : prev
+    )
+    if (selected === uid) {
+      openRequest.current++
+      setSelected(null)
+      setDetail(null)
+    }
+  }
+
+  function updateInList(uid: number, change: Partial<MessageSummary>) {
+    setList((prev) =>
+      prev
+        ? { ...prev, messages: prev.messages.map((m) => (m.uid === uid ? { ...m, ...change } : m)) }
+        : prev
+    )
+  }
+
+  async function deleteMessage(uid: number) {
+    const kind = currentFolder?.special
+    if (kind === 'trash' || kind === 'junk') {
+      const yes = await ask({
+        message: t.confirmDeleteForever,
+        confirmLabel: t.deleteForever,
+        danger: true
+      })
+      if (!yes) return
+    }
+    const res = await window.hosther.mail.remove({ folder, uids: [uid] })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    removeFromList(uid)
+    refreshFolders()
+    setToast(res.data.permanent ? t.deletedForever : t.movedToTrash)
+  }
+
+  async function moveMessage(uid: number, to: string) {
+    if (to === folder) return
+    const res = await window.hosther.mail.move({ folder, uids: [uid], to })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    removeFromList(uid)
+    refreshFolders()
+    setToast(t.movedTo(folderLabel(to)))
+  }
+
+  async function setFlag(uid: number, flag: 'seen' | 'flagged', value: boolean) {
+    const res = await window.hosther.mail.setFlag({ folder, uids: [uid], flag, value })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    updateInList(uid, flag === 'seen' ? { seen: value } : { flagged: value })
+    refreshFolders()
+  }
+
+  async function markSpam(uid: number, isSpam: boolean) {
+    const to = isSpam ? specialPath('junk') : INBOX
+    if (!to) {
+      setToast(errorMessages.FOLDER_NOT_FOUND)
+      return
+    }
+    await moveMessage(uid, to)
+  }
+
+  async function emptyCurrentFolder() {
+    // The folder list may lag behind the server; never show fewer than what is on screen.
+    const n = Math.max(currentFolder?.total ?? 0, list?.messages.length ?? 0)
+    const yes = await ask({
+      message: t.confirmEmpty(folderName, n),
+      confirmLabel: t.emptyFolderAction(folderName),
+      danger: true
+    })
+    if (!yes) return
+    const res = await window.hosther.mail.emptyFolder(folder)
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    openRequest.current++
+    setSelected(null)
+    setDetail(null)
+    setList({ folder, messages: [], hasMore: false })
+    setToast(t.emptied(folderName))
+    refreshFolders()
+  }
+
+  async function submitFolderDialog(name: string) {
+    if (!folderDialog) return
+    const res =
+      folderDialog.kind === 'create'
+        ? await window.hosther.folders.create(folderDialog.parent, name)
+        : await window.hosther.folders.rename(folderDialog.folder.path, name)
+    if (!res.ok) {
+      if (!endsSession(res.code))
+        setFolderDialog({ ...folderDialog, error: errorMessages[res.code] })
+      return
+    }
+    setFolders(res.data)
+    // The renamed folder has a new path; if it was open, go back to Odebrane.
+    if (folderDialog.kind === 'rename' && folderDialog.folder.path === folder) {
+      await selectFolder(INBOX)
+    }
+    setFolderDialog(null)
+  }
+
+  async function deleteFolder(f: FolderInfo) {
+    const yes = await ask({
+      message: t.confirmDeleteFolder(f.name, f.total),
+      confirmLabel: t.deleteFolder,
+      danger: true
+    })
+    if (!yes) return
+    const res = await window.hosther.folders.remove(f.path)
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    setFolders(res.data)
+    if (f.path === folder) await selectFolder(INBOX)
+  }
+
   const currentFolder = folders?.find((f) => f.path === folder)
   const folderName = currentFolder?.name ?? (folder === INBOX ? 'Odebrane' : folder)
+  const selectedSummary = list?.messages.find((m) => m.uid === selected)
+  const canEmpty = currentFolder?.special === 'trash' || currentFolder?.special === 'junk'
 
   return (
     <div className="shell">
@@ -343,14 +510,30 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       )}
 
       <div className="panes">
-        <FolderList folders={folders} current={folder} onSelect={(p) => void selectFolder(p)} />
+        <FolderList
+          folders={folders}
+          current={folder}
+          quota={quota}
+          onSelect={(p) => void selectFolder(p)}
+          onDropMessage={(to, uid) => void moveMessage(uid, to)}
+          onCreate={(parent) => setFolderDialog({ kind: 'create', parent })}
+          onRename={(f) => setFolderDialog({ kind: 'rename', folder: f })}
+          onDelete={(f) => void deleteFolder(f)}
+        />
 
         <section className="list-pane">
           <div className="list-header">
             <h1>{folderName}</h1>
-            <button type="button" onClick={refresh} disabled={refreshing}>
-              {refreshing ? t.refreshing : t.refresh}
-            </button>
+            <div className="list-header-actions">
+              {canEmpty && (list?.messages.length ?? 0) > 0 && (
+                <button type="button" onClick={() => void emptyCurrentFolder()}>
+                  {t.emptyFolderAction(folderName)}
+                </button>
+              )}
+              <button type="button" onClick={refresh} disabled={refreshing}>
+                {refreshing ? t.refreshing : t.refresh}
+              </button>
+            </div>
           </div>
           <div className="search-row">
             <input
@@ -404,6 +587,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
               loadingMore={loadingMore}
               onSelect={(uid) => void openMessage(uid)}
               onLoadMore={() => void loadMore()}
+              onDelete={(uid) => void deleteMessage(uid)}
             />
           )}
         </section>
@@ -434,9 +618,48 @@ export function Mailbox({ email, onLoggedOut }: Props) {
             onReply={(mode) =>
               detail && void startCompose({ mode, ref: { folder: detail.folder, uid: detail.uid } })
             }
+            flagged={selectedSummary?.flagged ?? false}
+            folderKind={currentFolder?.special}
+            moveTargets={(folders ?? []).filter((f) => f.path !== folder)}
+            onDelete={() => detail && void deleteMessage(detail.uid)}
+            onMove={(to) => detail && void moveMessage(detail.uid, to)}
+            onMarkUnread={() => detail && void setFlag(detail.uid, 'seen', false)}
+            onToggleFlag={() =>
+              detail && void setFlag(detail.uid, 'flagged', !(selectedSummary?.flagged ?? false))
+            }
+            onSpam={(isSpam) => detail && void markSpam(detail.uid, isSpam)}
           />
         )}
       </div>
+
+      {confirm && (
+        <ConfirmDialog
+          {...confirm}
+          onAnswer={(yes) => {
+            confirm.resolve(yes)
+            setConfirm(null)
+          }}
+        />
+      )}
+
+      {folderDialog && (
+        <PromptDialog
+          key={folderDialog.kind === 'rename' ? folderDialog.folder.path : 'create'}
+          title={
+            folderDialog.kind === 'create'
+              ? folderDialog.parent
+                ? t.newSubfolder
+                : t.newFolder
+              : t.renameFolder
+          }
+          label={t.folderName}
+          initial={folderDialog.kind === 'rename' ? folderDialog.folder.name : ''}
+          confirmLabel={folderDialog.kind === 'create' ? t.create : t.rename}
+          error={folderDialog.error}
+          onSubmit={(name) => void submitFolderDialog(name)}
+          onCancel={() => setFolderDialog(null)}
+        />
+      )}
 
       {toast && (
         <div className="toast" role="status">
