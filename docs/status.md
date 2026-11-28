@@ -1,5 +1,37 @@
 # Status projektu
 
+## 2026-11-28 — M9a: backend Hosther, rozpoznawanie domen, zmiana hasła (w trakcie — czeka na instalację i test na żywo)
+
+### Zrobione
+- **Backend `hosther-api`** (osobne repozytorium: `C:\Users\ryste\Desktop\hosther-api`), Node + TypeScript, jeden plik `dist/app.cjs` do wgrania w Plesku (Node.js Toolkit, osobna subskrypcja `api.hosther.pl`):
+  - `GET /v1/resolve?domain=` — lista domen z Pleska (domeny główne subskrypcji + dodatkowe), odświeżana co 10 min;
+  - `POST /v1/mailbox/password` — obecne hasło sprawdzane logowaniem IMAP, zmiana przez XML API Pleska tylko dla tej skrzynki; porównanie ustawień skrzynki przed i po (przekierowania, aliasy, autoresponder);
+  - własne limity prób (fail2ban ufa logowaniom z serwera), dziennik bez haseł, tylko JSON, bez CORS;
+  - 17 testów na atrapach Pleska i IMAP; instrukcja: `hosther-api/docs/INSTALACJA.md`.
+- **Program:**
+  - rozpoznawanie serwera przez `https://api.hosther.pl` (domeny z polskimi znakami jako punycode); wbudowana lista dozwolonych serwerów (`serwer.hosther.pl`) — odpowiedź spoza listy jest ignorowana; gdy usługa nie odpowiada, program łączy się z jedynym serwerem Hosther;
+  - start z zapisanym kontem bez czekania na sieć;
+  - mapa `MAIN_VITE_SERVER_MAP` usunięta (linię w swoim `.env` możesz skasować);
+  - **Ustawienia → Moja skrzynka → Zmień hasło**: obecne / nowe / powtórz, zasady hasła „Silne” z Pleska sprawdzane od razu, obecne hasło porównywane lokalnie (błędne nie trafia na serwer); po zmianie program zapisuje nowe hasło i łączy się na nowo;
+  - komunikaty: za słabe, takie samo, różne, złe obecne, za dużo prób, usługa niedostępna (z przyciskiem supportu);
+  - diagnostyka supportu pokazuje, czy usługa rozpoznawania odpowiada.
+- Testy programu: 164 jednostkowe + scenariusze interfejsu (zmiana hasła i wszystkie wcześniejsze) w trybie produkcyjnym i deweloperskim — bez błędów konsoli; e2e bez połączeń sieciowych.
+- **Uwaga (2026-11-28):** zanim test e2e został poprawiony, dwa jego uruchomienia wykonały po jednej nieudanej próbie logowania na `serwer.hosther.pl` (adres `jan@nie-hosther.example`) — w limicie 1–2 prób, ale nieplanowane. Test już nie łączy się z siecią.
+- Do czasu instalacji backendu program działa jak dotąd (zapas: `serwer.hosther.pl`), tylko zmiana hasła pokaże „Nie możemy teraz zmienić hasła…”. Przy wpisaniu adresu w obcej domenie program spróbuje logowania na serwerze Hosther (komunikat o złym haśle zamiast „nieobsługiwany”) — po instalacji backendu znów będzie „nie jest obsługiwany przez Hosther”.
+
+### Instalacja (Ty, według `hosther-api/docs/INSTALACJA.md`)
+Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js → klucz `secret_key` dla 127.0.0.1 → zmienne środowiskowe → sprawdzenie 3 adresów w przeglądarce → fail2ban (tylko sprawdzenie).
+
+### Lista kontrolna testu na żywo (M9a)
+1. Po instalacji: `https://api.hosther.pl/v1/health`, `…/v1/resolve?domain=hosther.pl`, `…/v1/resolve?domain=gmail.com` dają odpowiedzi z instrukcji.
+2. Program: wyloguj się i zaloguj na `test-aplikacji@hosther.pl` — logowanie działa.
+3. Ekran logowania: `jan@gmail.com` + dowolne hasło → „Ten adres nie jest obsługiwany przez Hosther”.
+4. Przed zmianą hasła w panelu Pleska ustaw dla `test-aplikacji@hosther.pl` jakieś przekierowanie lub alias (żeby sprawdzić, że zmiana hasła ich nie kasuje).
+5. Ustawienia → Moja skrzynka: zmień hasło → „Hasło zmienione”; poczta w programie działa dalej; webmail przyjmuje nowe hasło; w panelu przekierowanie/alias z punktu 4 nadal jest.
+6. Zamknij i uruchom program ponownie — loguje się sam (nowe hasło zapisane).
+7. Złe obecne hasło → „Obecne hasło jest nieprawidłowe” (bez próby na serwerze).
+8. Zmień hasło z powrotem na poprzednie; usuń przekierowanie/alias z punktu 4.
+
 ## 2026-11-27 — M8: support z diagnostyką — **zamknięty**
 
 ### Zrobione
@@ -174,6 +206,6 @@
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M5–M8 zamknięte. Kolejny kandydat (stan na 2026-11-27): panel „Moja skrzynka” (wymaga backendu Hosther). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
+M5–M8 zamknięte; M9a (backend, rozpoznawanie domen, zmiana hasła) czeka na instalację i test. Następnie M9b: autoresponder i przekierowanie w „Moja skrzynka” (zgoda na te operacje na test-aplikacji@hosther.pl — do zebrania). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
 Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.

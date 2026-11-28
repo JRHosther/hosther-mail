@@ -7,6 +7,7 @@ import { IPC, SUPPORT_EMAIL } from '@shared/ipc'
 import { collectReport, type CollectedReport } from '../services/diagnostics/collect'
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
+import type { HostherApiClient } from '../services/hosther-api/client'
 import { logger } from '../services/diagnostics/logger'
 import { SUPPORT_SUBJECT, type ComposeService } from '../services/compose/compose-service'
 import type { MailSession } from '../services/mail/mail-session'
@@ -104,6 +105,26 @@ export function registerIpc(session: MailSession): void {
     const parsed = saveSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return session.saveAttachment(parsed.data, BrowserWindow.fromWebContents(e.sender))
+  })
+}
+
+// ---- my mailbox (Hosther API) ------------------------------------------------------
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(1024),
+  newPassword: z.string().min(1).max(128)
+})
+
+export function registerMailboxIpc(session: MailSession, api: HostherApiClient): void {
+  handle(IPC.mailboxChangePassword, async (_e, raw) => {
+    const parsed = changePasswordSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'PASSWORD_TOO_WEAK' }
+    const res = await session.changePassword(
+      api,
+      parsed.data.currentPassword,
+      parsed.data.newPassword
+    )
+    return res.ok ? { ok: true, data: null } : res
   })
 }
 

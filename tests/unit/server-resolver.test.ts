@@ -1,33 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import {
-  domainOf,
-  parseServerMap,
-  StaticServerResolver
-} from '../../src/main/services/server-resolver'
+import { apiBaseUrl, HostherApiClient } from '../../src/main/services/hosther-api/client'
+import { ApiServerResolver, domainOf } from '../../src/main/services/server-resolver'
 
-describe('parseServerMap', () => {
-  it('parses entries and normalizes case and whitespace', () => {
-    const { map, invalid } = parseServerMap(
-      ' Firma.PL = srv1.hosther.pl , sklep.pl=srv2.hosther.pl'
-    )
-    expect(invalid).toEqual([])
-    expect(map.get('firma.pl')).toBe('srv1.hosther.pl')
-    expect(map.get('sklep.pl')).toBe('srv2.hosther.pl')
-  })
+type Reply = { status: number; body?: unknown } | Error
 
-  it('rejects entries that are not plain hostnames', () => {
-    const { map, invalid } = parseServerMap(
-      'a.pl=evil.com:25,b.pl=https://x.pl,c.pl,d.pl=x.pl=y.pl,e.pl=-bad.pl'
-    )
-    expect(map.size).toBe(0)
-    expect(invalid).toHaveLength(5)
-  })
+function fakeFetch(reply: Reply) {
+  const calls: { url: string; init: Record<string, unknown> }[] = []
+  const fn = async (url: string, init: Record<string, unknown>) => {
+    calls.push({ url, init })
+    if (reply instanceof Error) throw reply
+    return { status: reply.status, json: async () => reply.body ?? {} }
+  }
+  return { fn, calls }
+}
 
-  it('handles empty and missing input', () => {
-    expect(parseServerMap(undefined).map.size).toBe(0)
-    expect(parseServerMap('').map.size).toBe(0)
-  })
-})
+const SERVER = {
+  imapHost: 'serwer.hosther.pl',
+  imapPort: 993,
+  smtpHost: 'serwer.hosther.pl',
+  smtpPort: 465
+}
 
 describe('domainOf', () => {
   it('extracts the lower-cased domain', () => {
@@ -40,19 +32,100 @@ describe('domainOf', () => {
   })
 })
 
-describe('StaticServerResolver', () => {
-  const resolver = new StaticServerResolver(new Map([['firma.pl', 'srv1.hosther.pl']]))
+describe('ApiServerResolver', () => {
+  const make = (reply: Reply, allowed = ['serwer.hosther.pl']) => {
+    const f = fakeFetch(reply)
+    return { r: new ApiServerResolver('https://api.hosther.pl', f.fn, allowed), calls: f.calls }
+  }
 
-  it('resolves known domains to TLS port 993', async () => {
-    expect(await resolver.resolve('jan@firma.pl')).toEqual({
-      imapHost: 'srv1.hosther.pl',
-      imapPort: 993,
-      smtpHost: 'srv1.hosther.pl',
-      smtpPort: 465
+  it('asks the API with the ASCII domain and accepts an allowed server', async () => {
+    const { r, calls } = make({ status: 200, body: { server: 'serwer.hosther.pl' } })
+    expect(await r.lookup('jan@Żabka.pl')).toEqual({ status: 'hosted', server: SERVER })
+    expect(calls[0]?.url).toBe('https://api.hosther.pl/v1/resolve?domain=xn--abka-99a.pl')
+  })
+
+  it('reports domains the API does not know', async () => {
+    const { r } = make({ status: 404 })
+    expect(await r.lookup('jan@gmail.com')).toEqual({ status: 'notHosted' })
+  })
+
+  it('never connects to a server outside the built-in list', async () => {
+    const { r } = make({ status: 200, body: { server: 'evil.example.com' } })
+    expect(await r.lookup('jan@firma.pl')).toEqual({ status: 'unavailable', fallback: SERVER })
+    const multi = make({ status: 200, body: { server: 'evil.example.com' } }, [
+      'a.hosther.pl',
+      'b.hosther.pl'
+    ])
+    expect(await multi.r.lookup('jan@firma.pl')).toEqual({ status: 'unavailable', fallback: null })
+  })
+
+  it('falls back to the single Hosther server when the API is down', async () => {
+    expect(await make(new Error('ECONNREFUSED')).r.lookup('jan@firma.pl')).toEqual({
+      status: 'unavailable',
+      fallback: SERVER
+    })
+    expect(await make({ status: 503 }).r.lookup('jan@firma.pl')).toMatchObject({
+      status: 'unavailable'
     })
   })
 
-  it('returns null for domains outside Hosther', async () => {
-    expect(await resolver.resolve('jan@gmail.com')).toBeNull()
+  it('restores a saved account without any network call', () => {
+    const { r, calls } = make(new Error('offline'))
+    expect(r.serverForAccount('jan@firma.pl')).toEqual(SERVER)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('does not ask about malformed addresses', async () => {
+    const { r, calls } = make({ status: 200, body: { server: 'serwer.hosther.pl' } })
+    expect(await r.lookup('jan@')).toEqual({ status: 'notHosted' })
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('apiBaseUrl', () => {
+  it('defaults to api.hosther.pl and accepts only https or local http overrides', () => {
+    expect(apiBaseUrl(undefined)).toBe('https://api.hosther.pl')
+    expect(apiBaseUrl('http://127.0.0.1:3000/')).toBe('http://127.0.0.1:3000')
+    expect(apiBaseUrl('https://staging-api.hosther.pl')).toBe('https://staging-api.hosther.pl')
+    expect(apiBaseUrl('http://evil.example.com')).toBe('https://api.hosther.pl')
+    expect(apiBaseUrl('nonsense')).toBe('https://api.hosther.pl')
+  })
+})
+
+describe('HostherApiClient.changePassword', () => {
+  const client = (reply: Reply, online = true) => {
+    const f = fakeFetch(reply)
+    return { c: new HostherApiClient('https://api.hosther.pl', f.fn, () => online), calls: f.calls }
+  }
+
+  it('posts JSON to the password endpoint', async () => {
+    const { c, calls } = client({ status: 200, body: { ok: true, settingsIntact: true } })
+    expect(await c.changePassword('jan@firma.pl', 'Stare1!aa', 'Nowe2#bbb')).toEqual({
+      ok: true,
+      data: { settingsIntact: true }
+    })
+    expect(calls[0]?.url).toBe('https://api.hosther.pl/v1/mailbox/password')
+    expect(calls[0]?.init.method).toBe('POST')
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      email: 'jan@firma.pl',
+      currentPassword: 'Stare1!aa',
+      newPassword: 'Nowe2#bbb'
+    })
+  })
+
+  it('maps backend errors to plain-language codes', async () => {
+    const code = async (reply: Reply, online = true) => {
+      const res = await client(reply, online).c.changePassword('a@b.pl', 'x', 'y')
+      return res.ok ? 'ok' : res.code
+    }
+    expect(await code({ status: 401, body: { error: 'AUTH_FAILED' } })).toBe(
+      'CURRENT_PASSWORD_WRONG'
+    )
+    expect(await code({ status: 422, body: { error: 'WEAK_PASSWORD' } })).toBe('PASSWORD_TOO_WEAK')
+    expect(await code({ status: 422, body: { error: 'SAME_PASSWORD' } })).toBe('PASSWORD_SAME')
+    expect(await code({ status: 429, body: { error: 'RATE_LIMITED' } })).toBe('TOO_MANY_ATTEMPTS')
+    expect(await code({ status: 503, body: { error: 'UNAVAILABLE' } })).toBe('PANEL_UNAVAILABLE')
+    expect(await code(new Error('ECONNREFUSED'))).toBe('PANEL_UNAVAILABLE')
+    expect(await code(new Error('ENOTFOUND'), false)).toBe('OFFLINE')
   })
 })

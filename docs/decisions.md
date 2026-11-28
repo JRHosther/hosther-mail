@@ -82,6 +82,15 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-11-28 — M9a: backend Hosther (hosther-api)
+- **Decyzje właściciela:** backend na tym samym serwerze Plesk (wariant A), jeden serwer pocztowy bez planów na kolejne, wdrażanie przez ręczne wgranie pliku (wariant B), osobna subskrypcja `api.hosther.pl`, zapas na jedyny serwer Hosther gdy usługa nie odpowiada, „Zmień hasło” w Ustawieniach → Moja skrzynka, testy operacji panelowych na `test-aplikacji@hosther.pl`, polityka haseł Pleska „Silne”.
+- **XML API zamiast poleceń CLI przez REST:** Plesk odradza `-passwd` w argumentach (widoczne dla innych użytkowników serwera); w XML API hasło jest w treści zapytania HTTPS.
+- **Wszystko lokalnie:** Plesk `127.0.0.1:8443` i IMAP `127.0.0.1:993`, certyfikat sprawdzany dla `serwer.hosther.pl`; klucz `secret_key` przypięty do `127.0.0.1` — poza serwerem bezużyteczny.
+- **Własne limity prób w backendzie:** logowania z serwera są dla fail2ban zaufane, więc to backend musi zatrzymać zgadywanie haseł.
+- **Zabezpieczenie przed skutkami `update/set`:** w dokumentacji `set` zastępuje ustawienia skrzynki; backend porównuje przekierowania, aliasy i autoresponder przed i po zmianie hasła (rozbieżność: błąd w dzienniku i `settingsIntact: false`). Potwierdzimy w teście na żywo.
+- **Program:** odpowiedź usługi przyjmowana tylko, jeśli wskazuje serwer z wbudowanej listy; zapisane konto startuje bez zapytania sieciowego; obecne hasło sprawdzane lokalnie przed wysłaniem.
+- **Jeden plik `app.cjs`** (esbuild z zależnościami): na serwerze nie ma `npm install`, aktualizacja = podmiana pliku.
+
 ## 2026-11-27 — M8: support z diagnostyką
 - **Decyzje właściciela:** (1) zalogowany i skrzynka działa → nasze okno pisania z raportem w załączniku; bez logowania (albo gdy skrzynka nie działa) → `mailto:` z krótkim podsumowaniem i zapis raportu na dysk; (2) adresy innych osób w raporcie maskowane; (3) raport zawiera sprawdzenie połączenia na żywo; (4) adres supportu **biuro@hosther.pl** na stałe w kodzie, bez ustawienia w `.env`.
 - **Format:** plik tekstowy `diagnostyka-hosther-mail.txt` (czytelny dla supportu i dla klienta, który może go obejrzeć przed wysłaniem przez „Zobacz, co wysyłamy”).

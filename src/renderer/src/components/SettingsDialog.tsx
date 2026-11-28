@@ -5,17 +5,18 @@ import { FONT_CHOICES, FONT_SIZES, fontStack, type FontChoice, type TextSize } f
 import type { ReplyTemplate, Settings } from '@shared/ipc'
 import { t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
+import { MailboxPanel } from './MailboxPanel'
 import { ErrorMessage } from './ErrorMessage'
 
 interface Props {
   onClose(): void
 }
 
-type Tab = 'general' | 'writing' | 'templates' | 'trusted'
+type Tab = 'general' | 'writing' | 'templates' | 'trusted' | 'mailbox'
 
 const TEXT_SIZES: TextSize[] = ['normal', 'large', 'xlarge']
 
-/** Settings: a few well-chosen options in four tabs (sender, writing, templates, trusted senders). */
+/** Settings: a few well-chosen options in five tabs (sender, writing, templates, trusted senders, my mailbox). */
 export function SettingsDialog({ onClose }: Props) {
   const [tab, setTab] = useState<Tab>('general')
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -156,6 +157,7 @@ export function SettingsDialog({ onClose }: Props) {
           {tabButton('writing', t.tabWriting)}
           {tabButton('templates', t.tabTemplates)}
           {tabButton('trusted', t.tabTrusted)}
+          {tabButton('mailbox', t.tabMailbox)}
         </div>
 
         {settings && (
@@ -365,6 +367,8 @@ export function SettingsDialog({ onClose }: Props) {
                 </ul>
               </>
             )}
+
+            {tab === 'mailbox' && <MailboxPanel />}
           </div>
         )}
 

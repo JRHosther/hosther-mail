@@ -18,8 +18,8 @@ export interface ReportInput {
   account: { email: string; imapHost: string; smtpHost: string } | null
   /** Address typed on the login screen when not logged in */
   typedEmail: string | null
-  /** Whether the typed address's domain is served by Hosther (null: nothing typed) */
-  typedDomainServed: boolean | null
+  /** Lookup result for the typed address's domain (null: nothing typed) */
+  typedDomain: 'hosted' | 'notHosted' | 'unavailable' | null
   checks: CheckResult[]
   capabilities: string[] | null
   quota: { used: number; limit: number | null } | null
@@ -34,6 +34,12 @@ export interface ReportInput {
 
 export const REPORT_FILENAME = 'diagnostyka-hosther-mail.txt'
 export const LOG_TAIL_LINES = 300
+
+const DOMAIN_STATUS = {
+  hosted: 'tak',
+  notHosted: 'NIE (usługa Hosther nie zna tej domeny)',
+  unavailable: 'nie wiadomo (usługa rozpoznawania api.hosther.pl nie odpowiada)'
+} as const
 
 const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu
 
@@ -106,7 +112,7 @@ export function buildReport(input: ReportInput, supportEmail: string): string {
     if (input.typedEmail) {
       lines.push(`Wpisany adres: ${input.typedEmail}`)
       lines.push(
-        `Domena obsługiwana przez Hosther: ${input.typedDomainServed ? 'tak' : 'NIE (brak w mapie serwerów)'}`
+        `Domena obsługiwana przez Hosther: ${DOMAIN_STATUS[input.typedDomain ?? 'unavailable']}`
       )
     }
   }

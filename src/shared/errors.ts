@@ -39,6 +39,12 @@ export const ERROR_CODES = [
   // settings
   'IMAGE_TOO_LARGE',
   'IMAGE_INVALID',
+  // my mailbox (Hosther API)
+  'CURRENT_PASSWORD_WRONG',
+  'PASSWORD_TOO_WEAK',
+  'PASSWORD_SAME',
+  'PASSWORD_MISMATCH',
+  'PANEL_UNAVAILABLE',
   'UNKNOWN'
 ] as const
 

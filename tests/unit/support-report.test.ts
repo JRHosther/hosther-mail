@@ -29,7 +29,7 @@ function input(over: Partial<ReportInput> = {}): ReportInput {
       smtpHost: 'serwer.hosther.pl'
     },
     typedEmail: null,
-    typedDomainServed: null,
+    typedDomain: null,
     checks: [
       { name: 'Odbiór poczty (IMAP)', ok: true, detail: 'logowanie OK', ms: 320 },
       { name: 'Wysyłka poczty (SMTP)', ok: false, detail: 'SMTP_AUTH_FAILED', ms: 410 }
@@ -107,7 +107,7 @@ describe('buildReport', () => {
       input({
         account: null,
         typedEmail: 'ktos@nieznana.pl',
-        typedDomainServed: false,
+        typedDomain: 'notHosted',
         checks: [],
         capabilities: null,
         quota: null,
@@ -118,7 +118,7 @@ describe('buildReport', () => {
     )
     expect(r).toContain('Konto: niezalogowany')
     expect(r).toContain('Wpisany adres: ktos@nieznana.pl')
-    expect(r).toContain('NIE (brak w mapie serwerów)')
+    expect(r).toContain('NIE (usługa Hosther nie zna tej domeny)')
     expect(r).toContain('nie wykonano')
   })
 })

@@ -65,6 +65,14 @@ export const errorMessages: Record<ErrorCode, string> = {
   IMAGE_TOO_LARGE:
     'Ten obrazek jest za duży do podpisu (najwyżej 300 KB) — zmniejsz go albo wybierz mniejszy plik.',
   IMAGE_INVALID: 'To nie wygląda na obrazek — wybierz plik PNG, JPG, GIF albo WebP.',
+  CURRENT_PASSWORD_WRONG:
+    'Obecne hasło jest nieprawidłowe — wpisz to, którym logujesz się teraz do poczty.',
+  PASSWORD_TOO_WEAK:
+    'Nowe hasło jest za słabe — użyj co najmniej 8 znaków z wielką i małą literą, cyfrą i znakiem specjalnym (np. ! ? #) albo co najmniej 14 znaków.',
+  PASSWORD_SAME: 'Nowe hasło jest takie samo jak obecne — wpisz inne.',
+  PASSWORD_MISMATCH: 'Hasła się różnią — wpisz nowe hasło dwa razy tak samo.',
+  PANEL_UNAVAILABLE:
+    'Nie możemy teraz zmienić hasła — spróbuj za kilka minut, a jeśli to nie minie, napisz do supportu.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -194,6 +202,16 @@ export const t = {
   tabWriting: 'Pisanie',
   tabTemplates: 'Szablony',
   tabTrusted: 'Zaufani nadawcy',
+  tabMailbox: 'Moja skrzynka',
+  changePassword: 'Zmień hasło',
+  changingPassword: 'Zmieniam hasło…',
+  currentPassword: 'Obecne hasło',
+  newPassword: 'Nowe hasło',
+  repeatPassword: 'Powtórz nowe hasło',
+  passwordRules:
+    'Nowe hasło: co najmniej 8 znaków, w tym wielka i mała litera, cyfra i znak specjalny (np. ! ? #) — albo co najmniej 14 dowolnych znaków.',
+  passwordChanged:
+    'Hasło zmienione. Ten program już go używa. Na telefonie, w poczcie przez przeglądarkę i w innych programach wpisz nowe hasło.',
   textSize: 'Wielkość tekstu w programie',
   textSizes: { normal: 'Normalna', large: 'Duża', xlarge: 'Bardzo duża' } as Record<string, string>,
   writingFont: 'Czcionka nowych wiadomości',

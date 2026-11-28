@@ -1,4 +1,4 @@
-import { app, BrowserWindow, powerMonitor, session } from 'electron'
+import { app, BrowserWindow, net, powerMonitor, session } from 'electron'
 import { IPC } from '@shared/ipc'
 import { attachContextMenu } from './context-menu'
 import {
@@ -6,6 +6,7 @@ import {
   registerContactsIpc,
   registerIpc,
   registerOrganizeIpc,
+  registerMailboxIpc,
   registerSupportIpc
 } from './ipc/register'
 import { ContactsService } from './services/contacts/contacts-service'
@@ -20,7 +21,8 @@ import {
   registerMessageScheme
 } from './services/mail/message-protocol'
 import { MailSession } from './services/mail/mail-session'
-import { parseServerMap, StaticServerResolver } from './services/server-resolver'
+import { ApiServerResolver, HOSTHER_MAIL_SERVERS } from './services/server-resolver'
+import { apiBaseUrl, HostherApiClient } from './services/hosther-api/client'
 import { applyAppSecurity, createMainWindow } from './window'
 
 // Privileged schemes must be registered before the app is ready.
@@ -33,12 +35,19 @@ function broadcast(channel: string, payload?: unknown): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  const { map, invalid } = parseServerMap(import.meta.env.MAIN_VITE_SERVER_MAP)
-  if (invalid.length > 0) logger.warn('invalid server map entries ignored', invalid)
-  if (map.size === 0) logger.warn('server map is empty: no domain can log in')
+  const apiBase = apiBaseUrl(import.meta.env.MAIN_VITE_HOSTHER_API)
+  const apiFetch = (url: string, init: RequestInit) => net.fetch(url, init)
 
   const cache = new MessageCache()
-  const resolver = new StaticServerResolver(map)
+  const resolver = new ApiServerResolver(apiBase, apiFetch, HOSTHER_MAIL_SERVERS, (msg, data) =>
+    logger.warn(msg, data)
+  )
+  const hostherApi = new HostherApiClient(
+    apiBase,
+    apiFetch,
+    () => net.isOnline(),
+    (msg, data) => logger.warn(msg, data)
+  )
   const mailSession = new MailSession(resolver, cache, {
     changed: (folder) => broadcast(IPC.evtMailChanged, folder),
     connection: (state) => broadcast(IPC.evtConnection, state),
@@ -75,6 +84,7 @@ if (!app.requestSingleInstanceLock()) {
     )
     registerComposeIpc(compose, mailSession, cache)
     registerSupportIpc(mailSession, compose, resolver)
+    registerMailboxIpc(mailSession, hostherApi)
     registerContactsIpc(contacts, mailSession)
     mailSession.isTrustedSender = (account, email) =>
       account ? contacts.storeFor(account).isTrusted(email) : Promise.resolve(false)

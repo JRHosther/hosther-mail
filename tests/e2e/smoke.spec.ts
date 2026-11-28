@@ -21,11 +21,13 @@ test('app starts on the login screen with a hardened renderer', async () => {
       'undefined'
     )
 
-    // Unknown domain is rejected locally by the resolver, without any network call.
-    await page.getByLabel('Adres e-mail').fill('jan@nie-hosther.example')
+    // An incomplete address is rejected on the login screen itself. This test must never
+    // reach the network: any other address would be looked up and tried on the live
+    // mail server (failed logins count towards fail2ban).
+    await page.getByLabel('Adres e-mail').fill('jan')
     await page.getByLabel('Hasło').fill('cokolwiek')
     await page.getByRole('button', { name: 'Zaloguj się' }).click()
-    await expect(page.getByRole('alert')).toContainText('nie jest obsługiwany przez Hosther')
+    await expect(page.getByRole('alert')).toContainText('nie wygląda na adres e-mail')
   } finally {
     await app.close()
     rmSync(userData, { recursive: true, force: true })

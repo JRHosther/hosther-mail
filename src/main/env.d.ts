@@ -1,7 +1,8 @@
 /// <reference types="electron-vite/node" />
 
 interface ImportMetaEnv {
-  readonly MAIN_VITE_SERVER_MAP?: string
+  /** Development only: another Hosther API address (https, or http on this computer) */
+  readonly MAIN_VITE_HOSTHER_API?: string
 }
 
 interface ImportMeta {

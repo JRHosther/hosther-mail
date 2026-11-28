@@ -1222,3 +1222,29 @@ button.plain {
   color: var(--on-accent);
   text-decoration: underline;
 }
+
+/* ---- my mailbox ---- */
+.mailbox-panel {
+  display: flex;
+  flex-direction: column;
+  max-width: 380px;
+}
+.mailbox-panel h3 {
+  margin: 0 0 6px;
+  font-size: 1em;
+}
+.mailbox-panel input {
+  margin-bottom: 10px;
+}
+.mailbox-panel button[type='submit'] {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.success {
+  margin: 4px 0 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  line-height: 1.4;
+}

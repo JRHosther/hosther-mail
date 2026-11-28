@@ -46,6 +46,7 @@ export const IPC = {
   trustedList: 'trusted:list',
   trustedAdd: 'trusted:add',
   trustedRemove: 'trusted:remove',
+  mailboxChangePassword: 'mailbox:change-password',
   supportContact: 'support:contact',
   supportMailto: 'support:mailto',
   supportSaveReport: 'support:save-report',
@@ -384,6 +385,10 @@ export interface HostherApi {
     rename(path: string, name: string): Promise<Result<FolderInfo[]>>
     /** Moves the folder's messages to Trash, then removes the folder */
     remove(path: string): Promise<Result<FolderInfo[]>>
+  }
+  mailbox: {
+    /** Changes the mailbox password through the Hosther backend; the app keeps working */
+    changePassword(currentPassword: string, newPassword: string): Promise<Result<null>>
   }
   support: {
     /** Builds the diagnostics report (with live checks, up to ~10 s) and starts a message */

@@ -1,3 +1,5 @@
+import { domainToASCII } from 'node:url'
+
 export interface ServerInfo {
   imapHost: string
   imapPort: 993
@@ -6,9 +8,23 @@ export interface ServerInfo {
   smtpPort: 465
 }
 
-/** Finds the Hosther server for an e-mail address; null when the domain is not hosted by Hosther. */
+/**
+ * The only mail servers the app ever connects to. The lookup service can only pick
+ * one of these, so a wrong or tampered answer cannot point the app elsewhere.
+ */
+export const HOSTHER_MAIL_SERVERS: readonly string[] = ['serwer.hosther.pl']
+
+export type Lookup =
+  | { status: 'hosted'; server: ServerInfo }
+  | { status: 'notHosted' }
+  /** The lookup service did not answer; fallback is the server to try, if there is one */
+  | { status: 'unavailable'; fallback: ServerInfo | null }
+
+/** Finds the Hosther server for an e-mail address. */
 export interface ServerResolver {
-  resolve(email: string): Promise<ServerInfo | null>
+  lookup(email: string): Promise<Lookup>
+  /** Server for an account that has logged in before: no network, for a fast start. */
+  serverForAccount(email: string): ServerInfo | null
 }
 
 const HOSTNAME_RE = /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/
@@ -26,37 +42,58 @@ export function domainOf(email: string): string | null {
     .toLowerCase()
 }
 
-/**
- * Parses "domain=host,domain2=host2". Invalid entries are skipped and reported,
- * so a typo in configuration cannot point the app at an arbitrary string.
- */
-export function parseServerMap(raw: string | undefined): {
-  map: Map<string, string>
-  invalid: string[]
-} {
-  const map = new Map<string, string>()
-  const invalid: string[] = []
-  for (const entry of (raw ?? '').split(',')) {
-    const trimmed = entry.trim()
-    if (!trimmed) continue
-    const [domain, host, ...rest] = trimmed.split('=').map((p) => p.trim().toLowerCase())
-    if (!domain || !host || rest.length > 0 || !isValidHostname(domain) || !isValidHostname(host)) {
-      invalid.push(trimmed)
-      continue
-    }
-    map.set(domain, host)
-  }
-  return { map, invalid }
+export function serverInfo(host: string): ServerInfo {
+  return { imapHost: host, imapPort: 993, smtpHost: host, smtpPort: 465 }
 }
 
-/** M1 implementation: a static domain → host map built into the app. */
-export class StaticServerResolver implements ServerResolver {
-  constructor(private readonly map: Map<string, string>) {}
+type FetchLike = (
+  url: string,
+  init: { signal: AbortSignal }
+) => Promise<{
+  status: number
+  json(): Promise<unknown>
+}>
 
-  async resolve(email: string): Promise<ServerInfo | null> {
-    const domain = domainOf(email)
-    if (!domain) return null
-    const host = this.map.get(domain)
-    return host ? { imapHost: host, imapPort: 993, smtpHost: host, smtpPort: 465 } : null
+const LOOKUP_TIMEOUT_MS = 6000
+
+/** Asks the Hosther API (api.hosther.pl) which server hosts a domain. */
+export class ApiServerResolver implements ServerResolver {
+  constructor(
+    private readonly apiBase: string,
+    private readonly fetchFn: FetchLike,
+    private readonly allowed: readonly string[] = HOSTHER_MAIL_SERVERS,
+    private readonly onProblem: (msg: string, data?: unknown) => void = () => undefined
+  ) {}
+
+  private fallback(): ServerInfo | null {
+    // With a single Hosther mail server there is nothing to choose: use it.
+    return this.allowed.length === 1 && this.allowed[0] ? serverInfo(this.allowed[0]) : null
+  }
+
+  serverForAccount(_email: string): ServerInfo | null {
+    return this.fallback()
+  }
+
+  async lookup(email: string): Promise<Lookup> {
+    const raw = domainOf(email)
+    const domain = raw ? domainToASCII(raw) : ''
+    if (!domain || !isValidHostname(domain)) return { status: 'notHosted' }
+
+    const url = `${this.apiBase}/v1/resolve?domain=${encodeURIComponent(domain)}`
+    try {
+      const res = await this.fetchFn(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
+      if (res.status === 404) return { status: 'notHosted' }
+      if (res.status === 200) {
+        const body = (await res.json()) as { server?: unknown }
+        const host = typeof body.server === 'string' ? body.server.toLowerCase() : ''
+        if (this.allowed.includes(host)) return { status: 'hosted', server: serverInfo(host) }
+        this.onProblem('lookup answered a server outside the allowed list', { host })
+      } else {
+        this.onProblem('lookup failed', { status: res.status })
+      }
+    } catch (err) {
+      this.onProblem('lookup unreachable', err)
+    }
+    return { status: 'unavailable', fallback: this.fallback() }
   }
 }

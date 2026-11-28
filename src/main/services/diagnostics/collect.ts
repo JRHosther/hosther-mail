@@ -155,7 +155,7 @@ export async function collectReport(
   const checks: CheckResult[] = []
   let capabilities: string[] | null = null
   let quota: ReportInput['quota'] = null
-  let typedDomainServed: boolean | null = null
+  let typedDomain: ReportInput['typedDomain'] = null
 
   if (account) {
     const [imap, smtp] = await Promise.all([checkImap(account), checkSmtp(account)])
@@ -163,8 +163,14 @@ export async function collectReport(
     capabilities = imap.capabilities
     quota = imap.quota
   } else if (typedEmail) {
-    const server = await resolver.resolve(typedEmail)
-    typedDomainServed = server !== null
+    const found = await resolver.lookup(typedEmail)
+    typedDomain = found.status
+    const server =
+      found.status === 'hosted'
+        ? found.server
+        : found.status === 'unavailable'
+          ? found.fallback
+          : null
     if (server) checks.push(await checkReachable(server))
   }
 
@@ -186,7 +192,7 @@ export async function collectReport(
         }
       : null,
     typedEmail: account ? null : typedEmail,
-    typedDomainServed,
+    typedDomain,
     checks,
     capabilities,
     quota,

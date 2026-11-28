@@ -1,4 +1,5 @@
 import { app, dialog, net, type BrowserWindow } from 'electron'
+import { timingSafeEqual } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
@@ -20,6 +21,7 @@ import { mapImapError } from '../../errors/map-error'
 import { clearCredentials, loadCredentials, saveCredentials } from '../auth/credential-store'
 import { forgetSecrets, logger, registerSecret } from '../diagnostics/logger'
 import { noteError } from '../diagnostics/recent-errors'
+import type { HostherApiClient } from '../hosther-api/client'
 import type { ServerInfo, ServerResolver } from '../server-resolver'
 import { safeFilename } from './filename'
 import {
@@ -91,10 +93,11 @@ export class MailSession {
     const stored = await loadCredentials()
     if (!stored) return { ok: true, data: LOGGED_OUT }
 
-    const server = await this.resolver.resolve(stored.email)
+    // No network here: the window must open fast, also offline. A wrong server
+    // would only make the login fail, and the user would be asked to log in again.
+    const server = this.resolver.serverForAccount(stored.email)
     if (!server) {
-      logger.warn('stored account domain no longer resolvable, clearing')
-      await clearCredentials()
+      logger.warn('no mail server known for the stored account')
       return { ok: true, data: LOGGED_OUT }
     }
     registerSecret(stored.password)
@@ -106,12 +109,18 @@ export class MailSession {
   }
 
   async login(email: string, password: string): Promise<Result<SessionInfo>> {
-    const server = await this.resolver.resolve(email)
-    if (!server) {
+    const found = await this.resolver.lookup(email)
+    if (found.status === 'notHosted') {
       logger.info('login rejected: domain not served', { domain: email.split('@')[1] })
       noteError('login', 'DOMAIN_NOT_HOSTHER')
       return { ok: false, code: 'DOMAIN_NOT_HOSTHER' }
     }
+    const server = found.status === 'hosted' ? found.server : found.fallback
+    if (!server) {
+      noteError('login', 'SERVER_UNREACHABLE')
+      return { ok: false, code: net.isOnline() ? 'SERVER_UNREACHABLE' : 'OFFLINE' }
+    }
+    if (found.status === 'unavailable') logger.warn('lookup unavailable, using the Hosther server')
 
     await this.disconnect()
     registerSecret(password)
@@ -147,6 +156,42 @@ export class MailSession {
     forgetSecrets()
     logger.info('logged out')
     return { ok: true, data: LOGGED_OUT }
+  }
+
+  /**
+   * Changes the mailbox password through the Hosther API, then keeps working with
+   * the new one: saved login updated, connections reopened.
+   */
+  async changePassword(
+    api: HostherApiClient,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<Result<{ settingsIntact: boolean }>> {
+    const account = this.account
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    // Checked here first: a wrong password never reaches the server (and its limits).
+    if (!sameSecret(currentPassword, account.password)) {
+      return { ok: false, code: 'CURRENT_PASSWORD_WRONG' }
+    }
+    if (newPassword === currentPassword) return { ok: false, code: 'PASSWORD_SAME' }
+
+    registerSecret(newPassword)
+    const res = await api.changePassword(account.email, currentPassword, newPassword)
+    if (!res.ok) {
+      noteError('changePassword', res.code)
+      return res
+    }
+    if (!res.data.settingsIntact)
+      logger.error('server reports mailbox settings changed by password update')
+
+    this.account = { ...account, password: newPassword }
+    await saveCredentials({ email: account.email, password: newPassword }).catch((err) =>
+      logger.error('saving new credentials failed', err)
+    )
+    await this.disconnect()
+    this.watcher.start(this.account)
+    logger.info('password changed')
+    return res
   }
 
   /** Computer resumed from sleep: reconnect right away instead of waiting for backoff. */
@@ -351,6 +396,12 @@ export class MailSession {
       client.close()
     }
   }
+}
+
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
 }
 
 function toAddress(v: { name?: string; address?: string }): Address {

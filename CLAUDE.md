@@ -16,7 +16,7 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 
 ## Ograniczenie "tylko Hosther"
 - Aplikacja łączy się tylko z serwerami Hosther (lista/serwis lookup, nie z dowolnym hostem).
-- Rozpoznanie serwera: serwis "domena → serwer" (do zbudowania), docelowo endpoint HTTPS po stronie Hosther.
+- Rozpoznanie serwera: backend `hosther-api` (osobne repo obok, `https://api.hosther.pl/v1/resolve`); program łączy się tylko z serwerami z wbudowanej listy (teraz `serwer.hosther.pl`).
 - Połączenia zawsze po nazwie hosta serwera (ważny certyfikat), zawsze TLS. Brak opcji wyłączenia TLS.
 - Brak obsługi Gmail/Microsoft/OAuth — świadomie poza zakresem.
 
@@ -50,7 +50,8 @@ Poza MVP: wiele kont, szyfrowanie PGP, reguły/filtry, aplikacja mobilna, faktur
 ## Środowiska
 - Rozwój na produkcyjnym serwerze Plesk, ale WYŁĄCZNIE na dedykowanej skrzynce deweloperskiej (nie klienta, nie codziennej).
 - Operacje inne niż odczyt (wysyłanie, usuwanie, przenoszenie, flagi, zmiany w panelu) wymagają wyraźnej zgody dla konkretnej operacji.
-- Uwaga na fail2ban: testy błędnego hasła na żywym serwerze najwyżej 1–2 razy, resztę testami jednostkowymi.
+- Uwaga na fail2ban: testy błędnego hasła na żywym serwerze najwyżej 1–2 razy, resztę testami jednostkowymi. Testy automatyczne (e2e, scenariusze) nie mogą łączyć się z serwerem — każdy adres z domeną trafia do rozpoznawania i na serwer.
+- Operacje panelowe (zmiana hasła, autoresponder, przekierowania) testujemy na skrzynce `test-aplikacji@hosther.pl`.
 - Dane dostępowe w `.env` (w .gitignore), nigdy w repozytorium.
 
 ## Sposób pracy

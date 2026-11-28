@@ -3,6 +3,7 @@ import type { MessagePage, MessageSummary } from '@shared/ipc'
 import { formatSize } from '../../src/renderer/src/format'
 import { plural } from '../../src/renderer/src/i18n/pl'
 import { mergeFirstPage } from '../../src/renderer/src/merge-page'
+import { meetsPasswordPolicy } from '../../src/renderer/src/password-policy'
 
 const msg = (uid: number): MessageSummary => ({
   uid,
@@ -53,5 +54,19 @@ describe('formatSize', () => {
     expect(formatSize(512)).toBe('512 B')
     expect(formatSize(34 * 1024)).toBe('34 KB')
     expect(formatSize(1.25 * 1024 * 1024)).toMatch(/^1,[23] MB$/)
+  })
+})
+
+describe('meetsPasswordPolicy (Plesk "strong")', () => {
+  it('accepts 8+ characters with all character kinds, or any 14+', () => {
+    expect(meetsPasswordPolicy('Haslo-12')).toBe(true)
+    expect(meetsPasswordPolicy('Żółw#2026')).toBe(true)
+    expect(meetsPasswordPolicy('dlugie haslo bez cyfr')).toBe(true)
+  })
+  it('rejects short or one-kind passwords', () => {
+    expect(meetsPasswordPolicy('Ab1!')).toBe(false)
+    expect(meetsPasswordPolicy('haslo-123')).toBe(false)
+    expect(meetsPasswordPolicy('HasloHaslo1')).toBe(false)
+    expect(meetsPasswordPolicy('krotkie13znak')).toBe(false)
   })
 })

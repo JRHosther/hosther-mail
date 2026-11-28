@@ -75,6 +75,10 @@ const api: HostherApi = {
     rename: (path, name) => ipcRenderer.invoke(IPC.folderRename, { path, name }),
     remove: (path) => ipcRenderer.invoke(IPC.folderDelete, path)
   },
+  mailbox: {
+    changePassword: (currentPassword, newPassword) =>
+      ipcRenderer.invoke(IPC.mailboxChangePassword, { currentPassword, newPassword })
+  },
   support: {
     contact: (typedEmail) => ipcRenderer.invoke(IPC.supportContact, typedEmail ?? null),
     openMailto: () => ipcRenderer.invoke(IPC.supportMailto),
