@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-30 — M9b: automatyczna odpowiedź i przekierowanie (w trakcie — czeka na podmianę backendu i test na żywo)
+## 2026-11-30 — M9b: automatyczna odpowiedź i przekierowanie — **zamknięty**
 
 ### Zrobione
 - **Ustawienia → Moja skrzynka** w czterech częściach: zapełnienie skrzynki, automatyczna odpowiedź, przekierowanie, zmiana hasła. Każda część zapisuje się własnym przyciskiem; na tej zakładce dolny pasek ma tylko „Zamknij”, a zamknięcie z niezapisanymi zmianami pyta; przełączanie zakładek nie gubi wpisanych zmian.
@@ -10,7 +10,9 @@
 - **Poprawka przy okazji (od M3):** Tab/Enter z pola „Temat” przenosił fokus do edytora dopiero w następnej klatce — szybko wpisane znaki mogły trafić do tematu. Scenariusz w trybie deweloperskim to wychwycił; teraz fokus przechodzi od razu.
 - Testy: backend 30 (atrapa Pleska z obiema pisowniami daty i dopisywaniem przekierowań), program 171 + scenariusze interfejsu (nowy: 10 kroków „Moja skrzynka”; wszystkie wcześniejsze) w trybie produkcyjnym i deweloperskim — bez błędów konsoli; e2e bez sieci.
 
-### Na serwerze (Ty)
+### Test na żywo (2026-11-30): wszystkie 8 punktów działa — backend podmieniony; automatyczna odpowiedź (z datą końca) i przekierowanie zapisują się w Plesku, hasło i poczta bez zmian.
+
+### Na serwerze
 Menedżer plików api.hosther.pl: podmień `hosther-api/app.cjs` na `C:\Users\ryste\Desktop\hosther-api\dist\app.cjs` → Node.js → **Uruchom ponownie aplikację**. Zmienne środowiskowe bez zmian.
 
 ### Lista kontrolna testu na żywo (M9b) — na `test-aplikacji@hosther.pl`
@@ -234,6 +236,6 @@ Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js �
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M5–M9a zamknięte; M9b (automatyczna odpowiedź, przekierowanie) czeka na podmianę backendu i test na żywo (zgoda na operacje na test-aplikacji@hosther.pl udzielona 2026-11-30). Później: M10 „Nie pamiętam hasła” (patrz Otwarte sprawy). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
+M5–M9b zamknięte — panel „Moja skrzynka” z MVP gotowy (zapełnienie, automatyczna odpowiedź, przekierowanie, zmiana hasła). Kolejne kandydaty: M10 „Nie pamiętam hasła” (patrz Otwarte sprawy). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
 Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
