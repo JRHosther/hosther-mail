@@ -1,7 +1,14 @@
 import type { Editor } from '@tiptap/react'
 import { useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
-import { FONT_CHOICES, FONT_SIZES, fontStack, type FontChoice, type TextSize } from '@shared/fonts'
+import {
+  FONT_CHOICES,
+  FONT_SIZES,
+  fontStack,
+  THEMES,
+  type FontChoice,
+  type TextSize
+} from '@shared/fonts'
 import type { ReplyTemplate, Settings } from '@shared/ipc'
 import { t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
@@ -115,6 +122,7 @@ export function SettingsDialog({ onClose }: Props) {
       return
     }
     await window.hosther.settings.applyTextSize(res.data.textSize)
+    await window.hosther.settings.applyTheme(res.data.theme)
     requestClose()
   }
 
@@ -198,6 +206,20 @@ export function SettingsDialog({ onClose }: Props) {
                           onChange={() => update({ textSize: size })}
                         />
                         {t.textSizes[size]}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <fieldset className="radio-row">
+                    <legend>{t.theme}</legend>
+                    {THEMES.map((theme) => (
+                      <label key={theme} className="check">
+                        <input
+                          type="radio"
+                          name="theme"
+                          checked={settings.theme === theme}
+                          onChange={() => update({ theme })}
+                        />
+                        {t.themes[theme]}
                       </label>
                     ))}
                   </fieldset>

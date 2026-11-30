@@ -1,4 +1,4 @@
-import { BrowserWindow, app, session, type WebContents } from 'electron'
+import { BrowserWindow, app, session, type WebContents, nativeTheme } from 'electron'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -53,6 +53,8 @@ export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    // Matches the app background, so there is no white flash before the page paints.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1319' : '#fbf6f3',
     minWidth: 900,
     minHeight: 560,
     show: false,

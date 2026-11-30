@@ -26,6 +26,7 @@ const DEFAULTS: Settings = {
   fontFamily: DEFAULT_FONT,
   fontSize: DEFAULT_FONT_SIZE,
   textSize: 'normal',
+  theme: 'system',
   templates: []
 }
 const MAX_SIGNATURE = 400_000 // embedded logos are base64
@@ -60,6 +61,7 @@ export function normalizeSettings(s: Partial<Settings> | undefined): Settings {
     fontFamily: isFont(s?.fontFamily) ? s.fontFamily : DEFAULTS.fontFamily,
     fontSize: isSize(s?.fontSize) ? s.fontSize : DEFAULTS.fontSize,
     textSize: isTextSize(s?.textSize) ? s.textSize : DEFAULTS.textSize,
+    theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : 'system',
     templates: Array.isArray(s?.templates)
       ? s.templates.filter(
           (t): t is ReplyTemplate =>

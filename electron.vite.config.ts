@@ -59,6 +59,8 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias: sharedAlias },
-    plugins: [react(), cspPlugin()]
+    plugins: [react(), cspPlugin()],
+    // Never inline assets as data: URLs; the strict CSP (font-src/img-src 'self') would block them.
+    build: { assetsInlineLimit: 0 }
   }
 })

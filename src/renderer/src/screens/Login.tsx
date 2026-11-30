@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Logo } from '../components/Logo'
 import type { ErrorCode } from '@shared/errors'
 import { SupportButton } from '../components/SupportButton'
 import { t } from '../i18n/pl'
@@ -39,7 +40,7 @@ export function Login({ notice, onLoggedIn }: Props) {
   return (
     <main className="login">
       <form className="card" onSubmit={submit} noValidate>
-        <div className="brand">{t.appName}</div>
+        <Logo size={44} />
         <h1>{t.loginTitle}</h1>
         <p className="muted">{t.loginSubtitle}</p>
 

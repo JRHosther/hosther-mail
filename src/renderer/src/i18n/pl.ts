@@ -258,6 +258,8 @@ export const t = {
     'Hasło zmienione. Ten program już go używa. Na telefonie, w poczcie przez przeglądarkę i w innych programach wpisz nowe hasło.',
   textSize: 'Wielkość tekstu w programie',
   textSizes: { normal: 'Normalna', large: 'Duża', xlarge: 'Bardzo duża' } as Record<string, string>,
+  theme: 'Wygląd',
+  themes: { system: 'Jak w systemie', light: 'Jasny', dark: 'Ciemny' } as Record<string, string>,
   writingFont: 'Czcionka nowych wiadomości',
   writingSize: 'Rozmiar czcionki',
   fontPreview: 'Tak będzie wyglądał Twój tekst u odbiorcy.',

@@ -8,6 +8,7 @@ import { collectReport, type CollectedReport } from '../services/diagnostics/col
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
 import type { HostherApiClient } from '../services/hosther-api/client'
+import { applyTheme } from '../services/app-prefs'
 import { logger } from '../services/diagnostics/logger'
 import { SUPPORT_SUBJECT, type ComposeService } from '../services/compose/compose-service'
 import { sameSecret, type MailSession } from '../services/mail/mail-session'
@@ -285,6 +286,7 @@ const settingsSchema = z.object({
   fontFamily: z.enum(FONT_CHOICES),
   fontSize: z.number().refine((n) => (FONT_SIZES as readonly number[]).includes(n)),
   textSize: z.enum(['normal', 'large', 'xlarge']),
+  theme: z.enum(['system', 'light', 'dark']),
   templates: z
     .array(
       z.object({
@@ -395,6 +397,13 @@ export function registerComposeIpc(
     const parsed = textSizeSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     e.sender.setZoomFactor(TEXT_ZOOM[parsed.data])
+    return { ok: true, data: null }
+  })
+
+  handle(IPC.settingsTheme, async (_e, raw) => {
+    const parsed = z.enum(['system', 'light', 'dark']).safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    await applyTheme(parsed.data)
     return { ok: true, data: null }
   })
 

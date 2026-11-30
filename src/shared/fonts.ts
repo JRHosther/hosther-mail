@@ -34,5 +34,9 @@ export function fontStack(font: FontChoice): string {
 
 export type TextSize = 'normal' | 'large' | 'xlarge'
 
+/** Light, dark, or following Windows. */
+export type Theme = 'system' | 'light' | 'dark'
+export const THEMES: Theme[] = ['system', 'light', 'dark']
+
 /** Window zoom for the "wielkość tekstu" setting: everything scales together. */
 export const TEXT_ZOOM: Record<TextSize, number> = { normal: 1, large: 1.15, xlarge: 1.3 }

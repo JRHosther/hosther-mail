@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../components/ErrorMessage'
+import { Logo } from '../components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import type {
@@ -161,10 +162,12 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     }
   }
 
-  // The window's text size follows the account's setting.
+  // The window's text size and theme follow the account's settings.
   useEffect(() => {
     void window.hosther.settings.get().then((res) => {
-      if (res.ok) void window.hosther.settings.applyTextSize(res.data.textSize)
+      if (!res.ok) return
+      void window.hosther.settings.applyTextSize(res.data.textSize)
+      void window.hosther.settings.applyTheme(res.data.theme)
     })
   }, [])
 
@@ -498,7 +501,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">{t.appName}</div>
+        <Logo size={30} />
         <button
           type="button"
           className="primary-inline"

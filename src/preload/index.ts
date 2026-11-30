@@ -55,6 +55,7 @@ const api: HostherApi = {
     previewHtml: (html, fontFamily, fontSize) =>
       ipcRenderer.invoke(IPC.settingsPreview, { html, fontFamily, fontSize }),
     applyTextSize: (size) => ipcRenderer.invoke(IPC.settingsTextSize, size),
+    applyTheme: (theme) => ipcRenderer.invoke(IPC.settingsTheme, theme),
     trustedSenders: () => ipcRenderer.invoke(IPC.trustedList),
     trustSender: (email) => ipcRenderer.invoke(IPC.trustedAdd, email),
     untrustSender: (email) => ipcRenderer.invoke(IPC.trustedRemove, email)

@@ -1,5 +1,5 @@
 import type { Result } from './errors'
-import type { FontChoice, TextSize } from './fonts'
+import type { FontChoice, TextSize, Theme } from './fonts'
 
 export const IPC = {
   authLogin: 'auth:login',
@@ -43,6 +43,7 @@ export const IPC = {
   settingsPickImage: 'settings:pick-image',
   settingsPreview: 'settings:preview',
   settingsTextSize: 'settings:text-size',
+  settingsTheme: 'settings:theme',
   trustedList: 'trusted:list',
   trustedAdd: 'trusted:add',
   trustedRemove: 'trusted:remove',
@@ -298,6 +299,7 @@ export interface Settings {
   fontFamily: FontChoice
   fontSize: number
   textSize: TextSize
+  theme: Theme
   templates: ReplyTemplate[]
 }
 
@@ -381,6 +383,8 @@ export interface HostherApi {
     previewHtml(html: string, fontFamily: FontChoice, fontSize: number): Promise<Result<string>>
     /** Applies the text size to the window */
     applyTextSize(size: TextSize): Promise<Result<null>>
+    /** Switches the whole app (also the login screen next time) to this theme */
+    applyTheme(theme: Theme): Promise<Result<null>>
     trustedSenders(): Promise<Result<string[]>>
     trustSender(email: string): Promise<Result<string[]>>
     untrustSender(email: string): Promise<Result<string[]>>

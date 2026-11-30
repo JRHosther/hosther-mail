@@ -1,50 +1,111 @@
 /*
- * Design tokens. Every color in the app comes from here, so the Hosther look
- * (and a possible dark variant) only has to replace this palette.
+ * Design tokens in Hosther colors (hosther.pl: raspberry #a3305a, plum ink #2b1d2c,
+ * blush and cream backgrounds). Every color in the app comes from here; the dark
+ * theme only swaps these values.
  */
 :root {
-  --bg: #f5f6f8;
+  color-scheme: light dark;
+  --bg: #fbf6f3;
+  --bg-gradient: linear-gradient(160deg, #f7e4ea 0%, #f3e8e0 100%);
   --surface: #ffffff;
-  --text: #1d2330;
-  --muted: #667085;
-  --placeholder: #a0a7b4;
-  --border: #e3e6eb;
-  --border-strong: #c4c9d2;
-  --track: #e3e6eb;
-  --accent: #1f5fd6;
-  --accent-hover: #184cb0;
-  --accent-soft: #e1eaff;
+  --surface-raised: #ffffff;
+  --field: #ffffff;
+  --text: #2b1d2c;
+  --muted: #6e5d69;
+  --placeholder: #a8979f;
+  --border: #eedfe4;
+  --border-strong: #dcc5cd;
+  --track: #f3e3e9;
+  --accent: #a3305a;
+  --accent-hover: #8c2650;
+  --accent-soft: #f7e4ea;
+  --accent-bright: #e8185d;
   --on-accent: #ffffff;
-  --hover: #eaedf2;
-  --hover-subtle: #f7f8fa;
-  --menu-hover: #eef1f6;
-  --selected: #dde7ff;
-  --drop-target: #d4e2ff;
-  --drop-overlay: rgba(225, 234, 255, 0.9);
-  --chip-bg: #e8eefc;
-  --unread-bg: #f0f5ff;
-  --info-bg: #eaf1ff;
-  --info-border: #cfdcf7;
-  --banner-bg: #f3f5f9;
-  --warn-bg: #fff6db;
-  --warn-border: #f0e2b6;
-  --warn-text: #7a5600;
-  --error-bg: #fdecec;
-  --error-border: #e3a5a5;
-  --error-text: #a12020;
-  --danger: #c62828;
-  --flag: #e0a100;
-  --toast-bg: #1d2330;
-  --overlay: rgba(20, 24, 33, 0.35);
-  --shadow-soft: rgba(0, 0, 0, 0.13);
-  --shadow-strong: rgba(0, 0, 0, 0.22);
+  --ink-button: #2b1d2c;
+  --on-ink: #ffffff;
+  --hover: #f8edf0;
+  --hover-subtle: #fdf7f8;
+  --menu-hover: #f8eaef;
+  --selected: #f6e1e9;
+  --drop-target: #f2d3de;
+  --drop-overlay: rgba(247, 228, 234, 0.92);
+  --chip-bg: #f7e4ea;
+  --unread-bg: #fffafb;
+  --info-bg: #fbf0f4;
+  --info-border: #f0d4de;
+  --banner-bg: #fbf3ee;
+  --warn-bg: #fff4dc;
+  --warn-border: #f2dfae;
+  --warn-text: #7a5300;
+  --error-bg: #fdecef;
+  --error-border: #eeb0bd;
+  --error-text: #a31d3d;
+  --danger: #c2264b;
+  --flag: #e09a00;
+  --toast-bg: #2b1d2c;
+  --overlay: rgba(43, 29, 44, 0.4);
+  --shadow-soft: rgba(43, 29, 44, 0.08);
+  --shadow-strong: rgba(43, 29, 44, 0.18);
+  --shadow-accent: rgba(163, 48, 90, 0.28);
   /* E-mails are designed for white backgrounds: the message body stays light in any theme. */
   --mail-bg: #ffffff;
-  --font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mail-text: #1f1720;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --font-ui: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
   font-family: var(--font-ui);
   font-size: 15px;
   color: var(--text);
   background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1319;
+    --bg-gradient: linear-gradient(160deg, #2a1922 0%, #1c1319 100%);
+    --surface: #251a22;
+    --surface-raised: #2e212a;
+    --field: #1f161d;
+    --text: #f5ecf1;
+    --muted: #bba8b4;
+    --placeholder: #7f6c78;
+    --border: #3a2b35;
+    --border-strong: #554250;
+    --track: #3a2b35;
+    --accent: #e9709f;
+    --accent-hover: #f28cb3;
+    --accent-soft: #3d2231;
+    --accent-bright: #ff6b9b;
+    --on-accent: #22131c;
+    --ink-button: #f5ecf1;
+    --on-ink: #22131c;
+    --hover: #30222b;
+    --hover-subtle: #2a1e26;
+    --menu-hover: #362631;
+    --selected: #43263a;
+    --drop-target: #4a2840;
+    --drop-overlay: rgba(61, 34, 49, 0.92);
+    --chip-bg: #3d2231;
+    --unread-bg: #2b1d26;
+    --info-bg: #33212c;
+    --info-border: #4d3043;
+    --banner-bg: #2c2028;
+    --warn-bg: #3a2e14;
+    --warn-border: #5a4720;
+    --warn-text: #f2d48a;
+    --error-bg: #3e1a24;
+    --error-border: #6e2b3e;
+    --error-text: #ffa3b6;
+    --danger: #ff5c7f;
+    --flag: #ffc14d;
+    --toast-bg: #f5ecf1;
+    --overlay: rgba(10, 5, 9, 0.6);
+    --shadow-soft: rgba(0, 0, 0, 0.3);
+    --shadow-strong: rgba(0, 0, 0, 0.5);
+    --shadow-accent: rgba(233, 112, 159, 0.22);
+  }
 }
 
 * {
@@ -1303,4 +1364,392 @@ button.plain {
   background: var(--info-bg);
   border: 1px solid var(--info-border);
   line-height: 1.4;
+}
+
+/* ==========================================================================
+ * Hosther look: shapes, type and surfaces on top of the base rules above.
+ * Modern, light, rounded — after hosther.pl.
+ * ========================================================================== */
+
+/* ---- type and base controls ---- */
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+input,
+textarea,
+select {
+  color: var(--text);
+  background-color: var(--field);
+  border-color: var(--border);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: transparent;
+}
+button {
+  border-radius: var(--radius-sm);
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+button:hover:not(:disabled) {
+  background-color: var(--hover-subtle);
+}
+button.primary,
+button.primary-inline {
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px var(--shadow-accent);
+  font-weight: 700;
+}
+button.primary:hover:not(:disabled),
+button.primary-inline:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+button.danger {
+  border-radius: var(--radius);
+}
+.link-button {
+  font-weight: 600;
+}
+.link-button:hover:not(:disabled) {
+  background: none;
+}
+.error {
+  border-radius: var(--radius);
+  border: 1px solid var(--error-border);
+}
+
+/* ---- logo ---- */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.hosther-sign {
+  display: block;
+  border-radius: 24%;
+  fill: var(--accent);
+}
+.logo-word {
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  white-space: nowrap;
+}
+.logo-product {
+  color: var(--accent);
+}
+
+/* ---- login ---- */
+.login {
+  background: var(--bg-gradient);
+}
+.card {
+  border: none;
+  border-radius: 24px;
+  padding: 38px 36px 30px;
+  box-shadow: 0 24px 50px var(--shadow-strong);
+}
+.card .logo-word {
+  font-size: 22px;
+}
+.card h1 {
+  font-size: 26px;
+  margin: 22px 0 6px;
+}
+.card label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.card input {
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+}
+.card button.primary {
+  margin-top: 18px;
+  padding: 13px;
+}
+
+/* ---- shell ---- */
+.shell {
+  background: var(--bg);
+}
+.topbar {
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 2px var(--shadow-soft);
+  z-index: 2;
+}
+.topbar button {
+  border-radius: var(--radius-pill);
+  padding: 7px 16px;
+}
+.topbar button.primary-inline {
+  padding: 8px 20px;
+}
+.topbar .logo {
+  margin-right: 8px;
+}
+.topbar .account {
+  font-size: 14px;
+}
+.connection-banner {
+  font-size: 14px;
+}
+
+/* ---- folders ---- */
+.folders {
+  background: var(--bg);
+  padding: 14px 10px;
+}
+.folder {
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  font-weight: 500;
+}
+.folder:hover {
+  background: var(--hover);
+}
+.folder.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 700;
+  box-shadow: 0 2px 8px var(--shadow-soft);
+}
+.badge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11px;
+  text-align: center;
+}
+.folder-menu,
+.suggestions {
+  border-radius: var(--radius);
+  padding: 6px;
+  background: var(--surface-raised);
+}
+.folder-menu button,
+.suggestion {
+  border-radius: var(--radius-sm);
+}
+.quota {
+  margin: 14px 8px 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.quota-bar {
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+.quota-fill {
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+}
+
+/* ---- message list ---- */
+.list-pane {
+  border-right: 1px solid var(--border);
+}
+.list-header h1 {
+  font-size: 20px;
+}
+.search-row input {
+  border-radius: var(--radius-pill);
+  padding: 9px 16px;
+  background: var(--bg);
+  border-color: transparent;
+}
+.message {
+  position: relative;
+  padding: 12px 18px 12px 20px;
+  border-bottom-color: var(--border);
+}
+.message .from {
+  font-weight: 600;
+}
+.message.unread::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 18px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.message.unread .from,
+.message.unread .subject {
+  font-weight: 800;
+}
+.message.selected {
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* ---- reader and composer ---- */
+.reader-header h2,
+.composer-title {
+  font-size: 22px;
+}
+.reader-actions button,
+.composer-actions button,
+.list-header-actions button {
+  border-radius: var(--radius-pill);
+}
+.reader-actions select,
+.composer-actions select,
+.tab-panel select {
+  border-radius: var(--radius-pill);
+  padding: 7px 12px;
+  background: var(--field);
+  color: var(--text);
+}
+.attachment {
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.images-banner,
+.recovered-banner,
+.support-note {
+  border-radius: 0;
+}
+.message-body {
+  background: var(--mail-bg);
+}
+.chip {
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+}
+.rich-editor {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.toolbar {
+  background: var(--bg);
+}
+.tool {
+  border-radius: var(--radius-sm);
+}
+.quote-frame,
+.signature-frame,
+.signature-preview {
+  border-radius: var(--radius);
+}
+.font-preview {
+  color: var(--mail-text);
+  border-radius: var(--radius);
+}
+.drop-overlay {
+  border-radius: var(--radius-lg);
+}
+
+/* ---- dialogs, menus, toasts ---- */
+.modal {
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  background: var(--surface-raised);
+}
+.modal.settings h2 {
+  font-size: 22px;
+}
+.modal.settings input,
+.code-input,
+.contact-form input,
+.contact-form textarea,
+.mailbox-section textarea,
+.link-row input {
+  border-radius: var(--radius-sm);
+}
+.tabs {
+  gap: 6px;
+  border-bottom: none;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  align-self: flex-start;
+}
+.tab {
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 7px 14px;
+  font-weight: 600;
+}
+.tab.active {
+  background: var(--surface-raised);
+  color: var(--accent);
+  box-shadow: 0 2px 8px var(--shadow-soft);
+}
+.template-item,
+.group-checks,
+.mailbox-panel .vacation {
+  border-radius: var(--radius);
+}
+.toast {
+  border-radius: var(--radius-pill);
+  padding: 11px 22px;
+  color: var(--bg);
+  font-weight: 600;
+}
+.toast .link-button {
+  color: var(--bg);
+}
+.success,
+.support-note {
+  border-radius: var(--radius);
+}
+.report-preview pre {
+  border-radius: var(--radius);
+}
+
+/* ---- contacts ---- */
+.contact-item.selected {
+  background: var(--selected);
+}
+
+/* ---- scrollbars ---- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong) padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* In the dark theme the (white) message body sits in a rounded frame. */
+@media (prefers-color-scheme: dark) {
+  .message-body {
+    width: calc(100% - 24px);
+    margin: 12px;
+    border-radius: var(--radius);
+  }
+  .signature-frame,
+  .quote-frame {
+    border-color: transparent;
+  }
 }

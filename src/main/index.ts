@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net, powerMonitor, session } from 'electron'
+import { app, BrowserWindow, nativeTheme, net, powerMonitor, session } from 'electron'
 import { IPC } from '@shared/ipc'
 import { attachContextMenu } from './context-menu'
 import {
@@ -24,6 +24,7 @@ import { MailSession } from './services/mail/mail-session'
 import { ApiServerResolver, HOSTHER_MAIL_SERVERS } from './services/server-resolver'
 import { apiBaseUrl, HostherApiClient } from './services/hosther-api/client'
 import { applyAppSecurity, createMainWindow } from './window'
+import { loadAppPrefs } from './services/app-prefs'
 
 // Privileged schemes must be registered before the app is ready.
 registerMessageScheme()
@@ -62,7 +63,9 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    // Theme first, so the first window paints in the right colors.
+    nativeTheme.themeSource = (await loadAppPrefs()).theme
     logger.info('app start', { version: app.getVersion(), platform: process.platform })
     // Printed to the console too, so the log location is visible in development.
     logger.info('log file', { path: logFilePath() })
