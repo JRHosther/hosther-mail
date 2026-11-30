@@ -82,6 +82,13 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-11-30 — Wygląd Hosther i instalator
+- **Źródło stylu:** strona hosther.pl (kolory, font Plus Jakarta Sans, zaokrąglenia, cienie) + sygnet z `docs/brand`. Charakter wg właściciela: nowocześnie, lekko, kobieco, z zaokrągleniami.
+- **Jasny i ciemny od razu** (decyzja właściciela). Motyw to ustawienie programu (`<userData>/app-prefs.json`), nie konta — ekran logowania też musi go znać; stosowany przez `nativeTheme` przed otwarciem okna (bez białego mignięcia). Wszystkie kolory nadal w tokenach (`:root`), ciemny motyw tylko podmienia wartości.
+- **Treść maili zawsze na białym tle** w obu motywach: maile HTML są projektowane pod jasne tło; odwracanie ich kolorów psuje stopki i grafiki.
+- **Font wbudowany** (pakiet `@fontsource-variable/plus-jakarta-sans`, OFL) — program działa offline, CSP bez zewnętrznych źródeł; `assetsInlineLimit: 0`, bo CSP blokuje `data:`.
+- **Instalator NSIS „jednym kliknięciem”, dla użytkownika, bez admina** — najprostszy dla osób nietechnicznych. Niepodpisany na czas bety; certyfikat i auto-aktualizacje przed pilotażem.
+
 ## 2026-11-30 — M9b: automatyczna odpowiedź i przekierowanie
 - **Decyzje właściciela:** automatyczna odpowiedź bez pola tematu, ale z gotowym tekstem urlopowym „od … do …”; przekierowanie zawsze z kopią w skrzynce; zmiana przekierowania wymaga ponownego wpisania hasła; zapełnienie skrzynki także w „Moja skrzynka”; zgoda na operacje na `test-aplikacji@hosther.pl`.
 - **„Ostatni dzień” zamiast daty Pleska:** Plesk (od 18.0.39) przestaje odpowiadać wieczorem dnia przed swoją datą końca, więc program pokazuje ostatni dzień wysyłania odpowiedzi i wysyła Pleskowi dzień później.

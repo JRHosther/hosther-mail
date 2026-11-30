@@ -1,0 +1,30 @@
+# Windows installer for Hosther Mail (npm run dist:win -> release/).
+appId: pl.hosther.mail
+productName: Hosther Mail
+copyright: Copyright © 2026 Hosther
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  # Not signed yet: Windows SmartScreen will warn until a code-signing certificate is added.
+nsis:
+  # The simplest install for non-technical users: one click, no admin rights, per user.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Hosther Mail
+  uninstallDisplayName: Hosther Mail
+  artifactName: Hosther-Mail-Setup-${version}.${ext}
+  installerLanguages: [pl_PL]
+  language: '1045'
+  deleteAppDataOnUninstall: false

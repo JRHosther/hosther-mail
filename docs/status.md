@@ -1,5 +1,28 @@
 # Status projektu
 
+## 2026-11-30 — Wygląd Hosther + instalator (wersja beta do prezentacji) — czeka na ocenę właściciela
+
+### Zrobione
+- **Wygląd jak hosther.pl:** malinowy `#a3305a` (przyciski, akcenty), śliwkowy tekst `#2b1d2c`, pudrowo-kremowe tła (`#f7e4ea` → `#f3e8e0`), font **Plus Jakarta Sans** (wbudowany, licencja OFL, działa bez internetu), mocne zaokrąglenia (przyciski-pigułki, karty 20–24 px), delikatne cienie w odcieniu malinowym. Charakter: nowocześnie, lekko, kobieco.
+- **Jasny i ciemny motyw:** Ustawienia → Ogólne → **Wygląd: Jak w systemie / Jasny / Ciemny**. Ustawienie programu (nie konta) — działa też na ekranie logowania, okno od razu maluje się we właściwych kolorach. Treść maili zawsze na białym tle (maile są projektowane pod jasne tło); w ciemnym motywie w zaokrąglonej ramce.
+- **Logo:** sygnet z `docs/brand` (kwadrat z „H”) w kolorze marki + napis „Hosther Mail” — na górnym pasku i na ekranie logowania. **Ikona programu** (`build/icon.png`): malinowy zaokrąglony kwadrat z białym „H”.
+- **Instalator Windows:** `npm run dist:win` → `release\Hosther-Mail-Setup-0.1.0.exe` (~125 MB). Jedno kliknięcie, bez uprawnień administratora, skrót na pulpicie i w menu Start, po polsku; odinstalowanie w „Aplikacje”. Dane (logowanie, kontakty) nie są kasowane przy odinstalowaniu.
+- Przy okazji: Vite nie wkleja już małych plików (fontów) jako `data:` — ścisłe CSP by je blokowało.
+- Testy: 171 jednostkowych + wszystkie scenariusze interfejsu w trybie produkcyjnym i deweloperskim (bez błędów konsoli), e2e, uruchomienie zainstalowanej wersji na osobnym profilu.
+
+### Uwagi do prezentacji
+- Instalator **nie jest podpisany** — Windows pokaże „System Windows ochronił komputer”: **Więcej informacji → Uruchom mimo to**. Do pilotażu z klientami potrzebny certyfikat do podpisywania kodu.
+- Zainstalowany program i `npm run dev` używają tego samego profilu (to samo logowanie). **Nie uruchamiaj obu naraz** — drugi tylko przełączy na okno pierwszego.
+
+### Lista kontrolna oceny (wygląd + instalator)
+1. Zamknij `npm run dev`, uruchom `release\Hosther-Mail-Setup-0.1.0.exe` (ostrzeżenie SmartScreen jak wyżej) — program się instaluje i otwiera, ikona na pulpicie.
+2. Ekran logowania / skrzynka w stylu Hosther, logowanie zapamiętane.
+3. Ustawienia → Ogólne → Wygląd: Ciemny, potem Jasny, potem Jak w systemie — cały program się przełącza; po ponownym uruchomieniu zostaje.
+4. Przejrzyj: lista, czytanie maila, pisanie, kontakty, ustawienia (w obu motywach) — zanotuj, co zmienić.
+
+### Otwarte
+- Podpis kodu (certyfikat) i automatyczne aktualizacje (electron-updater + miejsce na nowe wersje, np. na api.hosther.pl) — przed pilotażem.
+
 ## 2026-11-30 — M9b: automatyczna odpowiedź i przekierowanie — **zamknięty**
 
 ### Zrobione
