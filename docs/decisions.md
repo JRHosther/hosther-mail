@@ -82,6 +82,14 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-11-30 — M9b: automatyczna odpowiedź i przekierowanie
+- **Decyzje właściciela:** automatyczna odpowiedź bez pola tematu, ale z gotowym tekstem urlopowym „od … do …”; przekierowanie zawsze z kopią w skrzynce; zmiana przekierowania wymaga ponownego wpisania hasła; zapełnienie skrzynki także w „Moja skrzynka”; zgoda na operacje na `test-aplikacji@hosther.pl`.
+- **„Ostatni dzień” zamiast daty Pleska:** Plesk (od 18.0.39) przestaje odpowiadać wieczorem dnia przed swoją datą końca, więc program pokazuje ostatni dzień wysyłania odpowiedzi i wysyła Pleskowi dzień później.
+- **Bez daty początku:** Plesk jej nie ma; harmonogram po stronie backendu wymagałby zadania cron (Passenger usypia bezczynne aplikacje) — odłożone. Program uprzedza, że odpowiedź działa od zapisania.
+- **Bez opcji „bez kopii w skrzynce”:** w Plesku blisko wyłączenia skrzynki (`-mailbox false` usuwa skrzynkę), a dla klienta ryzyko utraty poczty.
+- **Hasło przy przekierowaniu:** przekierowanie może po cichu wysyłać całą pocztę na obcy adres — ktoś przy odblokowanym komputerze nie zrobi tego bez hasła.
+- **Niejasności dokumentacji XML API rozwiązane w kodzie:** pisownia pola daty (`end-date`/`end_date`) — błąd schematu niczego nie zmienia, więc backend raz próbuje drugiej pisowni i ją zapamiętuje; czy `set` zastępuje listę przekierowań — backend sprawdza i usuwa nadmiarowe adresy. Każda zmiana odczytywana z powrotem i porównywana z żądaną.
+
 ## 2026-11-28 — M9a: backend Hosther (hosther-api)
 - **Decyzje właściciela:** backend na tym samym serwerze Plesk (wariant A), jeden serwer pocztowy bez planów na kolejne, wdrażanie przez ręczne wgranie pliku (wariant B), osobna subskrypcja `api.hosther.pl`, zapas na jedyny serwer Hosther gdy usługa nie odpowiada, „Zmień hasło” w Ustawieniach → Moja skrzynka, testy operacji panelowych na `test-aplikacji@hosther.pl`, polityka haseł Pleska „Silne”.
 - **XML API zamiast poleceń CLI przez REST:** Plesk odradza `-passwd` w argumentach (widoczne dla innych użytkowników serwera); w XML API hasło jest w treści zapytania HTTPS.

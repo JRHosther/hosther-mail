@@ -3,14 +3,14 @@ import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
-import { IPC, SUPPORT_EMAIL } from '@shared/ipc'
+import { IPC, MAX_AUTOREPLY, MAX_FORWARDS, SUPPORT_EMAIL } from '@shared/ipc'
 import { collectReport, type CollectedReport } from '../services/diagnostics/collect'
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
 import type { HostherApiClient } from '../services/hosther-api/client'
 import { logger } from '../services/diagnostics/logger'
 import { SUPPORT_SUBJECT, type ComposeService } from '../services/compose/compose-service'
-import type { MailSession } from '../services/mail/mail-session'
+import { sameSecret, type MailSession } from '../services/mail/mail-session'
 import { listFolders } from '../services/mail/imap-client'
 import {
   createFolder,
@@ -126,6 +126,60 @@ export function registerMailboxIpc(session: MailSession, api: HostherApiClient):
     )
     return res.ok ? { ok: true, data: null } : res
   })
+
+  handle(IPC.mailboxGetSettings, async () => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    return api.getSettings(account.email, account.password)
+  })
+
+  handle(IPC.mailboxSetAutoreply, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = autoreplySchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    const a = { ...parsed.data, text: parsed.data.text.trim() }
+    if (a.enabled && !a.text) return { ok: false, code: 'AUTOREPLY_EMPTY' }
+    if (a.lastDay && a.lastDay < localToday()) return { ok: false, code: 'DATE_IN_PAST' }
+    return api.setAutoreply(account.email, account.password, a)
+  })
+
+  handle(IPC.mailboxSetForwarding, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = forwardingSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_RECIPIENT' }
+    // Typed again on purpose: checked here, so a wrong one never reaches the server.
+    if (!sameSecret(parsed.data.password, account.password)) {
+      return { ok: false, code: 'CURRENT_PASSWORD_WRONG' }
+    }
+    const addresses = [...new Set(parsed.data.addresses)]
+    if (addresses.includes(account.email.toLowerCase())) {
+      return { ok: false, code: 'FORWARD_TO_SELF' }
+    }
+    return api.setForwarding(account.email, account.password, addresses)
+  })
+}
+
+const autoreplySchema = z.object({
+  enabled: z.boolean(),
+  text: z.string().max(MAX_AUTOREPLY),
+  lastDay: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+})
+
+const forwardingSchema = z.object({
+  addresses: z.array(z.string().trim().toLowerCase().max(254).pipe(z.email())).max(MAX_FORWARDS),
+  password: z.string().min(1).max(1024)
+})
+
+/** Today's date on this computer, YYYY-MM-DD. */
+function localToday(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 // ---- support ------------------------------------------------------------------

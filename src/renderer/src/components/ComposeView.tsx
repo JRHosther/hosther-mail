@@ -84,6 +84,18 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     const e = editorRef.current
     return e && !e.isDestroyed ? e : null
   }
+  /**
+   * Puts the cursor at the top of the text. TipTap's focus command waits for the next
+   * animation frame, so keys typed right after Tab would still land in the previous
+   * field: move the DOM focus at once, then let TipTap place the cursor.
+   */
+  const focusEditorStart = () => {
+    const ed = liveEditor()
+    if (!ed) return
+    ed.commands.setTextSelection(1)
+    ed.view.focus()
+    ed.commands.focus('start')
+  }
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
   /** Content when the composer became ready; "changed" means different from this. */
@@ -376,7 +388,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
                 // Tab / Enter from the subject: start typing at the top, above the signature.
                 if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') {
                   e.preventDefault()
-                  liveEditor()?.commands.focus('start')
+                  focusEditorStart()
                 }
               }}
             />
@@ -425,7 +437,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
             if (initialSnapshot.current === null) initialSnapshot.current = snapshot()
             // Cursor at the start, above the signature and the quote (once the view is mounted).
             if (init.mode !== 'new' || to.length > 0) {
-              setTimeout(() => liveEditor()?.commands.focus('start'), 0)
+              setTimeout(focusEditorStart, 0)
             }
           }}
           onChange={scheduleSave}

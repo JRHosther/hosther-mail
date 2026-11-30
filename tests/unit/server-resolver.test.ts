@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiBaseUrl, HostherApiClient } from '../../src/main/services/hosther-api/client'
+import { addDay, apiBaseUrl, HostherApiClient } from '../../src/main/services/hosther-api/client'
 import { ApiServerResolver, domainOf } from '../../src/main/services/server-resolver'
 
 type Reply = { status: number; body?: unknown } | Error
@@ -127,5 +127,79 @@ describe('HostherApiClient.changePassword', () => {
     expect(await code({ status: 503, body: { error: 'UNAVAILABLE' } })).toBe('PANEL_UNAVAILABLE')
     expect(await code(new Error('ECONNREFUSED'))).toBe('PANEL_UNAVAILABLE')
     expect(await code(new Error('ENOTFOUND'), false)).toBe('OFFLINE')
+  })
+})
+
+describe('HostherApiClient: autoreply and forwarding', () => {
+  const settingsReply = (endDate: string | null) => ({
+    status: 200,
+    body: {
+      ok: true,
+      autoresponder: { enabled: true, text: 'Urlop', endDate },
+      forwarding: { enabled: true, addresses: ['a@gmail.com'] },
+      settingsIntact: true
+    }
+  })
+
+  it('sends Plesk the day after the last reply day, and shows it back as the last day', async () => {
+    const f = fakeFetch(settingsReply('2027-01-01'))
+    const c = new HostherApiClient('https://api.hosther.pl', f.fn, () => true)
+    const res = await c.setAutoreply('jan@firma.pl', 'pw', {
+      enabled: true,
+      text: 'Urlop',
+      lastDay: '2026-12-31'
+    })
+    expect(JSON.parse(String(f.calls[0]?.init.body))).toMatchObject({ endDate: '2027-01-01' })
+    expect(res).toEqual({
+      ok: true,
+      data: {
+        autoreply: { enabled: true, text: 'Urlop', lastDay: '2026-12-31' },
+        forwarding: ['a@gmail.com']
+      }
+    })
+  })
+
+  it('reads settings, treating disabled forwarding as none', async () => {
+    const f = fakeFetch({
+      status: 200,
+      body: {
+        autoresponder: { enabled: false, text: '', endDate: null },
+        forwarding: { enabled: false, addresses: ['stary@gmail.com'] }
+      }
+    })
+    const res = await new HostherApiClient('https://api.hosther.pl', f.fn, () => true).getSettings(
+      'jan@firma.pl',
+      'pw'
+    )
+    expect(res).toEqual({
+      ok: true,
+      data: { autoreply: { enabled: false, text: '', lastDay: null }, forwarding: [] }
+    })
+  })
+
+  it('maps settings errors', async () => {
+    const c = (reply: Reply) =>
+      new HostherApiClient('https://api.hosther.pl', fakeFetch(reply).fn, () => true)
+    const r1 = await c({ status: 422, body: { error: 'FORWARD_TO_SELF' } }).setForwarding(
+      'a@b.pl',
+      'pw',
+      ['a@b.pl']
+    )
+    const r2 = await c({ status: 422, body: { error: 'INVALID_DATE' } }).setAutoreply(
+      'a@b.pl',
+      'pw',
+      {
+        enabled: true,
+        text: 'x',
+        lastDay: '2020-01-01'
+      }
+    )
+    expect(r1).toEqual({ ok: false, code: 'FORWARD_TO_SELF' })
+    expect(r2).toEqual({ ok: false, code: 'DATE_IN_PAST' })
+  })
+
+  it('adds days across month and year ends', () => {
+    expect(addDay('2026-12-31')).toBe('2027-01-01')
+    expect(addDay('2028-03-01', -1)).toBe('2028-02-29')
   })
 })

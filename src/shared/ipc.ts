@@ -47,6 +47,9 @@ export const IPC = {
   trustedAdd: 'trusted:add',
   trustedRemove: 'trusted:remove',
   mailboxChangePassword: 'mailbox:change-password',
+  mailboxGetSettings: 'mailbox:get-settings',
+  mailboxSetAutoreply: 'mailbox:set-autoreply',
+  mailboxSetForwarding: 'mailbox:set-forwarding',
   supportContact: 'support:contact',
   supportMailto: 'support:mailto',
   supportSaveReport: 'support:save-report',
@@ -301,6 +304,23 @@ export interface Settings {
 /** Upper limit for a whole outgoing message, attachments included (after encoding). */
 export const MAX_SEND_BYTES = 25 * 1024 * 1024
 
+/** Automatic reply (out of office). */
+export interface Autoreply {
+  enabled: boolean
+  text: string
+  /** Last day replies are sent (YYYY-MM-DD), or null for no end */
+  lastDay: string | null
+}
+
+export interface MailboxSettings {
+  autoreply: Autoreply
+  /** Addresses that get a copy of every message; empty = no forwarding */
+  forwarding: string[]
+}
+
+export const MAX_FORWARDS = 5
+export const MAX_AUTOREPLY = 4000
+
 /** Hosther support: the address behind every "Napisz do supportu Hosther" button. */
 export const SUPPORT_EMAIL = 'biuro@hosther.pl'
 
@@ -389,6 +409,11 @@ export interface HostherApi {
   mailbox: {
     /** Changes the mailbox password through the Hosther backend; the app keeps working */
     changePassword(currentPassword: string, newPassword: string): Promise<Result<null>>
+    /** Autoresponder and forwarding as set in Plesk */
+    getSettings(): Promise<Result<MailboxSettings>>
+    setAutoreply(autoreply: Autoreply): Promise<Result<MailboxSettings>>
+    /** Needs the password typed again (forwarding can quietly copy all mail elsewhere) */
+    setForwarding(addresses: string[], password: string): Promise<Result<MailboxSettings>>
   }
   support: {
     /** Builds the diagnostics report (with live checks, up to ~10 s) and starts a message */

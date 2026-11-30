@@ -7,6 +7,7 @@ import { t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
 import { MailboxPanel } from './MailboxPanel'
 import { ErrorMessage } from './ErrorMessage'
+import { ConfirmDialog } from './ConfirmDialog'
 
 interface Props {
   onClose(): void
@@ -24,6 +25,11 @@ export function SettingsDialog({ onClose }: Props) {
   const [error, setError] = useState<ErrorCode>()
   const [saving, setSaving] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  // The mailbox tab loads from the server, so it mounts on first visit and then stays
+  // mounted (hidden) to keep what was typed when switching tabs.
+  const [mailboxOpened, setMailboxOpened] = useState(false)
+  const [mailboxDirty, setMailboxDirty] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
   const signatureEditor = useRef<Editor | null>(null)
   const templateEditors = useRef(new Map<string, Editor>())
 
@@ -109,7 +115,13 @@ export function SettingsDialog({ onClose }: Props) {
       return
     }
     await window.hosther.settings.applyTextSize(res.data.textSize)
-    onClose()
+    requestClose()
+  }
+
+  /** Closes, but first asks when the mailbox tab has unsaved changes. */
+  function requestClose() {
+    if (mailboxDirty) setConfirmClose(true)
+    else onClose()
   }
 
   async function removeTrusted(email: string) {
@@ -132,6 +144,7 @@ export function SettingsDialog({ onClose }: Props) {
             templates: currentTemplates(settings)
           })
         }
+        if (id === 'mailbox') setMailboxOpened(true)
         setTab(id)
       }}
     >
@@ -140,253 +153,279 @@ export function SettingsDialog({ onClose }: Props) {
   )
 
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-    >
+    <>
       <div
-        className="modal settings wide"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
+        className="modal-backdrop"
+        role="presentation"
+        onKeyDown={(e) => e.key === 'Escape' && !confirmClose && requestClose()}
       >
-        <h2 id="settings-title">{t.settings}</h2>
-        <div className="tabs" role="tablist">
-          {tabButton('general', t.tabGeneral)}
-          {tabButton('writing', t.tabWriting)}
-          {tabButton('templates', t.tabTemplates)}
-          {tabButton('trusted', t.tabTrusted)}
-          {tabButton('mailbox', t.tabMailbox)}
-        </div>
+        <div
+          className="modal settings wide"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="settings-title"
+        >
+          <h2 id="settings-title">{t.settings}</h2>
+          <div className="tabs" role="tablist">
+            {tabButton('general', t.tabGeneral)}
+            {tabButton('writing', t.tabWriting)}
+            {tabButton('templates', t.tabTemplates)}
+            {tabButton('trusted', t.tabTrusted)}
+            {tabButton('mailbox', t.tabMailbox)}
+          </div>
 
-        {settings && (
-          <div className="tab-panel" role="tabpanel">
-            {tab === 'general' && (
-              <>
-                <label htmlFor="sender-name">{t.senderName}</label>
-                <input
-                  id="sender-name"
-                  type="text"
-                  value={settings.senderName}
-                  maxLength={100}
-                  autoFocus
-                  onChange={(e) => update({ senderName: e.target.value })}
-                />
-                <fieldset className="radio-row">
-                  <legend>{t.textSize}</legend>
-                  {TEXT_SIZES.map((size) => (
-                    <label key={size} className="check">
+          {settings && (
+            <div className="tab-panel" role="tabpanel">
+              {tab === 'general' && (
+                <>
+                  <label htmlFor="sender-name">{t.senderName}</label>
+                  <input
+                    id="sender-name"
+                    type="text"
+                    value={settings.senderName}
+                    maxLength={100}
+                    autoFocus
+                    onChange={(e) => update({ senderName: e.target.value })}
+                  />
+                  <fieldset className="radio-row">
+                    <legend>{t.textSize}</legend>
+                    {TEXT_SIZES.map((size) => (
+                      <label key={size} className="check">
+                        <input
+                          type="radio"
+                          name="text-size"
+                          checked={settings.textSize === size}
+                          onChange={() => update({ textSize: size })}
+                        />
+                        {t.textSizes[size]}
+                      </label>
+                    ))}
+                  </fieldset>
+                </>
+              )}
+
+              {tab === 'writing' && (
+                <>
+                  <div className="two-cols">
+                    <div>
+                      <label htmlFor="font-family">{t.writingFont}</label>
+                      <select
+                        id="font-family"
+                        value={settings.fontFamily}
+                        onChange={(e) => update({ fontFamily: e.target.value as FontChoice })}
+                      >
+                        {FONT_CHOICES.map((f) => (
+                          <option key={f} value={f}>
+                            {f}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="font-size">{t.writingSize}</label>
+                      <select
+                        id="font-size"
+                        value={settings.fontSize}
+                        onChange={(e) => update({ fontSize: Number(e.target.value) })}
+                      >
+                        {FONT_SIZES.map((n) => (
+                          <option key={n} value={n}>
+                            {n} px
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <p
+                    className="font-preview"
+                    style={{
+                      fontFamily: fontStack(settings.fontFamily),
+                      fontSize: `${settings.fontSize}px`
+                    }}
+                  >
+                    {t.fontPreview}
+                  </p>
+
+                  <fieldset className="radio-row">
+                    <legend>{t.signatureLabel}</legend>
+                    <label className="check">
                       <input
                         type="radio"
-                        name="text-size"
-                        checked={settings.textSize === size}
-                        onChange={() => update({ textSize: size })}
+                        name="sig-mode"
+                        checked={settings.signatureMode === 'simple'}
+                        onChange={() => switchSignatureMode('simple')}
                       />
-                      {t.textSizes[size]}
+                      {t.signatureSimple}
                     </label>
-                  ))}
-                </fieldset>
-              </>
-            )}
-
-            {tab === 'writing' && (
-              <>
-                <div className="two-cols">
-                  <div>
-                    <label htmlFor="font-family">{t.writingFont}</label>
-                    <select
-                      id="font-family"
-                      value={settings.fontFamily}
-                      onChange={(e) => update({ fontFamily: e.target.value as FontChoice })}
-                    >
-                      {FONT_CHOICES.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="font-size">{t.writingSize}</label>
-                    <select
-                      id="font-size"
-                      value={settings.fontSize}
-                      onChange={(e) => update({ fontSize: Number(e.target.value) })}
-                    >
-                      {FONT_SIZES.map((n) => (
-                        <option key={n} value={n}>
-                          {n} px
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <p
-                  className="font-preview"
-                  style={{
-                    fontFamily: fontStack(settings.fontFamily),
-                    fontSize: `${settings.fontSize}px`
-                  }}
-                >
-                  {t.fontPreview}
-                </p>
-
-                <fieldset className="radio-row">
-                  <legend>{t.signatureLabel}</legend>
-                  <label className="check">
-                    <input
-                      type="radio"
-                      name="sig-mode"
-                      checked={settings.signatureMode === 'simple'}
-                      onChange={() => switchSignatureMode('simple')}
-                    />
-                    {t.signatureSimple}
-                  </label>
-                  <label className="check">
-                    <input
-                      type="radio"
-                      name="sig-mode"
-                      checked={settings.signatureMode === 'html'}
-                      onChange={() => switchSignatureMode('html')}
-                    />
-                    {t.signatureHtml}
-                  </label>
-                </fieldset>
-
-                {settings.signatureMode === 'simple' ? (
-                  <RichEditor
-                    key="sig-simple"
-                    className="signature-editor"
-                    initialHtml={settings.signatureHtml}
-                    fontFamily={fontStack(settings.fontFamily)}
-                    fontSize={settings.fontSize}
-                    onPickImage={pickImage}
-                    onReady={(e) => (signatureEditor.current = e)}
-                  />
-                ) : (
-                  <>
-                    <p className="muted hint">{t.signatureHtmlHint}</p>
-                    <textarea
-                      aria-label={t.signatureHtml}
-                      className="code-input"
-                      value={settings.signatureHtml}
-                      spellCheck={false}
-                      rows={7}
-                      onChange={(e) => update({ signatureHtml: e.target.value })}
-                    />
-                    {previewUrl && settings.signatureHtml.trim() && (
-                      <>
-                        <div className="muted hint">{t.signaturePreview}</div>
-                        <iframe
-                          className="signature-preview"
-                          title={t.signaturePreview}
-                          sandbox=""
-                          referrerPolicy="no-referrer"
-                          src={previewUrl}
-                        />
-                      </>
-                    )}
-                  </>
-                )}
-              </>
-            )}
-
-            {tab === 'templates' && (
-              <>
-                <p className="muted hint">{t.templatesHint}</p>
-                {settings.templates.length === 0 && <p className="muted">{t.noTemplates}</p>}
-                {settings.templates.map((tpl, i) => (
-                  <div key={tpl.id} className="template-item">
-                    <div className="template-head">
+                    <label className="check">
                       <input
-                        type="text"
-                        aria-label={t.templateName}
-                        placeholder={t.templateName}
-                        value={tpl.name}
-                        maxLength={100}
-                        onChange={(e) =>
-                          update({
-                            templates: settings.templates.map((x, j) =>
-                              j === i ? { ...x, name: e.target.value } : x
-                            )
-                          })
-                        }
+                        type="radio"
+                        name="sig-mode"
+                        checked={settings.signatureMode === 'html'}
+                        onChange={() => switchSignatureMode('html')}
                       />
-                      <button
-                        type="button"
-                        className="danger-text plain"
-                        onClick={() => {
-                          templateEditors.current.delete(tpl.id)
-                          update({
-                            templates: currentTemplates(settings).filter((x) => x.id !== tpl.id)
-                          })
-                        }}
-                      >
-                        {t.deleteTemplate}
-                      </button>
-                    </div>
+                      {t.signatureHtml}
+                    </label>
+                  </fieldset>
+
+                  {settings.signatureMode === 'simple' ? (
                     <RichEditor
-                      className="template-editor"
-                      initialHtml={tpl.html}
-                      placeholder={t.templateText}
-                      onReady={(e) => templateEditors.current.set(tpl.id, e)}
+                      key="sig-simple"
+                      className="signature-editor"
+                      initialHtml={settings.signatureHtml}
+                      fontFamily={fontStack(settings.fontFamily)}
+                      fontSize={settings.fontSize}
+                      onPickImage={pickImage}
+                      onReady={(e) => (signatureEditor.current = e)}
                     />
-                  </div>
-                ))}
+                  ) : (
+                    <>
+                      <p className="muted hint">{t.signatureHtmlHint}</p>
+                      <textarea
+                        aria-label={t.signatureHtml}
+                        className="code-input"
+                        value={settings.signatureHtml}
+                        spellCheck={false}
+                        rows={7}
+                        onChange={(e) => update({ signatureHtml: e.target.value })}
+                      />
+                      {previewUrl && settings.signatureHtml.trim() && (
+                        <>
+                          <div className="muted hint">{t.signaturePreview}</div>
+                          <iframe
+                            className="signature-preview"
+                            title={t.signaturePreview}
+                            sandbox=""
+                            referrerPolicy="no-referrer"
+                            src={previewUrl}
+                          />
+                        </>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+
+              {tab === 'templates' && (
+                <>
+                  <p className="muted hint">{t.templatesHint}</p>
+                  {settings.templates.length === 0 && <p className="muted">{t.noTemplates}</p>}
+                  {settings.templates.map((tpl, i) => (
+                    <div key={tpl.id} className="template-item">
+                      <div className="template-head">
+                        <input
+                          type="text"
+                          aria-label={t.templateName}
+                          placeholder={t.templateName}
+                          value={tpl.name}
+                          maxLength={100}
+                          onChange={(e) =>
+                            update({
+                              templates: settings.templates.map((x, j) =>
+                                j === i ? { ...x, name: e.target.value } : x
+                              )
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="danger-text plain"
+                          onClick={() => {
+                            templateEditors.current.delete(tpl.id)
+                            update({
+                              templates: currentTemplates(settings).filter((x) => x.id !== tpl.id)
+                            })
+                          }}
+                        >
+                          {t.deleteTemplate}
+                        </button>
+                      </div>
+                      <RichEditor
+                        className="template-editor"
+                        initialHtml={tpl.html}
+                        placeholder={t.templateText}
+                        onReady={(e) => templateEditors.current.set(tpl.id, e)}
+                      />
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() =>
+                      update({
+                        templates: [
+                          ...currentTemplates(settings),
+                          { id: `new-${Date.now()}`, name: '', html: '<p></p>' }
+                        ]
+                      })
+                    }
+                  >
+                    + {t.newTemplate}
+                  </button>
+                </>
+              )}
+
+              {tab === 'trusted' && (
+                <>
+                  <p className="muted hint">{t.trustedHint}</p>
+                  {trusted.length === 0 && <p className="muted">{t.noTrusted}</p>}
+                  <ul className="trusted-list">
+                    {trusted.map((email) => (
+                      <li key={email}>
+                        <span>{email}</span>
+                        <button type="button" onClick={() => void removeTrusted(email)}>
+                          {t.removeTrusted}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {mailboxOpened && (
+                <div hidden={tab !== 'mailbox'}>
+                  <MailboxPanel onDirtyChange={setMailboxDirty} />
+                </div>
+              )}
+            </div>
+          )}
+
+          {error && <ErrorMessage code={error} />}
+          <div className="modal-actions">
+            {tab === 'mailbox' ? (
+              // This tab saves each section with its own button.
+              <button type="button" onClick={requestClose}>
+                {t.close}
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={requestClose}>
+                  {t.cancel}
+                </button>
                 <button
                   type="button"
-                  className="link-button"
-                  onClick={() =>
-                    update({
-                      templates: [
-                        ...currentTemplates(settings),
-                        { id: `new-${Date.now()}`, name: '', html: '<p></p>' }
-                      ]
-                    })
-                  }
+                  className="primary-inline"
+                  disabled={!settings || saving}
+                  onClick={() => void save()}
                 >
-                  + {t.newTemplate}
+                  {t.saveSettings}
                 </button>
               </>
             )}
-
-            {tab === 'trusted' && (
-              <>
-                <p className="muted hint">{t.trustedHint}</p>
-                {trusted.length === 0 && <p className="muted">{t.noTrusted}</p>}
-                <ul className="trusted-list">
-                  {trusted.map((email) => (
-                    <li key={email}>
-                      <span>{email}</span>
-                      <button type="button" onClick={() => void removeTrusted(email)}>
-                        {t.removeTrusted}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            {tab === 'mailbox' && <MailboxPanel />}
           </div>
-        )}
-
-        {error && <ErrorMessage code={error} />}
-        <div className="modal-actions">
-          <button type="button" onClick={onClose}>
-            {t.cancel}
-          </button>
-          <button
-            type="button"
-            className="primary-inline"
-            disabled={!settings || saving}
-            onClick={() => void save()}
-          >
-            {t.saveSettings}
-          </button>
         </div>
       </div>
-    </div>
+      {confirmClose && (
+        <ConfirmDialog
+          message={t.mailboxUnsaved}
+          confirmLabel={t.closeWithoutSaving}
+          danger
+          onAnswer={(yes) => {
+            setConfirmClose(false)
+            if (yes) onClose()
+          }}
+        />
+      )}
+    </>
   )
 }

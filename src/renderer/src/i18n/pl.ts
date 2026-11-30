@@ -72,7 +72,11 @@ export const errorMessages: Record<ErrorCode, string> = {
   PASSWORD_SAME: 'Nowe hasło jest takie samo jak obecne — wpisz inne.',
   PASSWORD_MISMATCH: 'Hasła się różnią — wpisz nowe hasło dwa razy tak samo.',
   PANEL_UNAVAILABLE:
-    'Nie możemy teraz zmienić hasła — spróbuj za kilka minut, a jeśli to nie minie, napisz do supportu.',
+    'Nie możemy teraz połączyć się z panelem Hosther — spróbuj za kilka minut, a jeśli to nie minie, napisz do supportu.',
+  DATE_IN_PAST: 'Ta data już minęła — wybierz dzisiejszą albo późniejszą.',
+  FORWARD_TO_SELF: 'Nie można przekierować poczty na ten sam adres — wpisz inny.',
+  AUTOREPLY_EMPTY: 'Wpisz treść automatycznej odpowiedzi.',
+  DATE_RANGE_INVALID: 'Koniec urlopu jest wcześniej niż początek — popraw daty.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -203,6 +207,46 @@ export const t = {
   tabTemplates: 'Szablony',
   tabTrusted: 'Zaufani nadawcy',
   tabMailbox: 'Moja skrzynka',
+  // my mailbox: quota, automatic reply, forwarding
+  quotaTitle: 'Zapełnienie skrzynki',
+  quotaUnknown: 'Serwer nie podaje zapełnienia tej skrzynki.',
+  mailboxLoading: 'Wczytuję ustawienia skrzynki…',
+  tryAgain: 'Spróbuj ponownie',
+  saving: 'Zapisuję…',
+  autoreplyTitle: 'Automatyczna odpowiedź',
+  autoreplyEnable: 'Odpowiadaj automatycznie na przychodzące wiadomości',
+  vacationTitle: 'Wstaw tekst o urlopie',
+  vacationFrom: 'Urlop od',
+  vacationTo: 'do',
+  vacationInsert: 'Wstaw tekst',
+  autoreplyStartsNow:
+    'Automatyczna odpowiedź zacznie działać od razu po zapisaniu — serwer nie pozwala ustawić dnia rozpoczęcia. Najlepiej zapisz ją w ostatnim dniu przed urlopem.',
+  autoreplyText: 'Treść odpowiedzi',
+  autoreplyLastDay: 'Ostatni dzień wysyłania odpowiedzi (opcjonalnie)',
+  autoreplyNoEnd: 'Bez daty końca',
+  autoreplySave: 'Zapisz automatyczną odpowiedź',
+  autoreplyOn: 'Zapisano. Automatyczna odpowiedź jest włączona.',
+  autoreplyOnUntil: (day: string) =>
+    `Zapisano. Automatyczna odpowiedź jest włączona do ${day} (włącznie), potem wyłączy się sama.`,
+  autoreplyOff: 'Zapisano. Automatyczna odpowiedź jest wyłączona.',
+  forwardTitle: 'Przekierowanie',
+  forwardHint:
+    'Kopia każdej przychodzącej wiadomości trafi też na podane adresy. Wiadomości zostają w tej skrzynce.',
+  forwardNone: 'Przekierowanie jest wyłączone.',
+  forwardAddLabel: 'Dodaj adres',
+  forwardAdd: 'Dodaj',
+  forwardRemove: (address: string) => `Usuń ${address} z przekierowania`,
+  forwardDuplicate: 'Ten adres już jest na liście.',
+  forwardTooMany: (max: number) => `Można przekierować na najwyżej ${max} adresów.`,
+  forwardExternal:
+    'Na adresy w innych domenach (np. Gmail) część przekierowanych wiadomości może trafiać do spamu.',
+  forwardPassword: 'Wpisz hasło do poczty, aby zapisać przekierowanie',
+  forwardSave: 'Zapisz przekierowanie',
+  forwardSaved: 'Zapisano przekierowanie.',
+  forwardOff: 'Zapisano. Przekierowanie jest wyłączone.',
+  mailboxUnsaved:
+    'Masz niezapisane zmiany w automatycznej odpowiedzi lub przekierowaniu — zamknąć bez zapisywania?',
+  closeWithoutSaving: 'Zamknij bez zapisywania',
   changePassword: 'Zmień hasło',
   changingPassword: 'Zmieniam hasło…',
   currentPassword: 'Obecne hasło',

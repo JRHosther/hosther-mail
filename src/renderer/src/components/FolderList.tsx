@@ -119,7 +119,7 @@ export function FolderList(props: Props) {
   )
 }
 
-function QuotaBar({ quota }: { quota: Quota }) {
+export function QuotaBar({ quota }: { quota: Quota }) {
   const percent = quota.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : null
   const almostFull = percent !== null && percent >= 90
   return (

@@ -4,6 +4,13 @@ import { formatSize } from '../../src/renderer/src/format'
 import { plural } from '../../src/renderer/src/i18n/pl'
 import { mergeFirstPage } from '../../src/renderer/src/merge-page'
 import { meetsPasswordPolicy } from '../../src/renderer/src/password-policy'
+import {
+  formatDay,
+  forwardProblem,
+  forwardsOutsideDomain,
+  todayIso,
+  vacationText
+} from '../../src/renderer/src/mailbox-helpers'
 
 const msg = (uid: number): MessageSummary => ({
   uid,
@@ -68,5 +75,30 @@ describe('meetsPasswordPolicy (Plesk "strong")', () => {
     expect(meetsPasswordPolicy('haslo-123')).toBe(false)
     expect(meetsPasswordPolicy('HasloHaslo1')).toBe(false)
     expect(meetsPasswordPolicy('krotkie13znak')).toBe(false)
+  })
+})
+
+describe('mailbox helpers', () => {
+  it('builds the vacation text with Polish dates', () => {
+    const text = vacationText('2026-12-14', '2026-12-31')
+    expect(text).toContain('od 14.12.2026 do 31.12.2026')
+    expect(text.startsWith('Dzień dobry,')).toBe(true)
+  })
+
+  it('checks forwarding addresses', () => {
+    expect(forwardProblem('jan@gmail.com', [], 'biuro@firma.pl')).toBeNull()
+    expect(forwardProblem('nie-adres', [], 'biuro@firma.pl')).toBe('INVALID_RECIPIENT')
+    expect(forwardProblem(' Biuro@Firma.pl ', [], 'biuro@firma.pl')).toBe('FORWARD_TO_SELF')
+    expect(forwardProblem('a@b.pl', ['a@b.pl'], 'x@y.pl')).toBe('DUPLICATE')
+    expect(
+      forwardProblem('f@b.pl', ['a@b.pl', 'b@b.pl', 'c@b.pl', 'd@b.pl', 'e@b.pl'], 'x@y.pl')
+    ).toBe('TOO_MANY')
+  })
+
+  it('notices addresses outside the own domain and formats days', () => {
+    expect(forwardsOutsideDomain(['kopia@firma.pl'], 'biuro@firma.pl')).toBe(false)
+    expect(forwardsOutsideDomain(['jan@gmail.com'], 'biuro@firma.pl')).toBe(true)
+    expect(formatDay('2026-01-05')).toBe('05.01.2026')
+    expect(todayIso(new Date(2026, 0, 5))).toBe('2026-01-05')
   })
 })

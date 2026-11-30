@@ -1225,20 +1225,76 @@ button.plain {
 
 /* ---- my mailbox ---- */
 .mailbox-panel {
+  max-width: 520px;
+}
+.mailbox-panel section,
+.mailbox-section {
   display: flex;
   flex-direction: column;
-  max-width: 380px;
+  padding: 4px 0 18px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.mailbox-section:last-child {
+  border-bottom: 0;
 }
 .mailbox-panel h3 {
   margin: 0 0 6px;
   font-size: 1em;
 }
-.mailbox-panel input {
-  margin-bottom: 10px;
-}
-.mailbox-panel button[type='submit'] {
+.mailbox-section > button[type='submit'] {
   align-self: flex-start;
-  margin-top: 4px;
+  margin-top: 10px;
+}
+.mailbox-section textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+.mailbox-panel .vacation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.mailbox-panel .vacation legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.mailbox-panel .vacation label {
+  margin: 0;
+  font-weight: 400;
+}
+.modal.settings .mailbox-panel .vacation input,
+.modal.settings .mailbox-panel .inline-row input {
+  width: auto;
+}
+.modal.settings .mailbox-panel .inline-row input[type='email'] {
+  flex: 1;
+}
+.inline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.forward-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.forward-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
 }
 .success {
   margin: 4px 0 10px;

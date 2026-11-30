@@ -77,7 +77,11 @@ const api: HostherApi = {
   },
   mailbox: {
     changePassword: (currentPassword, newPassword) =>
-      ipcRenderer.invoke(IPC.mailboxChangePassword, { currentPassword, newPassword })
+      ipcRenderer.invoke(IPC.mailboxChangePassword, { currentPassword, newPassword }),
+    getSettings: () => ipcRenderer.invoke(IPC.mailboxGetSettings),
+    setAutoreply: (autoreply) => ipcRenderer.invoke(IPC.mailboxSetAutoreply, autoreply),
+    setForwarding: (addresses, password) =>
+      ipcRenderer.invoke(IPC.mailboxSetForwarding, { addresses, password })
   },
   support: {
     contact: (typedEmail) => ipcRenderer.invoke(IPC.supportContact, typedEmail ?? null),
