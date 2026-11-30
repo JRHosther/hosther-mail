@@ -1441,7 +1441,17 @@ button.danger {
 .hosther-sign {
   display: block;
   border-radius: 24%;
+}
+.hosther-sign .sign-square {
   fill: var(--accent);
+}
+.hosther-sign .sign-letters {
+  fill: #ffffff;
+}
+.hosther-sign .sign-her {
+  font-family: var(--font-ui);
+  font-size: 104px;
+  font-weight: 800;
 }
 .logo-word {
   font-weight: 800;
