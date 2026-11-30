@@ -82,6 +82,12 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-11-30 — Budowanie w chmurze (GitHub Actions) i wersja na macOS
+- **Decyzja właściciela:** instalator na Maca budowany w chmurze na GitHubie (prywatne repozytorium `JRHosther/hosther-mail`).
+- **Workflow „Instalatory”** (`.github/workflows/installers.yml`): Windows (`.exe`) i macOS (jeden uniwersalny `.dmg` dla Intel i Apple Silicon); przed budowaniem typecheck i testy; pliki jako artefakty uruchomienia (30 dni). Start ręczny (Actions → Instalatory → Run workflow) albo znacznikiem `v*` — nie przy każdym commicie, bo minuty macOS liczą się 10× w limicie darmowego konta.
+- **macOS bez konta Apple Developer:** podpis ad-hoc (bez niego Apple Silicon w ogóle nie uruchomi programu); użytkownik raz otwiera przez Ustawienia systemowe → Prywatność i ochrona → „Otwórz mimo to”. Pełny podpis i notaryzacja (99 USD/rok) — przed pilotażem na Macach.
+- **`--publish never`:** electron-builder przy znaczniku w CI sam próbuje publikować wydanie na GitHubie; pliki zbiera workflow, więc publikacja wyłączona.
+
 ## 2026-11-30 — Wygląd Hosther i instalator
 - **Źródło stylu:** strona hosther.pl (kolory, font Plus Jakarta Sans, zaokrąglenia, cienie) + sygnet z `docs/brand`. Charakter wg właściciela: nowocześnie, lekko, kobieco, z zaokrągleniami.
 - **Jasny i ciemny od razu** (decyzja właściciela). Motyw to ustawienie programu (`<userData>/app-prefs.json`), nie konta — ekran logowania też musi go znać; stosowany przez `nativeTheme` przed otwarciem okna (bez białego mignięcia). Wszystkie kolory nadal w tokenach (`:root`), ciemny motyw tylko podmienia wartości.

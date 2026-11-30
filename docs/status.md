@@ -20,6 +20,10 @@
 3. Ustawienia → Ogólne → Wygląd: Ciemny, potem Jasny, potem Jak w systemie — cały program się przełącza; po ponownym uruchomieniu zostaje.
 4. Przejrzyj: lista, czytanie maila, pisanie, kontakty, ustawienia (w obu motywach) — zanotuj, co zmienić.
 
+### Budowanie w chmurze (2026-11-30)
+- Repozytorium prywatne: https://github.com/JRHosther/hosther-mail. Instalatory Windows i macOS buduje GitHub: **Actions → Instalatory → Run workflow** (albo znacznik `v*`), pliki w sekcji **Artifacts** uruchomienia (30 dni).
+- macOS: pierwsze otwarcie przez **Ustawienia systemowe → Prywatność i ochrona → „Otwórz mimo to”** (brak konta Apple Developer). Program nie był jeszcze testowany na prawdziwym Macu.
+
 ### Otwarte
 - Podpis kodu (certyfikat) i automatyczne aktualizacje (electron-updater + miejsce na nowe wersje, np. na api.hosther.pl) — przed pilotażem.
 
