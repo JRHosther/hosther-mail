@@ -16,6 +16,21 @@ win:
       arch: [x64]
   icon: build/icon.png
   # Not signed yet: Windows SmartScreen will warn until a code-signing certificate is added.
+mac:
+  # One file for Intel and Apple Silicon Macs.
+  target:
+    - target: dmg
+      arch: [universal]
+  icon: build/icon.png
+  category: public.app-category.productivity
+  # Ad-hoc signature (no Apple Developer account yet): Apple Silicon refuses to run
+  # unsigned code at all. Users open it once via System Settings -> Privacy & Security.
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+dmg:
+  title: Hosther Mail
+  artifactName: Hosther-Mail-${version}-mac.${ext}
 nsis:
   # The simplest install for non-technical users: one click, no admin rights, per user.
   oneClick: true

@@ -1,0 +1,57 @@
+# Builds the Windows and macOS installers in the cloud.
+# Start it on GitHub: Actions -> "Instalatory" -> Run workflow, or push a tag such as v0.1.0.
+# The installers are attached to the run as downloadable artifacts (kept 30 days).
+name: Instalatory
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            script: dist:win
+            files: release/*.exe
+          - name: macOS
+            os: macos-latest
+            script: dist:mac
+            files: release/*.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Check
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build installer
+        run: npm run ${{ matrix.script }}
+        env:
+          # No certificates yet: do not look for signing identities in the keychain.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hosther-Mail-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          retention-days: 30
+          if-no-files-found: error
