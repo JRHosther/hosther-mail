@@ -87,7 +87,8 @@ Format: data — decyzja — powód.
 - **XML API zamiast poleceń CLI przez REST:** Plesk odradza `-passwd` w argumentach (widoczne dla innych użytkowników serwera); w XML API hasło jest w treści zapytania HTTPS.
 - **Wszystko lokalnie:** Plesk `127.0.0.1:8443` i IMAP `127.0.0.1:993`, certyfikat sprawdzany dla `serwer.hosther.pl`; klucz `secret_key` przypięty do `127.0.0.1` — poza serwerem bezużyteczny.
 - **Własne limity prób w backendzie:** logowania z serwera są dla fail2ban zaufane, więc to backend musi zatrzymać zgadywanie haseł.
-- **Zabezpieczenie przed skutkami `update/set`:** w dokumentacji `set` zastępuje ustawienia skrzynki; backend porównuje przekierowania, aliasy i autoresponder przed i po zmianie hasła (rozbieżność: błąd w dzienniku i `settingsIntact: false`). Potwierdzimy w teście na żywo.
+- **Zabezpieczenie przed skutkami `update/set`:** w dokumentacji `set` zastępuje ustawienia skrzynki; backend porównuje przekierowania, aliasy i autoresponder przed i po zmianie hasła (rozbieżność: błąd w dzienniku i `settingsIntact: false`). Test na żywo (2026-11-30): zmiana samego hasła przez `set` nie skasowała przekierowania ani aliasu — porównanie zostaje jako zabezpieczenie.
+- **Nazwa certyfikatu panelu osobno** (`PLESK_TLS_HOSTNAME`, 2026-11-30): panel Pleska ma certyfikat na `panel.hosther.pl`, poczta na `serwer.hosther.pl`.
 - **Program:** odpowiedź usługi przyjmowana tylko, jeśli wskazuje serwer z wbudowanej listy; zapisane konto startuje bez zapytania sieciowego; obecne hasło sprawdzane lokalnie przed wysłaniem.
 - **Jeden plik `app.cjs`** (esbuild z zależnościami): na serwerze nie ma `npm install`, aktualizacja = podmiana pliku.
 

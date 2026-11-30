@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-11-28 — M9a: backend Hosther, rozpoznawanie domen, zmiana hasła (w trakcie — czeka na instalację i test na żywo)
+## 2026-11-28 — M9a: backend Hosther, rozpoznawanie domen, zmiana hasła — **zamknięty**
 
 ### Zrobione
 - **Backend `hosther-api`** (osobne repozytorium: `C:\Users\ryste\Desktop\hosther-api`), Node + TypeScript, jeden plik `dist/app.cjs` do wgrania w Plesku (Node.js Toolkit, osobna subskrypcja `api.hosther.pl`):
@@ -19,7 +19,11 @@
 - **Uwaga (2026-11-28):** zanim test e2e został poprawiony, dwa jego uruchomienia wykonały po jednej nieudanej próbie logowania na `serwer.hosther.pl` (adres `jan@nie-hosther.example`) — w limicie 1–2 prób, ale nieplanowane. Test już nie łączy się z siecią.
 - Do czasu instalacji backendu program działa jak dotąd (zapas: `serwer.hosther.pl`), tylko zmiana hasła pokaże „Nie możemy teraz zmienić hasła…”. Przy wpisaniu adresu w obcej domenie program spróbuje logowania na serwerze Hosther (komunikat o złym haśle zamiast „nieobsługiwany”) — po instalacji backendu znów będzie „nie jest obsługiwany przez Hosther”.
 
-### Instalacja (Ty, według `hosther-api/docs/INSTALACJA.md`)
+### Instalacja (2026-11-30): wykonana — `api.hosther.pl` jako osobna subskrypcja, Node.js 22. Poprawka po drodze: panel Pleska ma certyfikat na `panel.hosther.pl`, więc backend dostał zmienną `PLESK_TLS_HOSTNAME`.
+
+### Test na żywo (2026-11-30): wszystko działa — m.in. zmiana hasła nie skasowała przekierowania/aliasu (potwierdzone w panelu).
+
+### Instalacja (według `hosther-api/docs/INSTALACJA.md`)
 Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js → klucz `secret_key` dla 127.0.0.1 → zmienne środowiskowe → sprawdzenie 3 adresów w przeglądarce → fail2ban (tylko sprawdzenie).
 
 ### Lista kontrolna testu na żywo (M9a)
@@ -206,6 +210,6 @@ Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js �
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
 ## Następny kamień milowy (propozycja)
-M5–M8 zamknięte; M9a (backend, rozpoznawanie domen, zmiana hasła) czeka na instalację i test. Następnie M9b: autoresponder i przekierowanie w „Moja skrzynka” (zgoda na te operacje na test-aplikacji@hosther.pl — do zebrania). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
+M5–M9a zamknięte. Następnie M9b: autoresponder i przekierowanie w „Moja skrzynka” (zgoda na te operacje na test-aplikacji@hosther.pl — do zebrania). **Kalendarz odłożony** jako osobna, późniejsza funkcjonalność (decyzja właściciela 2026-11-27).
 
 Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
