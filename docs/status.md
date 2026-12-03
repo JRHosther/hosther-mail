@@ -1,5 +1,10 @@
 # Status projektu
 
+## 2026-12-03 — Pilotaż u pierwszej klientki: poprawka połączenia
+- Instalacja: Windows 11 z Inteligentną kontrolą aplikacji zablokował niepodpisany instalator (brak „Uruchom mimo to”); klientka wyłączyła tę funkcję (decyzja po stronie klienta, nieodwracalna bez reinstalacji Windows). **Podpis kodu (Azure Artifact Signing) — pilne przed kolejnymi klientami.**
+- Logowanie: sieć firmowa nie przepuszczała `serwer.hosther.pl:993` (timeout), Outlook działał z `hotelmaraton.pl:993`. Poprawka: łączenie przez domenę klienta, gdy prowadzi do serwera Hosther (patrz decisions.md), + test nazw i portów w raporcie diagnostycznym. Backend podaje adresy IP serwera.
+- Do zrobienia: podmiana `app.cjs` na serwerze, nowy instalator dla klientki, test u klientki.
+
 ## 2026-11-30 — Wygląd Hosther + instalator (wersja beta do prezentacji) — czeka na ocenę właściciela
 
 ### Zrobione

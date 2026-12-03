@@ -9,7 +9,7 @@ import { verifySmtp } from '../compose/smtp'
 import { createImapClient } from '../mail/imap-client'
 import type { ActiveAccount } from '../mail/mail-session'
 import { getQuota } from '../mail/organize'
-import type { ServerInfo, ServerResolver } from '../server-resolver'
+import { domainOf, HOSTHER_MAIL_SERVERS, type ServerResolver } from '../server-resolver'
 import { getSettings } from '../settings'
 import { logFilePath, logger, scrub } from './logger'
 import { recentErrors } from './recent-errors'
@@ -101,15 +101,15 @@ function checkSmtp(account: ActiveAccount) {
 }
 
 /** Without a password: is the server reachable, with a valid certificate? */
-function checkReachable(server: ServerInfo) {
+function checkReachable(host: string, port: number) {
   return timed(
-    `Serwer ${server.imapHost}`,
+    `Połączenie ${host}:${port}`,
     () =>
       new Promise<string>((resolve, reject) => {
         const socket = tlsConnect({
-          host: server.imapHost,
-          port: server.imapPort,
-          servername: server.imapHost,
+          host,
+          port,
+          servername: host,
           minVersion: 'TLSv1.2',
           rejectUnauthorized: true,
           timeout: CHECK_TIMEOUT_MS
@@ -126,6 +126,17 @@ function checkReachable(server: ServerInfo) {
       }),
     (e) => mapImapError(e, net.isOnline())
   )
+}
+
+/**
+ * Which names and ports this computer can reach (no login): the Hosther server and the
+ * customer's own domain, for reading (993) and sending (465). Shows a network that
+ * blocks a name or a port at a glance.
+ */
+function reachability(host: string, email: string): Promise<CheckResult[]> {
+  const domain = domainOf(email)
+  const hosts = [...new Set([host, ...HOSTHER_MAIL_SERVERS, ...(domain ? [domain] : [])])]
+  return Promise.all(hosts.flatMap((h) => [993, 465].map((port) => checkReachable(h, port))))
 }
 
 async function settingsSummary(email: string): Promise<string[]> {
@@ -156,10 +167,12 @@ export async function collectReport(
   let capabilities: string[] | null = null
   let quota: ReportInput['quota'] = null
   let typedDomain: ReportInput['typedDomain'] = null
+  let mailboxOk = false
 
   if (account) {
     const [imap, smtp] = await Promise.all([checkImap(account), checkSmtp(account)])
     checks.push(imap.result, smtp)
+    mailboxOk = imap.result.ok && smtp.ok
     capabilities = imap.capabilities
     quota = imap.quota
   } else if (typedEmail) {
@@ -171,8 +184,9 @@ export async function collectReport(
         : found.status === 'unavailable'
           ? found.fallback
           : null
-    if (server) checks.push(await checkReachable(server))
+    if (server) checks.push(...(await reachability(server.imapHost, typedEmail)))
   }
+  if (account) checks.push(...(await reachability(account.server.imapHost, account.email)))
 
   const input: ReportInput = {
     generatedAt: new Date(),
@@ -207,6 +221,6 @@ export async function collectReport(
     // scrub() is a second line of defence: it removes every password the app has seen.
     text: scrub(buildReport(input, SUPPORT_EMAIL)),
     summary: scrub(buildSummary(input, SUPPORT_EMAIL)),
-    mailboxWorks: account !== null && checks.length === 2 && checks.every((c) => c.ok)
+    mailboxWorks: account !== null && mailboxOk
   }
 }

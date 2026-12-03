@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { addDay, apiBaseUrl, HostherApiClient } from '../../src/main/services/hosther-api/client'
-import { ApiServerResolver, domainOf } from '../../src/main/services/server-resolver'
+import {
+  ApiServerResolver,
+  customerDomainServer,
+  domainOf
+} from '../../src/main/services/server-resolver'
 
 type Reply = { status: number; body?: unknown } | Error
 
@@ -40,7 +44,11 @@ describe('ApiServerResolver', () => {
 
   it('asks the API with the ASCII domain and accepts an allowed server', async () => {
     const { r, calls } = make({ status: 200, body: { server: 'serwer.hosther.pl' } })
-    expect(await r.lookup('jan@Żabka.pl')).toEqual({ status: 'hosted', server: SERVER })
+    expect(await r.lookup('jan@Żabka.pl')).toEqual({
+      status: 'hosted',
+      server: SERVER,
+      addresses: []
+    })
     expect(calls[0]?.url).toBe('https://api.hosther.pl/v1/resolve?domain=xn--abka-99a.pl')
   })
 
@@ -201,5 +209,47 @@ describe('HostherApiClient: autoreply and forwarding', () => {
   it('adds days across month and year ends', () => {
     expect(addDay('2026-12-31')).toBe('2027-01-01')
     expect(addDay('2028-03-01', -1)).toBe('2028-02-29')
+  })
+})
+
+describe('customer domain as a route to the Hosther server', () => {
+  const HOSTHER = ['49.13.223.223']
+  const dns = (map: Record<string, string[]>) => async (h: string) => {
+    if (!map[h]) throw new Error('ENOTFOUND')
+    return map[h]
+  }
+
+  it('reads the server addresses from the lookup answer, valid IPs only', async () => {
+    const f = fakeFetch({
+      status: 200,
+      body: { server: 'serwer.hosther.pl', addresses: ['49.13.223.223', 'nonsense', 7] }
+    })
+    const r = new ApiServerResolver('https://api.hosther.pl', f.fn)
+    expect(await r.lookup('jan@hotel.pl')).toMatchObject({ addresses: ['49.13.223.223'] })
+  })
+
+  it('uses the domain name when it leads to the Hosther server', async () => {
+    const s = await customerDomainServer(
+      'Marketing@Hotel.pl',
+      HOSTHER,
+      dns({ 'hotel.pl': ['49.13.223.223'] })
+    )
+    expect(s).toEqual({ imapHost: 'hotel.pl', imapPort: 993, smtpHost: 'hotel.pl', smtpPort: 465 })
+  })
+
+  it('never when the domain leads elsewhere, does not resolve, or addresses are unknown', async () => {
+    expect(
+      await customerDomainServer('a@hotel.pl', HOSTHER, dns({ 'hotel.pl': ['1.2.3.4'] }))
+    ).toBeNull()
+    expect(await customerDomainServer('a@hotel.pl', HOSTHER, dns({}))).toBeNull()
+    expect(
+      await customerDomainServer('a@hotel.pl', [], dns({ 'hotel.pl': ['49.13.223.223'] }))
+    ).toBeNull()
+  })
+
+  it('never for the Hosther server name itself or malformed addresses', async () => {
+    const any = dns({ 'serwer.hosther.pl': HOSTHER })
+    expect(await customerDomainServer('a@serwer.hosther.pl', HOSTHER, any)).toBeNull()
+    expect(await customerDomainServer('a@', HOSTHER, any)).toBeNull()
   })
 })

@@ -82,6 +82,13 @@ Format: data — decyzja — powód.
 - **Decyzja:** aplikacja zostaje przy limicie 25 MB na całą wiadomość (ok. 18 MB załączników po kodowaniu base64).
 - **Powód:** o dostarczeniu decyduje też serwer odbiorcy — Gmail odrzuca wiadomości powyżej 25 MB, Outlook i wiele firmowych serwerów ma podobne lub niższe limity. Wyższy limit u nas dawałby maile, które wychodzą, a potem wracają z błędem; lepszy jest jasny komunikat od razu z podpowiedzią, by duże pliki udostępnić linkiem.
 
+## 2026-12-03 — Połączenie przez domenę klienta, gdy sieć blokuje nazwę serwera
+- **Sytuacja (pierwszy klient pilotażu):** laptop firmowy w sieci firmowej — port 993 do `serwer.hosther.pl` nie odpowiada (timeout), a Outlook na tym samym komputerze działa z `hotelmaraton.pl:993` (ten sam serwer `49.13.223.223`); usługa `api.hosther.pl` (443) odpowiada. Zapora lub filtr DNS firmy przepuszcza tylko znane nazwy.
+- **Decyzja właściciela (wariant B):** gdy połączenie z `serwer.hosther.pl` zawiedzie z powodu sieci (timeout, nieosiągalny, błąd TLS — nigdy przy złym haśle), program próbuje domeny klienta, jeśli ta domena wskazuje na jeden z adresów IP serwera Hosther (backend podaje je w `/v1/resolve`, z DNS, bez adresów lokalnych). Certyfikat sprawdzany dla domeny klienta (Plesk ma certyfikaty pocztowe dla domen klientów). Działająca droga zapamiętywana per konto (`<userData>/mail-routes.json`, bez sekretów) i sprawdzana przy każdym starcie.
+- **Dlaczego bezpiecznie:** zasada „tylko serwery Hosther” zostaje — sprawdzany jest adres IP; szyfrowanie i weryfikacja certyfikatu bez zmian; druga próba tylko po błędzie sieci, więc bez dodatkowych nieudanych logowań (fail2ban).
+- **Diagnostyka:** raport testuje połączenie (TLS, bez logowania) z `serwer.hosther.pl` i domeną klienta na portach 993 i 465 — od razu widać blokadę nazwy lub portu.
+- **Nie objęte:** sesja przywrócona na nazwie serwera, gdy sieć zmieni się w trakcie (bez ponownego logowania) — nie przełącza się sama; wystarczy wylogować i zalogować.
+
 ## 2026-11-30 — Budowanie w chmurze (GitHub Actions) i wersja na macOS
 - **Decyzja właściciela:** instalator na Maca budowany w chmurze na GitHubie (prywatne repozytorium `JRHosther/hosther-mail`).
 - **Workflow „Instalatory”** (`.github/workflows/installers.yml`): Windows (`.exe`) i macOS (jeden uniwersalny `.dmg` dla Intel i Apple Silicon); przed budowaniem typecheck i testy; pliki jako artefakty uruchomienia (30 dni). Start ręczny (Actions → Instalatory → Run workflow) albo znacznikiem `v*` — nie przy każdym commicie, bo minuty macOS liczą się 10× w limicie darmowego konta.

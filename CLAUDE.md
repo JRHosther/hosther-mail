@@ -17,7 +17,7 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 ## Ograniczenie "tylko Hosther"
 - Aplikacja łączy się tylko z serwerami Hosther (lista/serwis lookup, nie z dowolnym hostem).
 - Rozpoznanie serwera: backend `hosther-api` (osobne repo obok, `https://api.hosther.pl/v1/resolve`); program łączy się tylko z serwerami z wbudowanej listy (teraz `serwer.hosther.pl`).
-- Połączenia zawsze po nazwie hosta serwera (ważny certyfikat), zawsze TLS. Brak opcji wyłączenia TLS.
+- Połączenia zawsze po nazwie hosta serwera (ważny certyfikat), zawsze TLS. Brak opcji wyłączenia TLS. Wyjątek (decyzja właściciela 2026-12-03): gdy sieć klienta nie przepuszcza nazwy serwera Hosther, program może połączyć się przez domenę klienta (jak Outlook) — tylko jeśli ta domena prowadzi do adresu IP serwera Hosther (podanego przez backend), z certyfikatem ważnym dla tej domeny.
 - Brak obsługi Gmail/Microsoft/OAuth — świadomie poza zakresem.
 
 ## Stos technologiczny (zatwierdzony 2026-11-26, szczegóły w docs/decisions.md)

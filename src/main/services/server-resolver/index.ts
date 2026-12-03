@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { domainToASCII } from 'node:url'
 
 export interface ServerInfo {
@@ -15,7 +16,8 @@ export interface ServerInfo {
 export const HOSTHER_MAIL_SERVERS: readonly string[] = ['serwer.hosther.pl']
 
 export type Lookup =
-  | { status: 'hosted'; server: ServerInfo }
+  /** addresses: the server's public IPs, to check a customer's domain name against */
+  | { status: 'hosted'; server: ServerInfo; addresses: string[] }
   | { status: 'notHosted' }
   /** The lookup service did not answer; fallback is the server to try, if there is one */
   | { status: 'unavailable'; fallback: ServerInfo | null }
@@ -84,9 +86,14 @@ export class ApiServerResolver implements ServerResolver {
       const res = await this.fetchFn(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) })
       if (res.status === 404) return { status: 'notHosted' }
       if (res.status === 200) {
-        const body = (await res.json()) as { server?: unknown }
+        const body = (await res.json()) as { server?: unknown; addresses?: unknown }
         const host = typeof body.server === 'string' ? body.server.toLowerCase() : ''
-        if (this.allowed.includes(host)) return { status: 'hosted', server: serverInfo(host) }
+        const addresses = Array.isArray(body.addresses)
+          ? body.addresses.filter((a): a is string => typeof a === 'string' && isIP(a) !== 0)
+          : []
+        if (this.allowed.includes(host)) {
+          return { status: 'hosted', server: serverInfo(host), addresses }
+        }
         this.onProblem('lookup answered a server outside the allowed list', { host })
       } else {
         this.onProblem('lookup failed', { status: res.status })
@@ -95,5 +102,30 @@ export class ApiServerResolver implements ServerResolver {
       this.onProblem('lookup unreachable', err)
     }
     return { status: 'unavailable', fallback: this.fallback() }
+  }
+}
+
+type DnsLookup = (host: string) => Promise<string[]>
+
+/**
+ * Some company networks let mail through only to names they know, such as the
+ * customer's own domain that Outlook uses, and not to serwer.hosther.pl. The
+ * customer's domain may stand in for the Hosther server only when it resolves to
+ * one of that server's addresses; the TLS certificate is still checked for the name.
+ */
+export async function customerDomainServer(
+  email: string,
+  serverAddresses: string[],
+  lookupAddresses: DnsLookup
+): Promise<ServerInfo | null> {
+  const raw = domainOf(email)
+  const domain = raw ? domainToASCII(raw) : ''
+  if (!domain || !isValidHostname(domain) || serverAddresses.length === 0) return null
+  if (HOSTHER_MAIL_SERVERS.includes(domain)) return null
+  try {
+    const found = await lookupAddresses(domain)
+    return found.some((a) => serverAddresses.includes(a)) ? serverInfo(domain) : null
+  } catch {
+    return null
   }
 }

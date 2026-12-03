@@ -1,10 +1,11 @@
 import { app, dialog, net, type BrowserWindow } from 'electron'
 import { timingSafeEqual } from 'node:crypto'
+import { lookup } from 'node:dns/promises'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
 import type { AddressObject, ParsedMail } from 'mailparser'
-import type { Result } from '@shared/errors'
+import type { ErrorCode, Result } from '@shared/errors'
 import type {
   Address,
   ConnectionState,
@@ -22,7 +23,7 @@ import { clearCredentials, loadCredentials, saveCredentials } from '../auth/cred
 import { forgetSecrets, logger, registerSecret } from '../diagnostics/logger'
 import { noteError } from '../diagnostics/recent-errors'
 import type { HostherApiClient } from '../hosther-api/client'
-import type { ServerInfo, ServerResolver } from '../server-resolver'
+import { customerDomainServer, type ServerInfo, type ServerResolver } from '../server-resolver'
 import { safeFilename } from './filename'
 import {
   createImapClient,
@@ -32,6 +33,7 @@ import {
   markSeen
 } from './imap-client'
 import { InboxWatcher } from './inbox-watcher'
+import { clearRoute, loadRoute, saveRoute } from './mail-routes'
 import type { MessageCache } from './message-cache'
 import { warmUpSanitizer } from './sanitize'
 
@@ -49,6 +51,13 @@ export interface SessionEvents {
 }
 
 const LOGGED_OUT: SessionInfo = { loggedIn: false }
+
+/** Failures where another name for the same server may get through (not a wrong password). */
+const NETWORK_FAILURES = new Set<ErrorCode>(['TIMEOUT', 'SERVER_UNREACHABLE', 'TLS_ERROR'])
+
+async function lookupAll(host: string): Promise<string[]> {
+  return (await lookup(host, { all: true })).map((a) => a.address)
+}
 const CHANGE_DEBOUNCE_MS = 400
 
 /** Holds the single account of the MVP and its IMAP connections. Main process only. */
@@ -93,9 +102,10 @@ export class MailSession {
     const stored = await loadCredentials()
     if (!stored) return { ok: true, data: LOGGED_OUT }
 
-    // No network here: the window must open fast, also offline. A wrong server
+    // No lookup service here: the window must open fast, also offline. A wrong server
     // would only make the login fail, and the user would be asked to log in again.
-    const server = this.resolver.serverForAccount(stored.email)
+    const server =
+      (await this.rememberedRoute(stored.email)) ?? this.resolver.serverForAccount(stored.email)
     if (!server) {
       logger.warn('no mail server known for the stored account')
       return { ok: true, data: LOGGED_OUT }
@@ -124,26 +134,69 @@ export class MailSession {
 
     await this.disconnect()
     registerSecret(password)
-    const client = this.wireClient(createImapClient(server, email, password))
-    try {
-      await client.connect()
-    } catch (err) {
-      const code = mapImapError(err, net.isOnline())
-      logger.warn('login failed', { host: server.imapHost, code }, err)
-      noteError('login', code)
-      return { ok: false, code }
+    let used = server
+    let attempt = await this.connectTo(server, email, password)
+    // The server's name may be blocked by a company network that still lets the
+    // customer's own domain through (as Outlook uses it): try that, if it is ours.
+    if (!attempt.ok && NETWORK_FAILURES.has(attempt.code)) {
+      const addresses =
+        found.status === 'hosted' ? found.addresses : ((await loadRoute(email))?.addresses ?? [])
+      const alt = await customerDomainServer(email, addresses, lookupAll)
+      if (alt) {
+        logger.info('trying the customer domain name', { host: alt.imapHost })
+        const second = await this.connectTo(alt, email, password)
+        if (second.ok) {
+          used = alt
+          await saveRoute(email, { host: alt.imapHost, addresses })
+        }
+        attempt = second.ok || !NETWORK_FAILURES.has(second.code) ? second : attempt
+      }
+    } else if (attempt.ok) {
+      await clearRoute(email)
     }
+    if (!attempt.ok) {
+      noteError('login', attempt.code)
+      return { ok: false, code: attempt.code }
+    }
+    const client = attempt.client
 
     this.client = client
-    this.account = { email, password, server }
+    this.account = { email, password, server: used }
     this.watcher.start(this.account)
     warmUpReader()
     const persisted = await saveCredentials({ email, password }).catch((err) => {
       logger.error('saving credentials failed', err)
       return false
     })
-    logger.info('login ok', { email, host: server.imapHost, persisted })
+    logger.info('login ok', { email, host: used.imapHost, persisted })
     return { ok: true, data: { loggedIn: true, email } }
+  }
+
+  /** One IMAP login attempt on one server; the error code when it fails. */
+  private async connectTo(
+    server: ServerInfo,
+    email: string,
+    password: string
+  ): Promise<{ ok: true; client: ImapFlow } | { ok: false; code: ErrorCode }> {
+    const client = this.wireClient(createImapClient(server, email, password))
+    try {
+      await client.connect()
+      return { ok: true, client }
+    } catch (err) {
+      const code = mapImapError(err, net.isOnline())
+      logger.warn('login failed', { host: server.imapHost, code }, err)
+      return { ok: false, code }
+    }
+  }
+
+  /** The customer-domain route remembered for this account, if it still leads to our server. */
+  private async rememberedRoute(email: string): Promise<ServerInfo | null> {
+    const route = await loadRoute(email)
+    if (!route) return null
+    const server = await customerDomainServer(email, route.addresses, lookupAll)
+    if (server?.imapHost === route.host) return server
+    logger.warn('remembered mail route no longer leads to the Hosther server')
+    return null
   }
 
   async logout(): Promise<Result<SessionInfo>> {
