@@ -1,8 +1,8 @@
 # Status projektu
 
-## 2026-12-10 — M12: faktury do osobnego folderu i „Wyślij później” — faktury przetestowane, „Wyślij później” czeka na test na żywo
+## 2026-12-10 — M12: faktury do osobnego folderu i „Wyślij później” — **zamknięty**
 
-### Test na żywo (2026-12-10): odkładanie faktur działa (potwierdzenie właściciela); „Wyślij później” (punkty 5–7 listy) jeszcze nie sprawdzone.
+### Test na żywo (2026-12-10): odkładanie faktur i „Wyślij później” działają (potwierdzenie właściciela).
 ### Zrobione
 - **Faktury:** nowa poczta w Odebranych, która wygląda na fakturę (załącznik PDF/XML i słowo „faktura”, „FV”, „rachunek”, „invoice” w temacie lub nazwie pliku; albo mail z systemu do faktur — Fakturownia, iFirma, wFirma, inFakt… — ze słowem w temacie), trafia do folderu **Faktury** (program sam go zakłada) i dostaje komunikat „Przeniesiono 1 fakturę…”. Nie są ruszane: odpowiedzi („Re:”, „Odp:”), prośby o fakturę, poczta własna i podejrzana (z ostrzeżeniem M11).
 - W otwartej fakturze pasek „Program odłożył tę wiadomość do folderu Faktury” z przyciskiem **„To nie faktura”** — wiadomość wraca do Odebranych, a poczta od tego nadawcy nie jest już odkładana. Wiadomość przeniesiona z powrotem ręcznie też nie jest odkładana drugi raz (znacznik na serwerze).
