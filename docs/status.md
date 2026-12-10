@@ -267,7 +267,15 @@ Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js �
 - ~~Limit rozmiaru wiadomości~~ — wyjaśnione 2026-11-27: w Plesku pojemność skrzynki 1 GB, limit załącznika 32 MB; aplikacja zostaje przy 25 MB na wiadomość (patrz decisions.md).
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
 
-## Następny kamień milowy (propozycja)
-M5–M9b zamknięte — panel „Moja skrzynka” z MVP gotowy (zapełnienie, automatyczna odpowiedź, przekierowanie, zmiana hasła). **Decyzja właściciela (2026-11-30):** M10 „Nie pamiętam hasła” i kalendarz — w kolejnych aktualizacjach. **Teraz: wygląd w stylu Hosther** — wersja beta do pokazania przełożonym.
+## Następny kamień milowy (plan po feedbacku z pilotażu, decyzja właściciela 2026-12-10)
+M1–M9b zamknięte, wygląd Hosther i instalatory (Windows, macOS) gotowe, pilotaż u pierwszej klientki trwa (wersja 0.1.1).
 
-Po etapach technicznych (**na razie wstrzymane**, decyzja właściciela 2026-11-27): **wygląd w stylu Hosther** (prośba właściciela z 2026-11-27). Obecny interfejs jest roboczy, „sztywny i losowy” — ma najbardziej przypominać i oddawać markę Hosther. Do zebrania przed startem: logo (SVG), kolory marki, fonty, przykładowe strony/materiały Hosther (np. strona www, panel klienta), ewentualnie istniejący brandbook. Zakres: paleta i typografia, ikony, przyciski, lista maili, okno pisania, ekran logowania, stany puste i komunikaty, ikona aplikacji.
+Kolejność:
+1. **M11 — Ochrona przed wpadkami:**
+   - ostrzeżenie „Uwaga, ten mail może być fałszywy” (nadawca podszywa się pod bank, kuriera, urząd itp. z obcej domeny; linki z innym adresem niż tekst, na adres IP, skracacze; wynik SPF/DKIM z nagłówków serwera) — nigdy „mail jest bezpieczny”;
+   - literówka w adresie odbiorcy: okienko „Czy chodziło o …?”, gdy adres jest bardzo podobny do znanego (kontakty, zebrane adresy, nadawcy); przy całkiem nowym adresie tylko znacznik „nowy”, bez blokowania (decyzja: zamiast okienka przy każdym nowym adresie);
+   - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
+   - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
+2. **M12 — Status serwera w programie:** komunikat („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”) z pliku na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, widoczny też na ekranie logowania. Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
+3. Później: M10 „Nie pamiętam hasła”, kalendarz, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
+4. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.
