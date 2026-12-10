@@ -47,6 +47,7 @@ describe('fold', () => {
 describe('suggestRecipients', () => {
   const book: AddressBook = {
     trustedSenders: [],
+    knownSenders: [],
     contacts: [
       contact('1', 'Łukasz Nowak', ['lukasz@firma.pl', 'l.nowak@prywatny.pl'], ['g1']),
       contact('2', 'Anna Kowalska', ['anna@firma.pl'], ['g1']),
@@ -101,6 +102,7 @@ describe('suggestRecipients', () => {
     expect(suggestRecipients(book, '  ', now)).toEqual([])
     const many: AddressBook = {
       trustedSenders: [],
+      knownSenders: [],
       contacts: Array.from({ length: 20 }, (_, i) =>
         contact(String(i), `Jan ${i}`, [`jan${i}@x.pl`])
       ),

@@ -27,6 +27,8 @@ interface Props {
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
   const inBin = actions.folderKind === 'trash' || actions.folderKind === 'junk'
+  // A message that looks fake must not be trusted with one click.
+  const suspicious = detail?.warning?.level === 'danger'
   if (error) {
     return (
       <section className="reader">
@@ -86,6 +88,29 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
           </button>
         )}
       </div>
+      {detail.warning && (
+        <div
+          className={`mail-warning mail-warning-${detail.warning.level}`}
+          role={detail.warning.level === 'danger' ? 'alert' : 'status'}
+        >
+          <div className="mail-warning-text">
+            <strong>
+              ⚠ {detail.warning.level === 'danger' ? t.warningDanger : t.warningCaution}
+            </strong>
+            <ul>
+              {detail.warning.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+            <p>{t.warningAdvice}</p>
+          </div>
+          {actions.folderKind !== 'junk' && (
+            <button type="button" onClick={() => actions.onSpam(true)}>
+              {t.moveToSpam}
+            </button>
+          )}
+        </div>
+      )}
       <header className="reader-header">
         <h2>{detail.subject || t.noSubject}</h2>
         <dl>
@@ -94,7 +119,7 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
               <dt>{t.from}</dt>
               <dd>
                 {formatAddress(detail.from)}
-                {detail.from.address && (
+                {detail.from.address && !suspicious && (
                   <button
                     type="button"
                     className="link-button add-sender"
@@ -148,7 +173,7 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
             <button type="button" onClick={actions.onShowImages}>
               {t.showImages}
             </button>
-            {detail.from?.address && (
+            {detail.from?.address && !suspicious && (
               <button type="button" onClick={() => actions.onTrustSender(detail.from!.address)}>
                 {t.alwaysShowFrom(detail.from.address)}
               </button>

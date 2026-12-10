@@ -12,13 +12,25 @@ import {
 } from 'react'
 import { mentionsAttachment } from '@shared/attachment-hint'
 import type { ErrorCode } from '@shared/errors'
-import type { ComposeAttachment, ComposeFields, ComposeInit, ReplyTemplate } from '@shared/ipc'
+import type {
+  ComposeAttachment,
+  ComposeFields,
+  ComposeInit,
+  RecipientCheck,
+  ReplyTemplate
+} from '@shared/ipc'
 import { formatSize } from '../format'
 import { t } from '../i18n/pl'
-import { isValidEmail } from '../recipients'
-import { ConfirmDialog, type ConfirmRequest } from './ConfirmDialog'
+import { isValidEmail, replaceAddress } from '../recipients'
+import { ConfirmDialog, type ConfirmAnswer, type ConfirmRequest } from './ConfirmDialog'
 import { RecipientInput } from './RecipientInput'
 import { RichEditor } from './RichEditor'
+
+const CHECK_DELAY_MS = 300
+
+function byAddress(list: RecipientCheck[]): Record<string, RecipientCheck> {
+  return Object.fromEntries(list.map((c) => [c.email.toLowerCase(), c]))
+}
 
 export type ComposeOutcome =
   { kind: 'sent'; savedToSent: boolean } | { kind: 'saved' } | { kind: 'discarded' }
@@ -73,9 +85,26 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   const [error, setError] = useState<ErrorCode>()
   const [phase, setPhase] = useState<Phase>('editing')
   const [countdown, setCountdown] = useState(UNDO_SECONDS)
-  const [confirm, setConfirm] = useState<(ConfirmRequest & { resolve(v: boolean): void }) | null>(
-    null
-  )
+  const [confirm, setConfirm] = useState<
+    (ConfirmRequest & { resolve(v: ConfirmAnswer): void }) | null
+  >(null)
+  /** Typo / new-address status of each recipient, by lowercase address */
+  const [checks, setChecks] = useState<Record<string, RecipientCheck>>({})
+
+  useEffect(() => {
+    const all = [...to, ...cc, ...bcc].filter(isValidEmail)
+    if (all.length === 0) return
+    let live = true
+    const timer = setTimeout(() => {
+      void window.hosther.contacts.checkRecipients(all).then((res) => {
+        if (live && res.ok) setChecks(byAddress(res.data))
+      })
+    }, CHECK_DELAY_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [to, cc, bcc])
   const [dragOver, setDragOver] = useState(false)
 
   const editorRef = useRef<Editor | null>(null)
@@ -212,7 +241,40 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   useImperativeHandle(ref, () => ({ saveAndClose }), [saveAndClose])
 
   function ask(req: ConfirmRequest): Promise<boolean> {
+    return new Promise((resolve) => setConfirm({ ...req, resolve: (v) => resolve(v === true) }))
+  }
+
+  function askThree(req: ConfirmRequest): Promise<ConfirmAnswer> {
     return new Promise((resolve) => setConfirm({ ...req, resolve }))
+  }
+
+  /**
+   * Asks about each probable typo in the recipients. "Popraw" replaces the address
+   * and goes back to the message, so the user sees the change before sending.
+   */
+  async function typosConfirmed(all: string[]): Promise<boolean> {
+    const res = await window.hosther.contacts.checkRecipients(all)
+    if (!res.ok) return true
+    setChecks(byAddress(res.data))
+    for (const c of res.data) {
+      if (c.status !== 'typo') continue
+      const answer = await askThree({
+        message: t.confirmTypo(c.email, c.suggestion),
+        confirmLabel: t.fixAddress,
+        altLabel: t.sendAnyway,
+        cancelLabel: t.back
+      })
+      if (answer === 'alt') continue
+      if (answer === true) {
+        const fix = (list: string[]) => replaceAddress(list, c.email, c.suggestion)
+        setTo(fix)
+        setCc(fix)
+        setBcc(fix)
+        setStatus(t.addressFixed)
+      }
+      return false
+    }
+    return true
   }
 
   async function discard() {
@@ -268,6 +330,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       setError('INVALID_RECIPIENT')
       return
     }
+    if (!(await typosConfirmed(all))) return
     if (!subject.trim()) {
       const yes = await ask({ message: t.confirmNoSubject, confirmLabel: t.send })
       if (!yes) return
@@ -344,6 +407,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           <div className="field-with-toggle">
             <RecipientInput
               id="compose-to"
+              checks={checks}
               label={t.to}
               value={to}
               disabled={busy}
@@ -360,6 +424,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
             <>
               <RecipientInput
                 id="compose-cc"
+                checks={checks}
                 label={t.cc}
                 value={cc}
                 disabled={busy}
@@ -367,6 +432,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
               />
               <RecipientInput
                 id="compose-bcc"
+                checks={checks}
                 label={t.bcc}
                 value={bcc}
                 disabled={busy}
@@ -547,6 +613,10 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           {...confirm}
           onAnswer={(yes) => {
             confirm.resolve(yes)
+            setConfirm(null)
+          }}
+          onAlt={() => {
+            confirm.resolve('alt')
             setConfirm(null)
           }}
         />

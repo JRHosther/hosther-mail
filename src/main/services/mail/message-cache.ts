@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { ParsedMail } from 'mailparser'
 import { MESSAGE_SCHEME } from '@shared/ipc'
+import type { AuthSummary } from './phishing'
 import { sanitizeEmailHtml } from './sanitize'
 
 export interface Render {
@@ -18,6 +19,7 @@ const MAX_RENDERS = 20
 export class MessageCache {
   private parsed = new Map<string, ParsedMail>()
   private renders = new Map<string, Render>()
+  private auth = new Map<string, AuthSummary>()
 
   private key(folder: string, uid: number): string {
     return `${folder}\u0000${uid}`
@@ -41,6 +43,20 @@ export class MessageCache {
       const oldest = this.parsed.keys().next().value
       if (oldest === undefined) break
       this.parsed.delete(oldest)
+    }
+  }
+
+  /** Sender authentication (DKIM/SPF/DMARC) of a downloaded message. */
+  getAuth(folder: string, uid: number): AuthSummary | undefined {
+    return this.auth.get(this.key(folder, uid))
+  }
+
+  putAuth(folder: string, uid: number, auth: AuthSummary): void {
+    this.auth.set(this.key(folder, uid), auth)
+    while (this.auth.size > MAX_RENDERS) {
+      const oldest = this.auth.keys().next().value
+      if (oldest === undefined) break
+      this.auth.delete(oldest)
     }
   }
 

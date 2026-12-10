@@ -2,6 +2,13 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-10 — M11: ochrona przed wpadkami
+- **Decyzje właściciela:** ostrzeżenie dwustopniowe (czerwone/żółte) z przyciskiem „Przenieś do spamu”; znak ⚠ także na liście; zbieranie adresów nadawców (lokalnie, zaszyfrowane) do wykrywania literówek; literówka → okienko przy wysyłce, nowy adres → tylko znacznik „nowy”; menu pod adresem konta.
+- **Weryfikacja nadawcy w programie (mailauth, MIT), nie z nagłówków serwera:** nagłówki `Authentication-Results` zależą od konfiguracji serwera i mogą być podrobione w treści maila; program sam sprawdza DKIM/SPF/DMARC (zapytania DNS) przy pobieraniu wiadomości, adres IP nadawcy bierze z pierwszego publicznego adresu w nagłówkach `Received`. Limit 4 s; błąd albo brak sieci = „nie wiadomo”, nigdy ostrzeżenie.
+- **Ostrożnie z fałszywymi alarmami (ważniejsze niż złapanie wszystkiego):** marka tylko w nazwie nadawcy, nie w części adresu przed @ (`booking@hotel…` to zwykła skrzynka); poczta z własnej domeny nigdy nie jest „podszywaniem”; krótkie nazwy (ING, Play, Plus, Apple) tylko jako całe słowa i bez szukania podobnych domen; niezgodny link i skracacz liczą się tylko, gdy nadawca nie przeszedł weryfikacji (newslettery śledzą kliknięcia); DMARC „fail” tylko przy polityce reject/quarantine.
+- **Nadawcy podejrzanych maili nie są zapamiętywani** jako znani — inaczej podróbka stałaby się „znanym adresem” przy literówkach. Lista nadawców: do 3000 adresów, zapis tylko gdy pojawi się nowy.
+- **Literówki:** podobieństwo do znanych adresów i ok. 25 popularnych domen (Damerau-Levenshtein, 1–2 litery zależnie od długości); różne końcówki to różne domeny (interia.eu ≠ interia.pl), krótkie nazwy (wp, o2, op) porównywane tylko przez poprawki końcówek (`.ppl`, `.con`). „Popraw” wraca do wiadomości zamiast wysyłać — użytkowniczka widzi zmianę przed wysyłką.
+
 ## 2026-11-26 — Stos startowy
 - **Electron + TypeScript + React, budowanie przez electron-vite.** Gotowy podział main / preload / renderer na Vite, szybki rozwój z hot reloadem.
 - **IMAP: imapflow, SMTP: nodemailer, parsowanie: mailparser.** Jeden autor, aktywny rozwój, dobra współpraca bibliotek; imapflow obsługuje IDLE.

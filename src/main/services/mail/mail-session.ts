@@ -35,7 +35,9 @@ import {
 import { InboxWatcher } from './inbox-watcher'
 import { clearRoute, loadRoute, saveRoute } from './mail-routes'
 import type { MessageCache } from './message-cache'
+import { assessMessage, listMarker } from './phishing'
 import { warmUpSanitizer } from './sanitize'
+import { authenticateSender } from './sender-auth'
 
 export interface ActiveAccount {
   email: string
@@ -69,10 +71,13 @@ export class MailSession {
   private readonly pendingChanges = new Map<string, NodeJS.Timeout>()
   private readonly logoutHandlers: (() => void)[] = []
 
-  /** Called on logout and session expiry, e.g. to drop open compose sessions. */
+  /** Told the senders of every listed page, so typos in recipients can be caught (contacts module). */
+  onSendersListed: (account: string, senders: string[]) => void = () => undefined
+
   /** Decides whether a sender's remote images are shown automatically (set by the contacts module). */
   isTrustedSender: (account: string, email: string) => Promise<boolean> = async () => false
 
+  /** Called on logout and session expiry, e.g. to drop open compose sessions. */
   onLogout(handler: () => void): void {
     this.logoutHandlers.push(handler)
   }
@@ -264,9 +269,17 @@ export class MailSession {
   }
 
   listMessages(folder: string, beforeUid?: number, query?: string): Promise<Result<MessagePage>> {
-    return this.withClient(query ? 'search' : 'listMessages', (c) =>
-      listMessages(c, folder, beforeUid, query)
-    )
+    return this.withClient(query ? 'search' : 'listMessages', async (c, account) => {
+      const page = await listMessages(c, folder, beforeUid, query)
+      const own = account.email.split('@')[1] ?? ''
+      for (const m of page.messages) m.warning = listMarker(m.fromName, m.fromAddress, own)
+      this.onSendersListed(
+        account.email,
+        // Suspicious senders are not remembered: they must not make a look-alike "known".
+        page.messages.filter((m) => !m.warning).map((m) => m.fromAddress)
+      )
+      return page
+    })
   }
 
   openMessage(ref: MessageRef): Promise<Result<MessageDetail>> {
@@ -275,8 +288,11 @@ export class MailSession {
       let wasSeen = true
       if (!mail) {
         const { source, seen } = await fetchMessageSource(c, ref.folder, ref.uid)
-        mail = await parseMail(source)
+        // The sender check runs alongside parsing; it is time-boxed and never blocks reading.
+        const [parsed, auth] = await Promise.all([parseMail(source), authenticateSender(source)])
+        mail = parsed
         this.cache.putParsed(ref.folder, ref.uid, mail)
+        this.cache.putAuth(ref.folder, ref.uid, auth)
         wasSeen = seen
       }
       if (!wasSeen) {
@@ -348,6 +364,15 @@ export class MailSession {
     senderTrusted = false
   ): Promise<MessageDetail> {
     const render = await this.cache.render(mail, allowRemote)
+    const from = firstAddress(mail.from)
+    const warning = assessMessage({
+      fromName: from?.name ?? '',
+      fromAddress: from?.address ?? '',
+      replyTo: firstAddress(mail.replyTo)?.address,
+      links: render.links,
+      auth: this.cache.getAuth(ref.folder, ref.uid) ?? { dmarc: 'unknown' },
+      ownDomain: this.account?.email.split('@')[1]
+    })
     return {
       folder: ref.folder,
       uid: ref.uid,
@@ -359,6 +384,7 @@ export class MailSession {
       bodyUrl: `${MESSAGE_SCHEME}://message/${render.token}`,
       blockedImages: render.blockedImages,
       senderTrusted,
+      warning,
       attachments: mail.attachments
         .map((a, id) => ({ a, id }))
         .filter(({ a }) => !a.related)

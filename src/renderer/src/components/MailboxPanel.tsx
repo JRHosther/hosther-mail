@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import {
   MAX_AUTOREPLY,
@@ -18,15 +18,18 @@ import {
 } from '../mailbox-helpers'
 import { meetsPasswordPolicy } from '../password-policy'
 import { ErrorMessage } from './ErrorMessage'
+import type { MailboxSection } from './AccountMenu'
 import { QuotaBar } from './FolderList'
 
 interface Props {
   /** Reports unsaved autoreply/forwarding changes, so closing can ask first. */
   onDirtyChange(dirty: boolean): void
+  /** Section to scroll to and focus when the panel opens */
+  focusSection?: MailboxSection
 }
 
 /** "Moja skrzynka": quota, automatic reply, forwarding and password (through the Hosther API). */
-export function MailboxPanel({ onDirtyChange }: Props) {
+export function MailboxPanel({ focusSection = null, onDirtyChange }: Props) {
   const [email, setEmail] = useState('')
   const [quota, setQuota] = useState<Quota | null>(null)
   const [settings, setSettings] = useState<MailboxSettings | null>(null)
@@ -84,6 +87,7 @@ export function MailboxPanel({ onDirtyChange }: Props) {
       {settings && (
         <>
           <AutoreplySection
+            focus={focusSection === 'autoreply'}
             saved={settings.autoreply}
             onSaved={setSettings}
             onDirty={setAutoDirty}
@@ -97,18 +101,33 @@ export function MailboxPanel({ onDirtyChange }: Props) {
         </>
       )}
 
-      <PasswordSection />
+      <PasswordSection focus={focusSection === 'password'} />
     </div>
   )
+}
+
+/** Scrolls a section into view and focuses its first field, once, when asked to. */
+function useFocusOnOpen(focus: boolean) {
+  const ref = useRef<HTMLFormElement>(null)
+  const done = useRef(false)
+  useEffect(() => {
+    if (!focus || done.current || !ref.current) return
+    done.current = true
+    ref.current.scrollIntoView({ block: 'start' })
+    ref.current.querySelector<HTMLElement>('input, textarea, button')?.focus()
+  }, [focus])
+  return ref
 }
 
 // ---- automatic reply ------------------------------------------------------------------
 
 function AutoreplySection({
+  focus,
   saved,
   onSaved,
   onDirty
 }: {
+  focus: boolean
   saved: Autoreply
   onSaved(s: MailboxSettings): void
   onDirty(dirty: boolean): void
@@ -122,6 +141,7 @@ function AutoreplySection({
   const [error, setError] = useState<ErrorCode>()
   const [done, setDone] = useState<string | null>(null)
   const today = todayIso()
+  const form = useFocusOnOpen(focus)
 
   const dirty =
     enabled !== saved.enabled ||
@@ -164,7 +184,7 @@ function AutoreplySection({
   }
 
   return (
-    <form className="mailbox-section" onSubmit={save} noValidate>
+    <form className="mailbox-section" ref={form} onSubmit={save} noValidate>
       <h3>{t.autoreplyTitle}</h3>
       <label className="check">
         <input
@@ -371,7 +391,8 @@ function ForwardingSection({
 
 // ---- password -------------------------------------------------------------------------
 
-function PasswordSection() {
+function PasswordSection({ focus }: { focus: boolean }) {
+  const form = useFocusOnOpen(focus)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [repeat, setRepeat] = useState('')
@@ -401,7 +422,7 @@ function PasswordSection() {
   }
 
   return (
-    <form className="mailbox-section" onSubmit={submit} noValidate>
+    <form className="mailbox-section" ref={form} onSubmit={submit} noValidate>
       <h3>{t.changePassword}</h3>
       <p className="muted hint">{t.passwordRules}</p>
 

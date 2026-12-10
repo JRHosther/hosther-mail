@@ -210,7 +210,20 @@ describe('mentionsAttachment', () => {
     'detects "%s"',
     (t) => expect(mentionsAttachment(t)).toBe(true)
   )
-  it('ignores ordinary text', () => {
-    expect(mentionsAttachment('Dzień dobry, dziękuję za spotkanie.')).toBe(false)
-  })
+  it.each([
+    'Dołączam umowę do podpisu',
+    'dołączyłam zdjęcia z wizyty',
+    'Przesyłam fakturę za listopad',
+    'wysyłam Pani skan dowodu',
+    'Przekazuję raport miesięczny',
+    'Wszystko jest w pliku',
+    'cennik w PDF',
+    'please find the offer enclosed'
+  ])('detects "%s"', (t) => expect(mentionsAttachment(t)).toBe(true))
+  it.each([
+    'Dzień dobry, dziękuję za spotkanie.',
+    'Dołącz do nas na spotkaniu w piątek!',
+    'Przesyłam serdeczne pozdrowienia',
+    'Wysyłam potwierdzenie rezerwacji telefonicznie jutro'
+  ])('ignores "%s"', (t) => expect(mentionsAttachment(t)).toBe(false))
 })

@@ -110,6 +110,8 @@ export const t = {
   refresh: 'Odśwież',
   refreshing: 'Odświeżam…',
   logout: 'Wyloguj',
+  accountMenu: 'Moje konto',
+  autoreplyMenu: 'Automatyczna odpowiedź (urlop)',
   loading: 'Wczytuję wiadomości…',
   emptyInbox: 'Skrzynka odbiorcza jest pusta.',
   noSubject: '(bez tematu)',
@@ -151,6 +153,15 @@ export const t = {
     'W treści jest mowa o załączniku, ale żaden plik nie jest dołączony. Wysłać mimo to?',
   confirmDiscard: 'Odrzucić tę wiadomość? Szkic zostanie usunięty i nie da się go przywrócić.',
   sendAnyway: 'Wyślij mimo to',
+  // mistake protection: recipient typos
+  confirmTypo: (typed: string, meant: string) =>
+    `Czy chodziło o ${meant}? Wpisany adres ${typed} wygląda na literówkę.`,
+  fixAddress: 'Popraw',
+  back: 'Wróć',
+  addressFixed: 'Adres poprawiony. Sprawdź odbiorców i kliknij Wyślij.',
+  typoHint: (meant: string) => `Możliwa literówka. Czy chodziło o ${meant}?`,
+  newAddress: 'nowy',
+  newAddressHint: 'Pierwsza wiadomość na ten adres: sprawdź, czy jest poprawny.',
   addAttachment: 'Dodaj załącznik',
   cancel: 'Anuluj',
   recovered: (subject: string) =>
@@ -178,6 +189,13 @@ export const t = {
   flaggedLabel: 'ważna',
   spam: 'To spam',
   notSpam: 'To nie spam',
+  // mistake protection: suspicious mail
+  warningDanger: 'Uwaga, ten mail może być fałszywy',
+  warningCaution: 'Zachowaj ostrożność',
+  warningAdvice:
+    'Nie klikaj w linki, nie otwieraj załączników i nie podawaj haseł ani danych do przelewu. W razie wątpliwości zadzwoń do nadawcy na znany Ci numer.',
+  moveToSpam: 'Przenieś do spamu',
+  suspiciousLabel: 'podejrzana wiadomość',
   movedToTrash: 'Wiadomość przeniesiona do Kosza.',
   movedTo: (folder: string) => `Wiadomość przeniesiona do folderu ${folder}.`,
   deletedForever: 'Wiadomość usunięta na zawsze.',

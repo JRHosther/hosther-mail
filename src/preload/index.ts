@@ -66,6 +66,7 @@ const api: HostherApi = {
     remove: (id) => ipcRenderer.invoke(IPC.contactsRemove, id),
     addSender: (name, email) => ipcRenderer.invoke(IPC.contactsAddSender, { name, email }),
     suggest: (query) => ipcRenderer.invoke(IPC.contactsSuggest, query),
+    checkRecipients: (emails) => ipcRenderer.invoke(IPC.contactsCheckRecipients, emails),
     saveGroup: (group) => ipcRenderer.invoke(IPC.groupsSave, group),
     removeGroup: (id) => ipcRenderer.invoke(IPC.groupsRemove, id),
     removeCollected: (email) => ipcRenderer.invoke(IPC.collectedRemove, email),

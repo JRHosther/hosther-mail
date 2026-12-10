@@ -1,5 +1,5 @@
 import { useEffect, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import type { RecipientSuggestion } from '@shared/ipc'
+import type { RecipientCheck, RecipientSuggestion } from '@shared/ipc'
 import { t } from '../i18n/pl'
 import { isValidEmail, splitRecipients } from '../recipients'
 
@@ -9,6 +9,8 @@ interface Props {
   value: string[]
   disabled?: boolean
   autoFocus?: boolean
+  /** Typo / new-address status by lowercase address */
+  checks?: Record<string, RecipientCheck>
   onChange(next: string[]): void
 }
 
@@ -23,7 +25,8 @@ function addressesOf(s: RecipientSuggestion): string[] {
  * Address field: each address becomes a "chip" (invalid ones are red), and while
  * typing it suggests contacts, groups and collected addresses.
  */
-export function RecipientInput({ id, label, value, disabled, autoFocus, onChange }: Props) {
+export function RecipientInput(props: Props) {
+  const { id, label, value, disabled, autoFocus, checks, onChange } = props
   const [draft, setDraft] = useState('')
   const [suggestions, setSuggestions] = useState<RecipientSuggestion[]>([])
   const [active, setActive] = useState(-1)
@@ -121,9 +124,17 @@ export function RecipientInput({ id, label, value, disabled, autoFocus, onChange
       <div className="chips">
         {value.map((addr) => {
           const valid = isValidEmail(addr)
+          const check = valid ? checks?.[addr.toLowerCase()] : undefined
+          const typo = check?.status === 'typo' ? check.suggestion : null
+          const isNew = check?.status === 'new'
+          const className = !valid ? 'chip invalid' : typo ? 'chip typo' : 'chip'
+          const title = typo ? t.typoHint(typo) : isNew ? t.newAddressHint : addr
           return (
-            <span key={addr} className={valid ? 'chip' : 'chip invalid'} title={addr}>
+            <span key={addr} className={className} title={title}>
+              {typo && <span aria-hidden="true">⚠ </span>}
               {addr}
+              {typo && <span className="sr-only">{t.typoHint(typo)}</span>}
+              {isNew && <span className="chip-tag">{t.newAddress}</span>}
               <button
                 type="button"
                 aria-label={t.removeRecipient(addr)}

@@ -43,7 +43,8 @@ describe('mergeFirstPage with search', () => {
       subject: '',
       date: new Date(0).toISOString(),
       seen: true,
-      flagged: false
+      flagged: false,
+      warning: null
     }))
   })
 

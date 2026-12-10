@@ -22,3 +22,15 @@ export function splitRecipients(input: string): string[] {
   }
   return out.map((a) => a.trim())
 }
+
+/** Replaces one address in a recipient list, without creating a duplicate. */
+export function replaceAddress(list: string[], from: string, to: string): string[] {
+  const key = from.toLowerCase()
+  if (!list.some((a) => a.toLowerCase() === key)) return list
+  const out: string[] = []
+  for (const a of list) {
+    const next = a.toLowerCase() === key ? to : a
+    if (!out.some((o) => o.toLowerCase() === next.toLowerCase())) out.push(next)
+  }
+  return out
+}

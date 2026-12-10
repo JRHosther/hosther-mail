@@ -20,6 +20,7 @@ export const IPC = {
   contactsRemove: 'contacts:remove',
   contactsAddSender: 'contacts:add-sender',
   contactsSuggest: 'contacts:suggest',
+  contactsCheckRecipients: 'contacts:check-recipients',
   groupsSave: 'groups:save',
   groupsRemove: 'groups:remove',
   collectedRemove: 'collected:remove',
@@ -88,6 +89,15 @@ export interface FolderInfo {
   total: number
 }
 
+/** How strongly a message looks fake: danger = red warning, warn = be careful. */
+export type WarningLevel = 'danger' | 'warn'
+
+/** The "this mail may be fake" warning, with plain reasons (at most three). */
+export interface MailWarning {
+  level: WarningLevel
+  reasons: string[]
+}
+
 export interface MessageSummary {
   uid: number
   fromName: string
@@ -98,6 +108,8 @@ export interface MessageSummary {
   seen: boolean
   /** Marked as important (\Flagged) */
   flagged: boolean
+  /** The sender looks fake (judged from the sender alone) */
+  warning: WarningLevel | null
 }
 
 export interface ListMessagesRequest {
@@ -147,6 +159,8 @@ export interface MessageDetail {
   blockedImages: number
   /** The sender is on the "always show images" list */
   senderTrusted: boolean
+  /** Signs that the message may be fake, or null */
+  warning: MailWarning | null
   attachments: AttachmentInfo[]
 }
 
@@ -214,7 +228,13 @@ export interface AddressBook {
   collected: CollectedAddress[]
   /** Senders whose remote images are always shown (lowercase addresses) */
   trustedSenders: string[]
+  /** Addresses mail was received from (lowercase), to catch typos in recipients */
+  knownSenders: string[]
 }
+
+/** A recipient before sending: known, a probable typo (with the likely address) or new. */
+export type RecipientCheck =
+  { email: string; status: 'known' | 'new' } | { email: string; status: 'typo'; suggestion: string }
 
 /** One suggestion in a recipient field. A group carries all its members' addresses. */
 export type RecipientSuggestion =
@@ -397,6 +417,8 @@ export interface HostherApi {
     /** Adds a message sender; returns the existing contact if the address is known */
     addSender(name: string, email: string): Promise<Result<{ added: boolean }>>
     suggest(query: string): Promise<Result<RecipientSuggestion[]>>
+    /** Flags probable typos and new addresses among recipients */
+    checkRecipients(emails: string[]): Promise<Result<RecipientCheck[]>>
     saveGroup(group: ContactGroup): Promise<Result<AddressBook>>
     removeGroup(id: string): Promise<Result<AddressBook>>
     removeCollected(email: string): Promise<Result<AddressBook>>

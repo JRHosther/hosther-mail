@@ -27,6 +27,7 @@ import { normalizeQuery } from '../services/mail/search-query'
 import type { ContactStore } from '../services/contacts/contact-store'
 import type { ContactsService } from '../services/contacts/contacts-service'
 import { suggestRecipients } from '../services/contacts/suggest'
+import { checkRecipients } from '../services/contacts/typos'
 import { AppError } from '../errors/app-error'
 import { getSettings, saveSettings } from '../services/settings'
 import { MAX_SIGNATURE_IMAGE_BYTES } from '../services/compose/outgoing-html'
@@ -614,6 +615,15 @@ export function registerContactsIpc(contacts: ContactsService, session: MailSess
     const p = z.string().max(200).safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return withBook('contacts.suggest', async (s) => suggestRecipients(await s.get(), p.data))
+  })
+
+  handle(IPC.contactsCheckRecipients, async (_e, raw) => {
+    const p = z.array(z.string().max(320)).max(200).safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    const own = session.currentAccount?.email ?? ''
+    return withBook('contacts.checkRecipients', async (s) =>
+      checkRecipients(p.data, [own, ...(await s.knownAddresses())])
+    )
   })
 
   handle(IPC.groupsSave, async (_e, raw) => {

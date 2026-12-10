@@ -1,5 +1,22 @@
 # Status projektu
 
+## 2026-12-10 — M11: ochrona przed wpadkami — czeka na test na żywo
+### Zrobione
+- **Ostrzeżenie przed fałszywym mailem:** czerwony pasek „Uwaga, ten mail może być fałszywy” albo żółty „Zachowaj ostrożność” nad wiadomością, z powodami (najwyżej 3) i radą, oraz przycisk „Przenieś do spamu”. Znak ⚠ na liście (tylko na podstawie nadawcy). Sygnały: nazwa banku/kuriera/urzędu/serwisu (~55 marek, `brands.ts`) wysłana z obcej domeny, domena łudząco podobna do prawdziwej, znaki udające litery (punycode), link podpisany innym adresem niż prowadzi, link na sam adres IP, skracacze linków, „odpowiedz do” w innej domenie, nieudana weryfikacja nadawcy (DKIM/SPF/DMARC przez bibliotekę mailauth, limit 4 s). Program nigdy nie pisze, że mail jest bezpieczny. Przy groźnym mailu nie ma „Zawsze pokazuj obrazki od…” ani „Dodaj do kontaktów”.
+- **Literówki w adresie odbiorcy:** adres podobny do znanego (kontakty, adresy, na które się pisało, nadawcy odebranej poczty — zapamiętywani lokalnie, zaszyfrowani) albo do popularnej domeny (gmial.com, wp.ppl, gmail.con) jest pomarańczowy z ⚠; przy wysyłce okienko „Czy chodziło o …?” z przyciskami „Popraw” (poprawia i wraca do wiadomości), „Wyślij mimo to”, „Wróć”. Całkiem nowy adres dostaje tylko znacznik „nowy”.
+- **Więcej zwrotów o załączniku:** „dołączam”, „przesyłam/wysyłam/przekazuję fakturę, skan, zdjęcia, umowę, ofertę…”, „w pliku”, „w PDF”, „skan”, „enclosed”. Zaproszenia typu „Dołącz do nas” nie są liczone.
+- **Menu konta:** kliknięcie adresu na górnym pasku → Zmień hasło, Automatyczna odpowiedź (urlop), Moja skrzynka, Wyloguj (osobny przycisk „Wyloguj” zniknął z paska). Okno otwiera się od razu we właściwym miejscu.
+- Testy: jednostkowe 224, e2e, scenariusz interfejsu (16 kroków) w trybie produkcyjnym i deweloperskim, jasny i ciemny motyw.
+
+### Lista kontrolna testu na żywo (M11)
+1. Lista i otwarta wiadomość z prawdziwej skrzynki: zwykłe maile (faktury, newslettery, poczta od współpracowników) **bez** ostrzeżenia — najważniejsze, żeby nie było fałszywych alarmów.
+2. Mail ze spamu/phishingu (jeśli jakiś jest w skrzynce): czy pojawia się ostrzeżenie i czy powody są zrozumiałe.
+3. Nowa wiadomość, Do: adres znanej osoby z literówką (np. jedna litera zamieniona) — pomarańczowy adres, przy „Wyślij” pytanie „Czy chodziło o …?”; „Popraw” poprawia. **Nie wysyłać** — po teście „Odrzuć”.
+4. Nowa wiadomość, Do: `ktos@gmial.com` — podpowiedź `gmail.com`; całkiem nowy adres — znacznik „nowy”.
+5. Treść „Przesyłam fakturę” bez załącznika → przy „Wyślij” pytanie o załącznik.
+6. Menu pod adresem konta: każda z czterech pozycji robi to, co mówi.
+
+
 ## 2026-12-03 — Pilotaż u pierwszej klientki: poprawka połączenia
 - Instalacja: Windows 11 z Inteligentną kontrolą aplikacji zablokował niepodpisany instalator (brak „Uruchom mimo to”); klientka wyłączyła tę funkcję (decyzja po stronie klienta, nieodwracalna bez reinstalacji Windows). **Podpis kodu (Azure Artifact Signing) — pilne przed kolejnymi klientami.**
 - Logowanie: sieć firmowa nie przepuszczała `serwer.hosther.pl:993` (timeout), Outlook działał z `hotelmaraton.pl:993`. Poprawka: łączenie przez domenę klienta, gdy prowadzi do serwera Hosther (patrz decisions.md), + test nazw i portów w raporcie diagnostycznym. Backend podaje adresy IP serwera.

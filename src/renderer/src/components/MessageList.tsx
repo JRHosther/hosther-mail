@@ -46,6 +46,15 @@ export function MessageList(props: Props) {
                   {m.fromName || m.fromAddress || t.unknownSender}
                 </span>
                 <span className="meta">
+                  {m.warning && (
+                    <span
+                      className={`warn-mark warn-mark-${m.warning}`}
+                      title={t.suspiciousLabel}
+                      aria-label={t.suspiciousLabel}
+                    >
+                      ⚠
+                    </span>
+                  )}
                   {m.flagged && (
                     <span className="flag-mark" title={t.flag} aria-label={t.flaggedLabel}>
                       ★

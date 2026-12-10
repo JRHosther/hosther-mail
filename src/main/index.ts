@@ -89,6 +89,12 @@ if (!app.requestSingleInstanceLock()) {
     registerSupportIpc(mailSession, compose, resolver)
     registerMailboxIpc(mailSession, hostherApi)
     registerContactsIpc(contacts, mailSession)
+    mailSession.onSendersListed = (account, senders) => {
+      contacts
+        .storeFor(account)
+        .rememberSenders(senders)
+        .catch((err) => logger.warn('remembering senders failed', err))
+    }
     mailSession.isTrustedSender = (account, email) =>
       account ? contacts.storeFor(account).isTrusted(email) : Promise.resolve(false)
     app.on('web-contents-created', (_e, contents) => attachContextMenu(contents))

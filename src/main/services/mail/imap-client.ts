@@ -66,7 +66,8 @@ export async function listMessages(
         subject: msg.envelope?.subject ?? '',
         date: toIso(msg.envelope?.date ?? msg.internalDate),
         seen: msg.flags?.has('\\Seen') ?? false,
-        flagged: msg.flags?.has('\\Flagged') ?? false
+        flagged: msg.flags?.has('\\Flagged') ?? false,
+        warning: null
       })
     }
     messages.sort((a, b) => b.uid - a.uid)

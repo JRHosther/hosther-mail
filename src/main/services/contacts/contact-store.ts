@@ -7,8 +7,18 @@ import { AppError } from '../../errors/app-error'
 import { logger } from '../diagnostics/logger'
 
 const MAX_COLLECTED = 2000
+const MAX_SENDERS = 3000
 
-const empty = (): AddressBook => ({ contacts: [], groups: [], collected: [], trustedSenders: [] })
+const empty = (): AddressBook => ({
+  contacts: [],
+  groups: [],
+  collected: [],
+  trustedSenders: [],
+  knownSenders: []
+})
+
+const strings = (x: unknown): string[] =>
+  Array.isArray(x) ? x.filter((v): v is string => typeof v === 'string') : []
 
 function fileFor(account: string): string {
   // The file name does not reveal the address.
@@ -52,9 +62,8 @@ export class ContactStore {
         contacts: Array.isArray(parsed.contacts) ? parsed.contacts : [],
         groups: Array.isArray(parsed.groups) ? parsed.groups : [],
         collected: Array.isArray(parsed.collected) ? parsed.collected : [],
-        trustedSenders: Array.isArray(parsed.trustedSenders)
-          ? parsed.trustedSenders.filter((x): x is string => typeof x === 'string')
-          : []
+        trustedSenders: strings(parsed.trustedSenders),
+        knownSenders: strings(parsed.knownSenders)
       }
     } catch (err) {
       // Never lose the old data: set the unreadable file aside (it may decrypt later),
@@ -164,6 +173,36 @@ export class ContactStore {
       book.collected = byRecency(book.collected).slice(0, MAX_COLLECTED)
     }
     await this.save()
+  }
+
+  /** Remembers who mail came from; written only when a new address shows up. */
+  async rememberSenders(emails: string[]): Promise<void> {
+    const book = await this.get()
+    const known = new Set(book.knownSenders)
+    let added = false
+    for (const email of emails) {
+      const key = email.trim().toLowerCase()
+      if (!key.includes('@') || key.length > 254 || known.has(key)) continue
+      known.add(key)
+      book.knownSenders.push(key)
+      added = true
+    }
+    if (!added) return
+    // Oldest first: when full, the longest-known addresses make room.
+    if (book.knownSenders.length > MAX_SENDERS) {
+      book.knownSenders = book.knownSenders.slice(-MAX_SENDERS)
+    }
+    await this.save()
+  }
+
+  /** Every address the user has written to or received mail from. */
+  async knownAddresses(): Promise<string[]> {
+    const book = await this.get()
+    return [
+      ...book.contacts.flatMap((c) => c.emails),
+      ...book.collected.map((a) => a.email),
+      ...book.knownSenders
+    ]
   }
 
   async isTrusted(email: string): Promise<boolean> {

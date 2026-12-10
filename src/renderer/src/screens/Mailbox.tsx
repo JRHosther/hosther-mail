@@ -20,7 +20,8 @@ import { PromptDialog } from '../components/PromptDialog'
 import { FolderList } from '../components/FolderList'
 import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
-import { SettingsDialog } from '../components/SettingsDialog'
+import { SettingsDialog, type SettingsStart } from '../components/SettingsDialog'
+import { AccountMenu } from '../components/AccountMenu'
 import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
@@ -68,7 +69,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [composeError, setComposeError] = useState<ErrorCode>()
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
   const [toast, setToast] = useState<string | null>(null)
-  const [showSettings, setShowSettings] = useState(false)
+  const [showSettings, setShowSettings] = useState<SettingsStart | false>(false)
   const [view, setView] = useState<'mail' | 'contacts'>('mail')
   const composeRef = useRef<ComposeHandle>(null)
   const [quota, setQuota] = useState<Quota | null>(null)
@@ -523,13 +524,14 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         >
           {view === 'mail' ? t.contacts : t.mail}
         </button>
-        <div className="account">{email}</div>
+        <AccountMenu
+          email={email}
+          onOpenMailbox={(section) => setShowSettings({ tab: 'mailbox', section })}
+          onLogout={() => void logout()}
+        />
         <SupportButton />
-        <button type="button" onClick={() => setShowSettings(true)}>
+        <button type="button" onClick={() => setShowSettings({ tab: 'general', section: null })}>
           {t.settings}
-        </button>
-        <button type="button" onClick={logout}>
-          {t.logout}
         </button>
       </header>
 
@@ -733,7 +735,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         </div>
       )}
 
-      {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsDialog start={showSettings} onClose={() => setShowSettings(false)} />
+      )}
     </div>
   )
 }

@@ -15,18 +15,26 @@ import { RichEditor } from './RichEditor'
 import { MailboxPanel } from './MailboxPanel'
 import { ErrorMessage } from './ErrorMessage'
 import { ConfirmDialog } from './ConfirmDialog'
-
-interface Props {
-  onClose(): void
-}
+import type { MailboxSection } from './AccountMenu'
 
 type Tab = 'general' | 'writing' | 'templates' | 'trusted' | 'mailbox'
+
+/** Where the dialog opens (the account menu goes straight to a mailbox section). */
+export interface SettingsStart {
+  tab: Tab
+  section: MailboxSection
+}
+
+interface Props {
+  start?: SettingsStart
+  onClose(): void
+}
 
 const TEXT_SIZES: TextSize[] = ['normal', 'large', 'xlarge']
 
 /** Settings: a few well-chosen options in five tabs (sender, writing, templates, trusted senders, my mailbox). */
-export function SettingsDialog({ onClose }: Props) {
-  const [tab, setTab] = useState<Tab>('general')
+export function SettingsDialog({ start, onClose }: Props) {
+  const [tab, setTab] = useState<Tab>(start?.tab ?? 'general')
   const [settings, setSettings] = useState<Settings | null>(null)
   const [trusted, setTrusted] = useState<string[]>([])
   const [error, setError] = useState<ErrorCode>()
@@ -34,7 +42,7 @@ export function SettingsDialog({ onClose }: Props) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   // The mailbox tab loads from the server, so it mounts on first visit and then stays
   // mounted (hidden) to keep what was typed when switching tabs.
-  const [mailboxOpened, setMailboxOpened] = useState(false)
+  const [mailboxOpened, setMailboxOpened] = useState(start?.tab === 'mailbox')
   const [mailboxDirty, setMailboxDirty] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const signatureEditor = useRef<Editor | null>(null)
@@ -406,7 +414,10 @@ export function SettingsDialog({ onClose }: Props) {
 
               {mailboxOpened && (
                 <div hidden={tab !== 'mailbox'}>
-                  <MailboxPanel onDirtyChange={setMailboxDirty} />
+                  <MailboxPanel
+                    focusSection={start?.tab === 'mailbox' ? start.section : null}
+                    onDirtyChange={setMailboxDirty}
+                  />
                 </div>
               )}
             </div>
