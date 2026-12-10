@@ -24,6 +24,7 @@ import { t } from '../i18n/pl'
 import { isValidEmail, replaceAddress } from '../recipients'
 import { ConfirmDialog, type ConfirmAnswer, type ConfirmRequest } from './ConfirmDialog'
 import { RecipientInput } from './RecipientInput'
+import { SendLaterMenu } from './SendLaterMenu'
 import { RichEditor } from './RichEditor'
 
 const CHECK_DELAY_MS = 300
@@ -33,7 +34,10 @@ function byAddress(list: RecipientCheck[]): Record<string, RecipientCheck> {
 }
 
 export type ComposeOutcome =
-  { kind: 'sent'; savedToSent: boolean } | { kind: 'saved' } | { kind: 'discarded' }
+  | { kind: 'sent'; savedToSent: boolean }
+  | { kind: 'scheduled'; sendAt: string }
+  | { kind: 'saved' }
+  | { kind: 'discarded' }
 
 export interface ComposeHandle {
   /** Saves the message to Drafts (if anything was written) and closes the composer. */
@@ -132,6 +136,14 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   /** Once something was saved, keep saving even if the text is changed back. */
   const everSaved = useRef(false)
   const closed = useRef(false)
+  /** A send or schedule on its way to the main process: the composer closes itself after it. */
+  const inFlight = useRef<Promise<unknown> | null>(null)
+  const track = <T,>(p: Promise<T>): Promise<T> => {
+    inFlight.current = p.finally(() => {
+      inFlight.current = null
+    })
+    return p
+  }
   const mounted = useRef(false)
   // Latest values for timers and imperative calls.
   const latest = useRef({ to, cc, bcc, subject, attachments, includeSignature })
@@ -223,6 +235,11 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
 
   const saveAndClose = useCallback(async () => {
     if (closed.current) return
+    if (inFlight.current) {
+      // Being sent right now: never save it as a draft as well.
+      await inFlight.current.catch(() => undefined)
+      return
+    }
     if (saveTimer.current) clearTimeout(saveTimer.current)
     if (countdownTimer.current) clearInterval(countdownTimer.current)
     const changed = hasChanges()
@@ -319,21 +336,22 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     }
   }
 
-  async function startSend() {
+  /** The checks before anything leaves: recipients, typos, subject, attachment. */
+  async function readyToSend(): Promise<boolean> {
     setError(undefined)
     const all = [...to, ...cc, ...bcc]
     if (all.length === 0) {
       setError('NO_RECIPIENTS')
-      return
+      return false
     }
     if (all.some((a) => !isValidEmail(a))) {
       setError('INVALID_RECIPIENT')
-      return
+      return false
     }
-    if (!(await typosConfirmed(all))) return
+    if (!(await typosConfirmed(all))) return false
     if (!subject.trim()) {
       const yes = await ask({ message: t.confirmNoSubject, confirmLabel: t.send })
-      if (!yes) return
+      if (!yes) return false
     }
     const text = liveEditor()?.getText() ?? ''
     if (attachments.length === 0 && mentionsAttachment(`${subject}\n${text}`)) {
@@ -342,8 +360,14 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
         confirmLabel: t.sendAnyway,
         cancelLabel: t.addAttachment
       })
-      if (!yes) return
+      if (!yes) return false
     }
+
+    return true
+  }
+
+  async function startSend() {
+    if (!(await readyToSend())) return
 
     // "Cofnij" window: nothing leaves the computer until the countdown ends.
     if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -361,6 +385,23 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     }, 1000)
   }
 
+  async function scheduleSend(at: Date) {
+    if (!(await readyToSend())) return
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    setPhase('sending')
+    const fields = { ...collectFields(), to, cc, bcc }
+    const res = await track(
+      window.hosther.compose.schedule({ composeId, fields, sendAt: at.toISOString() })
+    )
+    if (res.ok) {
+      closed.current = true
+      onClosed({ kind: 'scheduled', sendAt: res.data.sendAt })
+      return
+    }
+    setPhase('editing')
+    if (!endsSession(res.code)) setError(res.code)
+  }
+
   function undoSend() {
     if (countdownTimer.current) clearInterval(countdownTimer.current)
     countdownTimer.current = null
@@ -371,7 +412,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   async function doSend() {
     setPhase('sending')
     const fields = { ...collectFields(), to, cc, bcc }
-    const res = await window.hosther.compose.send({ composeId, fields })
+    const res = await track(window.hosther.compose.send({ composeId, fields }))
     if (res.ok) {
       closed.current = true
       onClosed({ kind: 'sent', savedToSent: res.data.savedToSent })
@@ -569,6 +610,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           >
             {phase === 'sending' ? t.sending : t.send}
           </button>
+          <SendLaterMenu disabled={busy} onPick={(at) => void scheduleSend(at)} />
           <button type="button" disabled={busy} onClick={() => void addFiles()}>
             {t.attachFile}
           </button>

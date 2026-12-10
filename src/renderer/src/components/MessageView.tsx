@@ -23,6 +23,9 @@ interface Props {
   onSpam(isSpam: boolean): void
   onAddSender(name: string, email: string): void
   onTrustSender(email: string): void
+  onNotInvoice(): void
+  onSendNow(): void
+  onCancelSchedule(): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
@@ -88,6 +91,27 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
           </button>
         )}
       </div>
+      {detail.scheduledFor && (
+        <div className="info-bar scheduled-bar" role="status">
+          <span>{t.scheduledInfo(formatFullDate(detail.scheduledFor))}</span>
+          <span className="banner-actions">
+            <button type="button" className="primary-inline" onClick={actions.onSendNow}>
+              {t.sendNow}
+            </button>
+            <button type="button" onClick={actions.onCancelSchedule}>
+              {t.cancelSchedule}
+            </button>
+          </span>
+        </div>
+      )}
+      {detail.sortedInvoice && (
+        <div className="info-bar" role="status">
+          <span>{t.sortedInvoiceInfo}</span>
+          <button type="button" onClick={actions.onNotInvoice}>
+            {t.notInvoice}
+          </button>
+        </div>
+      )}
       {detail.warning && (
         <div
           className={`mail-warning mail-warning-${detail.warning.level}`}

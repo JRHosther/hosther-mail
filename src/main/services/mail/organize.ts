@@ -139,6 +139,20 @@ export async function createFolder(
   return path
 }
 
+/**
+ * A top-level folder the program itself uses ("Faktury", "Zaplanowane"): an existing
+ * one with that name (any case) is reused, otherwise it is created and subscribed.
+ */
+export async function ensureFolder(client: ImapFlow, name: string): Promise<string> {
+  const ctx = await folderContext(client)
+  const existing = ctx.folders.find((f) => f.editable && f.depth === 0 && sameFolder(f.name, name))
+  if (existing) return existing.path
+  const path = childPath(null, name, ctx.prefix, ctx.delimiter)
+  await client.mailboxCreate(path)
+  await client.mailboxSubscribe(path).catch(() => undefined)
+  return path
+}
+
 export async function renameFolder(
   client: ImapFlow,
   path: string,

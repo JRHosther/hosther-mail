@@ -36,6 +36,8 @@ import { MESSAGE_SCHEME } from '@shared/ipc'
 import type { MessageCache } from '../services/mail/message-cache'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
+import type { InvoiceSorter } from '../services/mail/invoice-sorter'
+import type { ScheduledSender } from '../services/compose/scheduled-sender'
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -272,6 +274,11 @@ const saveDraftSchema = z.object({
   force: z.boolean()
 })
 const sendSchema = z.object({ composeId: composeIdSchema, fields: fieldsSchema })
+const scheduleSchema = z.object({
+  composeId: composeIdSchema,
+  fields: fieldsSchema,
+  sendAt: z.iso.datetime({ offset: true })
+})
 const addPathsSchema = z.object({
   composeId: composeIdSchema,
   paths: z.array(z.string().min(1).max(4096)).max(50)
@@ -288,6 +295,7 @@ const settingsSchema = z.object({
   fontSize: z.number().refine((n) => (FONT_SIZES as readonly number[]).includes(n)),
   textSize: z.enum(['normal', 'large', 'xlarge']),
   theme: z.enum(['system', 'light', 'dark']),
+  sortInvoices: z.boolean(),
   templates: z
     .array(
       z.object({
@@ -364,6 +372,13 @@ export function registerComposeIpc(
     const parsed = sendSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'INVALID_RECIPIENT' }
     return compose.send(parsed.data.composeId, parsed.data.fields)
+  })
+
+  handle(IPC.composeSchedule, async (_e, raw) => {
+    const parsed = scheduleSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'SCHEDULE_INVALID' }
+    const { composeId, fields, sendAt } = parsed.data
+    return compose.schedule(composeId, fields, new Date(sendAt))
   })
 
   handle(IPC.composeListRecovered, () => compose.listRecovered())
@@ -664,5 +679,42 @@ export function registerContactsIpc(contacts: ContactsService, session: MailSess
     const p = emailSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return withBook('collected.promote', (s) => s.promoteCollected(p.data))
+  })
+}
+
+export function registerM12Ipc(
+  session: MailSession,
+  invoices: InvoiceSorter,
+  scheduled: ScheduledSender
+): void {
+  handle(IPC.invoicesAnswerOffer, async (_e, raw) => {
+    const p = z.boolean().safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return invoices.answerOffer(p.data)
+  })
+
+  handle(IPC.invoicesNotInvoice, async (_e, raw) => {
+    const p = refSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    // The sender comes from the message itself, never from the window.
+    const sender = await session.withClient('invoices.sender', async (c) => {
+      const mail = await session.getOrFetch(c, p.data)
+      const from = mail.from?.value[0]?.address ?? ''
+      return from
+    })
+    if (!sender.ok) return sender
+    return invoices.notInvoice(p.data, sender.data)
+  })
+
+  handle(IPC.scheduledSendNow, async (_e, raw) => {
+    const p = refSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return scheduled.send(p.data)
+  })
+
+  handle(IPC.scheduledCancel, async (_e, raw) => {
+    const p = refSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return scheduled.cancel(p.data)
   })
 }

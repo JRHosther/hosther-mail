@@ -36,6 +36,7 @@ export const errorMessages: Record<ErrorCode, string> = {
     'Ta wiadomość jest zbyt duża, żeby ją tu wyświetlić — otwórz ją w poczcie przez przeglądarkę.',
   SAVE_FAILED: 'Nie udało się zapisać pliku — wybierz inny folder, np. Pulpit, i spróbuj ponownie.',
   NO_RECIPIENTS: 'Dodaj co najmniej jednego odbiorcę w polu „Do”.',
+  SCHEDULE_INVALID: 'Wybierz termin co najmniej minutę od teraz, najdalej za rok.',
   INVALID_RECIPIENT: 'Jeden z adresów jest niepoprawny — popraw adresy zaznaczone na czerwono.',
   RECIPIENT_REJECTED:
     'Serwer odrzucił jednego z odbiorców — sprawdź, czy adresy są wpisane poprawnie, i wyślij ponownie.',
@@ -153,6 +154,40 @@ export const t = {
     'W treści jest mowa o załączniku, ale żaden plik nie jest dołączony. Wysłać mimo to?',
   confirmDiscard: 'Odrzucić tę wiadomość? Szkic zostanie usunięty i nie da się go przywrócić.',
   sendAnyway: 'Wyślij mimo to',
+  // send later
+  sendLater: 'Wyślij później',
+  sendLaterTomorrow: 'Jutro rano, 8:00',
+  sendLaterMonday: 'W poniedziałek rano, 8:00',
+  sendLaterPick: 'Wybierz dzień i godzinę',
+  schedule: 'Zaplanuj',
+  scheduledToast: (when: string) =>
+    `Wiadomość zostanie wysłana ${when}. Czeka w folderze Zaplanowane — program musi być wtedy włączony.`,
+  scheduledInfo: (when: string) => `Zaplanowana wysyłka: ${when}.`,
+  sendNow: 'Wyślij teraz',
+  cancelSchedule: 'Anuluj wysyłkę',
+  scheduleCancelled:
+    'Wysyłka anulowana. Wiadomość jest w folderze Robocze — możesz ją poprawić i wysłać.',
+  scheduledSentToast: (subject: string) =>
+    `Wysłano zaplanowaną wiadomość „${subject || '(bez tematu)'}”.`,
+  scheduledFailedToast: (subject: string) =>
+    `Nie udało się wysłać zaplanowanej wiadomości „${subject || '(bez tematu)'}”. Czeka w folderze Zaplanowane.`,
+  missedQuestion: (subject: string, to: string, when: string) =>
+    `Wiadomość „${subject || '(bez tematu)'}” do ${to} miała zostać wysłana ${when}, ale program był wtedy wyłączony. Wysłać ją teraz?`,
+  openScheduled: 'Otwórz',
+  // invoices
+  invoicesSorted: (n: number) =>
+    `Przeniesiono ${n} ${plural(n, 'fakturę', 'faktury', 'faktur')} do folderu Faktury.`,
+  invoicesFound: (n: number) =>
+    `W Odebranych ${plural(n, 'jest', 'są', 'jest')} ${n} ${plural(n, 'faktura', 'faktury', 'faktur')}. Przenieść je do folderu Faktury? Nowe faktury program będzie odkładał tam sam.`,
+  moveInvoices: 'Przenieś',
+  leaveInvoices: 'Nie, zostaw',
+  sortedInvoiceInfo: 'Program odłożył tę wiadomość do folderu Faktury.',
+  notInvoice: 'To nie faktura',
+  notInvoiceDone:
+    'Wiadomość wróciła do Odebranych. Poczty od tego nadawcy program nie będzie już odkładał.',
+  sortInvoicesSetting: 'Odkładaj faktury do folderu Faktury',
+  sortInvoicesHint:
+    'Nowe maile z fakturą w załączniku trafiają do osobnego folderu (gdy program jest włączony).',
   // mistake protection: recipient typos
   confirmTypo: (typed: string, meant: string) =>
     `Czy chodziło o ${meant}? Wpisany adres ${typed} wygląda na literówkę.`,

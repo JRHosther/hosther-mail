@@ -2,6 +2,15 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-10 — M12: faktury i „Wyślij później”
+- **Decyzje właściciela:** faktury są przenoszone (nie tylko oznaczane) do folderu „Faktury”; przycisk „To nie faktura” zapamiętuje nadawcę; jednorazowe pytanie o starsze faktury; przełącznik w Ustawieniach, domyślnie włączony; po przegapionym terminie wysyłki program pyta zamiast wysyłać; ostrzeżenie przy zamykaniu okna z czekającymi wiadomościami. Dawny M12 (status serwera) to teraz M13.
+- **Faktury rozpoznawane bez pobierania treści** (temat, nadawca, lista załączników z BODYSTRUCTURE): szybkie i bez czytania poczty. Reguły celowo ostre — przeoczona faktura zostaje w Odebranych, a fałszywe trafienie chowałoby wiadomość. Podejrzanych maili (M11) nie przenosimy: „faktura do zapłaty” od oszusta nie może wyglądać na odłożoną.
+- **Program pamięta, które wiadomości już widział** (najwyższy UID Odebranych, plik `invoice-state.json`), a przeniesione oznacza słowem kluczowym `$HostherSorted` na serwerze — wiadomość przeniesiona ręcznie z powrotem nie wraca do Faktur. Nadawcy „To nie faktura” zapisani jako skróty SHA-256, nie adresy.
+- **Sortowanie w programie, nie na serwerze:** reguły Sieve w Plesku działałyby także przy wyłączonym komputerze, ale to osobna konfiguracja serwera per skrzynka; na pilotaż wystarczy program. Do rozważenia później.
+- **„Wyślij później” w programie, nie na serwerze:** wysyłka z backendu wymagałaby przechowywania cudzych wiadomości i wysyłania w imieniu klientek (RODO, bezpieczeństwo). Wiadomość czeka jako gotowy mail w folderze „Zaplanowane” na serwerze (z Bcc i znacznikami Hosther, dlatego „Anuluj wysyłkę” zamienia ją z powrotem w szkic). Przy wysyłce znaczniki i Bcc są usuwane, a data ustawiana na faktyczną.
+- **Najpierw usunięcie z „Zaplanowanych”, potem wysyłka:** dwa komputery z tym samym kontem nie wyślą wiadomości dwa razy; gdy wysyłka się nie uda, wiadomość wraca do folderu.
+- **10 minut tolerancji:** program sprawdza co 30 s, więc spóźnienie do 10 minut (np. chwilowy brak sieci) to zwykła wysyłka; większe oznacza wyłączony komputer i wtedy decyduje użytkowniczka.
+
 ## 2026-12-10 — M11: ochrona przed wpadkami
 - **Decyzje właściciela:** ostrzeżenie dwustopniowe (czerwone/żółte) z przyciskiem „Przenieś do spamu”; znak ⚠ także na liście; zbieranie adresów nadawców (lokalnie, zaszyfrowane) do wykrywania literówek; literówka → okienko przy wysyłce, nowy adres → tylko znacznik „nowy”; menu pod adresem konta.
 - **Weryfikacja nadawcy w programie (mailauth, MIT), nie z nagłówków serwera:** nagłówki `Authentication-Results` zależą od konfiguracji serwera i mogą być podrobione w treści maila; program sam sprawdza DKIM/SPF/DMARC (zapytania DNS) przy pobieraniu wiadomości, adres IP nadawcy bierze z pierwszego publicznego adresu w nagłówkach `Received`. Limit 4 s; błąd albo brak sieci = „nie wiadomo”, nigdy ostrzeżenie.

@@ -55,7 +55,17 @@ export const IPC = {
   supportContact: 'support:contact',
   supportMailto: 'support:mailto',
   supportSaveReport: 'support:save-report',
+  invoicesAnswerOffer: 'invoices:answer-offer',
+  invoicesNotInvoice: 'invoices:not-invoice',
+  composeSchedule: 'compose:schedule',
+  scheduledSendNow: 'scheduled:send-now',
+  scheduledCancel: 'scheduled:cancel',
   // main → renderer events
+  evtInvoicesSorted: 'evt:invoices-sorted',
+  evtInvoicesFound: 'evt:invoices-found',
+  evtScheduledMissed: 'evt:scheduled-missed',
+  evtScheduledSent: 'evt:scheduled-sent',
+  evtScheduledFailed: 'evt:scheduled-failed',
   evtMailChanged: 'evt:mail-changed',
   evtConnection: 'evt:connection',
   evtSessionExpired: 'evt:session-expired'
@@ -161,6 +171,10 @@ export interface MessageDetail {
   senderTrusted: boolean
   /** Signs that the message may be fake, or null */
   warning: MailWarning | null
+  /** Filed into "Faktury" by the program (offers "To nie faktura") */
+  sortedInvoice: boolean
+  /** A message waiting in "Zaplanowane": when it will be sent (ISO 8601) */
+  scheduledFor: string | null
   attachments: AttachmentInfo[]
 }
 
@@ -321,6 +335,8 @@ export interface Settings {
   textSize: TextSize
   theme: Theme
   templates: ReplyTemplate[]
+  /** Move incoming invoices to the "Faktury" folder */
+  sortInvoices: boolean
 }
 
 /** Upper limit for a whole outgoing message, attachments included (after encoding). */
@@ -355,6 +371,23 @@ export type SupportStart =
   | { mode: 'offline'; reason: 'notLoggedIn' | 'mailboxUnavailable'; report: string }
 
 /** The API exposed to the renderer as `window.hosther`. */
+/** A scheduled message whose time came while the program was not running. */
+export interface ScheduledInfo {
+  folder: string
+  uid: number
+  subject: string
+  to: string[]
+  /** ISO 8601 */
+  sendAt: string
+}
+
+export interface ScheduleRequest {
+  composeId: string
+  fields: ComposeFields
+  /** ISO 8601 */
+  sendAt: string
+}
+
 export interface HostherApi {
   auth: {
     login(req: LoginRequest): Promise<Result<SessionInfo>>
@@ -390,9 +423,27 @@ export interface HostherApi {
     saveDraft(req: SaveDraftRequest): Promise<Result<DraftSaveResult>>
     discard(composeId: string): Promise<Result<null>>
     send(req: SendRequest): Promise<Result<SendResult>>
+    /** "Wyślij później": stores the message in "Zaplanowane" */
+    schedule(req: ScheduleRequest): Promise<Result<{ sendAt: string }>>
     listRecovered(): Promise<Result<RecoveredDraft[]>>
     restore(backupId: string): Promise<Result<ComposeInit>>
     dropRecovered(backupId: string): Promise<Result<null>>
+  }
+  invoices: {
+    /** The one-time offer: move older invoices from Inbox, or leave them */
+    answerOffer(moveOld: boolean): Promise<Result<{ moved: number }>>
+    /** "To nie faktura": back to Inbox; the sender is not sorted again */
+    notInvoice(ref: MessageRef): Promise<Result<null>>
+    onSorted(cb: (count: number) => void): () => void
+    onFound(cb: (count: number) => void): () => void
+  }
+  scheduled: {
+    sendNow(ref: MessageRef): Promise<Result<null>>
+    /** Cancels sending: the message goes to Drafts for editing */
+    cancel(ref: MessageRef): Promise<Result<null>>
+    onMissed(cb: (list: ScheduledInfo[]) => void): () => void
+    onSent(cb: (subject: string) => void): () => void
+    onFailed(cb: (subject: string) => void): () => void
   }
   settings: {
     get(): Promise<Result<Settings>>

@@ -231,6 +231,15 @@ export function SettingsDialog({ start, onClose }: Props) {
                       </label>
                     ))}
                   </fieldset>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={settings.sortInvoices}
+                      onChange={(e) => update({ sortInvoices: e.target.checked })}
+                    />
+                    {t.sortInvoicesSetting}
+                  </label>
+                  <p className="muted hint">{t.sortInvoicesHint}</p>
                 </>
               )}
 

@@ -20,6 +20,8 @@ export class MessageCache {
   private parsed = new Map<string, ParsedMail>()
   private renders = new Map<string, Render>()
   private auth = new Map<string, AuthSummary>()
+  /** Messages the program filed itself (e.g. invoices), for "To nie faktura" */
+  private sorted = new Set<string>()
 
   private key(folder: string, uid: number): string {
     return `${folder}\u0000${uid}`
@@ -44,6 +46,16 @@ export class MessageCache {
       if (oldest === undefined) break
       this.parsed.delete(oldest)
     }
+  }
+
+  markSorted(folder: string, uid: number, sorted: boolean): void {
+    const k = this.key(folder, uid)
+    if (sorted) this.sorted.add(k)
+    else this.sorted.delete(k)
+  }
+
+  isSorted(folder: string, uid: number): boolean {
+    return this.sorted.has(this.key(folder, uid))
   }
 
   /** Sender authentication (DKIM/SPF/DMARC) of a downloaded message. */
@@ -89,5 +101,6 @@ export class MessageCache {
   clear(): void {
     this.parsed.clear()
     this.renders.clear()
+    this.sorted.clear()
   }
 }

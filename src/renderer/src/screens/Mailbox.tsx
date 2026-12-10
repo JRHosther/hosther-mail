@@ -3,6 +3,7 @@ import { Logo } from '../components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import type {
+  ScheduledInfo,
   ComposeInit,
   ComposeStartRequest,
   ConnectionState,
@@ -27,6 +28,7 @@ import { SupportButton } from '../components/SupportButton'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
 import { registerSupportComposer } from '../support'
 import { mergeFirstPage } from '../merge-page'
+import { formatFullDate } from '../format'
 
 interface Props {
   email: string
@@ -239,10 +241,98 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     setRecovered((list) => list.filter((r) => r.backupId !== backupId))
   }
 
-  const onComposeClosed = useCallback((outcome: ComposeOutcome) => {
-    setCompose(null)
+  const onComposeClosed = useCallback((composeId: string, outcome: ComposeOutcome) => {
+    // Only the composer that closed: a newer one may already be open.
+    setCompose((c) => (c && c.init.composeId !== composeId ? c : null))
     if (outcome.kind === 'sent') setToast(outcome.savedToSent ? t.sent : t.sentNoCopy)
+    if (outcome.kind === 'scheduled') setToast(t.scheduledToast(formatFullDate(outcome.sendAt)))
   }, [])
+
+  // Invoices filed and scheduled messages sent in the background (main process).
+  const background = useRef({
+    found: async (_n: number) => undefined as void,
+    missed: async (_list: ScheduledInfo[]) => undefined as void
+  })
+  useEffect(() => {
+    background.current = {
+      found: async (n) => {
+        const yes = await ask({
+          message: t.invoicesFound(n),
+          confirmLabel: t.moveInvoices,
+          cancelLabel: t.leaveInvoices
+        })
+        const res = await window.hosther.invoices.answerOffer(yes)
+        if (res.ok && res.data.moved > 0) {
+          setToast(t.invoicesSorted(res.data.moved))
+          setTick((x) => x + 1)
+        }
+      },
+      missed: async (list) => {
+        for (const m of list) {
+          const now = await ask({
+            message: t.missedQuestion(m.subject, m.to.join(', '), formatFullDate(m.sendAt)),
+            confirmLabel: t.sendNow,
+            cancelLabel: t.openScheduled
+          })
+          if (now) {
+            const res = await window.hosther.scheduled.sendNow({ folder: m.folder, uid: m.uid })
+            if (!res.ok && !endsSession(res.code)) setToast(errorMessages[res.code])
+          } else {
+            await selectFolder(m.folder)
+            return
+          }
+        }
+      }
+    }
+  })
+  useEffect(() => {
+    const offs = [
+      window.hosther.invoices.onSorted((n) => {
+        setToast(t.invoicesSorted(n))
+        setTick((x) => x + 1)
+      }),
+      window.hosther.invoices.onFound((n) => void background.current.found(n)),
+      window.hosther.scheduled.onMissed((list) => void background.current.missed(list)),
+      window.hosther.scheduled.onSent((subject) => {
+        setToast(t.scheduledSentToast(subject))
+        setTick((x) => x + 1)
+      }),
+      window.hosther.scheduled.onFailed((subject) => setToast(t.scheduledFailedToast(subject)))
+    ]
+    return () => offs.forEach((off) => off())
+  }, [])
+
+  async function notInvoice(uid: number) {
+    const res = await window.hosther.invoices.notInvoice({ folder, uid })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    removeFromList(uid)
+    refreshFolders()
+    setToast(t.notInvoiceDone)
+  }
+
+  async function sendScheduledNow(uid: number) {
+    const res = await window.hosther.scheduled.sendNow({ folder, uid })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    removeFromList(uid)
+    refreshFolders()
+  }
+
+  async function cancelScheduled(uid: number) {
+    const res = await window.hosther.scheduled.cancel({ folder, uid })
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    removeFromList(uid)
+    refreshFolders()
+    setToast(t.scheduleCancelled)
+  }
 
   async function selectFolder(path: string) {
     if (path === folder) return
@@ -650,7 +740,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
               init={compose.init}
               existing={compose.existing}
               supportReport={compose.supportReport}
-              onClosed={onComposeClosed}
+              onClosed={(outcome) => onComposeClosed(compose.init.composeId, outcome)}
               endsSession={endsSession}
             />
           ) : composeError ? (
@@ -679,6 +769,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
                 detail && void setFlag(detail.uid, 'flagged', !(selectedSummary?.flagged ?? false))
               }
               onSpam={(isSpam) => detail && void markSpam(detail.uid, isSpam)}
+              onNotInvoice={() => detail && void notInvoice(detail.uid)}
+              onSendNow={() => detail && void sendScheduledNow(detail.uid)}
+              onCancelSchedule={() => detail && void cancelScheduled(detail.uid)}
               onTrustSender={async (address) => {
                 const res = await window.hosther.settings.trustSender(address)
                 if (res.ok) await showImages()

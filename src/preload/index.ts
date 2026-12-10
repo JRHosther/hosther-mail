@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type ConnectionState, type HostherApi } from '@shared/ipc'
+import { IPC, type ConnectionState, type HostherApi, type ScheduledInfo } from '@shared/ipc'
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T) => cb(payload)
@@ -44,9 +44,23 @@ const api: HostherApi = {
     saveDraft: (req) => ipcRenderer.invoke(IPC.composeSaveDraft, req),
     discard: (composeId) => ipcRenderer.invoke(IPC.composeDiscard, composeId),
     send: (req) => ipcRenderer.invoke(IPC.composeSend, req),
+    schedule: (req) => ipcRenderer.invoke(IPC.composeSchedule, req),
     listRecovered: () => ipcRenderer.invoke(IPC.composeListRecovered),
     restore: (backupId) => ipcRenderer.invoke(IPC.composeRestore, backupId),
     dropRecovered: (backupId) => ipcRenderer.invoke(IPC.composeDropRecovered, backupId)
+  },
+  invoices: {
+    answerOffer: (moveOld) => ipcRenderer.invoke(IPC.invoicesAnswerOffer, moveOld),
+    notInvoice: (ref) => ipcRenderer.invoke(IPC.invoicesNotInvoice, ref),
+    onSorted: (cb) => subscribe<number>(IPC.evtInvoicesSorted, cb),
+    onFound: (cb) => subscribe<number>(IPC.evtInvoicesFound, cb)
+  },
+  scheduled: {
+    sendNow: (ref) => ipcRenderer.invoke(IPC.scheduledSendNow, ref),
+    cancel: (ref) => ipcRenderer.invoke(IPC.scheduledCancel, ref),
+    onMissed: (cb) => subscribe<ScheduledInfo[]>(IPC.evtScheduledMissed, cb),
+    onSent: (cb) => subscribe<string>(IPC.evtScheduledSent, cb),
+    onFailed: (cb) => subscribe<string>(IPC.evtScheduledFailed, cb)
   },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),

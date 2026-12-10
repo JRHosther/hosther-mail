@@ -53,6 +53,9 @@ import {
   type OriginalMessage
 } from './reply'
 import { sendRaw } from './smtp'
+import { ensureFolder } from '../mail/organize'
+import { SEND_AT_HEADER, validSendAt } from './scheduled-mime'
+import { SCHEDULED_FOLDER } from './scheduled-sender'
 import { noteError } from '../diagnostics/recent-errors'
 
 const SERVER_SYNC_INTERVAL_MS = 30_000
@@ -385,6 +388,47 @@ export class ComposeService {
       return { savedToSent }
     })
   }
+
+  /**
+   * "Wyślij później": the finished message (with Bcc and draft bookkeeping, so that
+   * cancelling turns it back into an editable draft) waits in "Zaplanowane".
+   */
+  schedule(
+    composeId: string,
+    fields: ComposeFields,
+    sendAt: Date
+  ): Promise<Result<{ sendAt: string }>> {
+    return this.withSession(composeId, 'compose.schedule', async (s, client, account) => {
+      s.fields = fields
+      if (fields.to.length + fields.cc.length + fields.bcc.length === 0) {
+        throw new AppError('NO_RECIPIENTS')
+      }
+      if (!validSendAt(sendAt)) throw new AppError('SCHEDULE_INVALID')
+      const msg = await this.buildOutgoing(s, account, true)
+      msg.date = sendAt
+      msg.headers = { ...msg.headers, [SEND_AT_HEADER]: sendAt.toISOString() }
+      const raw = await buildMime(msg, true)
+      if (raw.length > MAX_SEND_BYTES) throw new AppError('SEND_TOO_LARGE')
+
+      const folder = await ensureFolder(client, SCHEDULED_FOLDER)
+      await appendMessage(client, folder, raw, ['\\Seen'])
+      logger.info('message scheduled', { size: raw.length })
+      this.close(s)
+      this.mail.notifyChanged(folder)
+      this.onScheduled()
+      if (s.serverDraft) {
+        const draft = s.serverDraft
+        await deleteDraftVersion(client, draft, s.draftId, draft.openedByUser)
+          .then(() => this.mail.notifyChanged(draft.folder))
+          .catch((err) => logger.warn('deleting scheduled draft failed', err))
+      }
+      await backup.removeBackup(s.id).catch(() => undefined)
+      return { sendAt: sendAt.toISOString() }
+    })
+  }
+
+  /** Told after a message was scheduled (the sender refreshes its count). */
+  onScheduled: () => void = () => undefined
 
   // ---- recovery ------------------------------------------------------------------
 

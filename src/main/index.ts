@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme, net, powerMonitor, session } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, net, powerMonitor, session } from 'electron'
 import { IPC } from '@shared/ipc'
 import { attachContextMenu } from './context-menu'
 import {
@@ -6,9 +6,13 @@ import {
   registerContactsIpc,
   registerIpc,
   registerOrganizeIpc,
+  registerM12Ipc,
   registerMailboxIpc,
   registerSupportIpc
 } from './ipc/register'
+import { InvoiceSorter } from './services/mail/invoice-sorter'
+import { ScheduledSender } from './services/compose/scheduled-sender'
+import { waitingMessage } from './services/compose/scheduled-mime'
 import { ContactsService } from './services/contacts/contacts-service'
 import { ComposeService } from './services/compose/compose-service'
 import { logFilePath, logger } from './services/diagnostics/logger'
@@ -49,8 +53,12 @@ if (!app.requestSingleInstanceLock()) {
     () => net.isOnline(),
     (msg, data) => logger.warn(msg, data)
   )
+  let sortInvoices = () => undefined as void
   const mailSession = new MailSession(resolver, cache, {
-    changed: (folder) => broadcast(IPC.evtMailChanged, folder),
+    changed: (folder) => {
+      broadcast(IPC.evtMailChanged, folder)
+      if (folder === 'INBOX') sortInvoices()
+    },
     connection: (state) => broadcast(IPC.evtConnection, state),
     sessionExpired: () => broadcast(IPC.evtSessionExpired)
   })
@@ -89,6 +97,23 @@ if (!app.requestSingleInstanceLock()) {
     registerSupportIpc(mailSession, compose, resolver)
     registerMailboxIpc(mailSession, hostherApi)
     registerContactsIpc(contacts, mailSession)
+    const invoices = new InvoiceSorter(mailSession, {
+      sorted: (count) => broadcast(IPC.evtInvoicesSorted, count),
+      found: (count) => broadcast(IPC.evtInvoicesFound, count)
+    })
+    sortInvoices = () => invoices.run()
+    mailSession.onSessionStart(() => invoices.run())
+    const scheduled = new ScheduledSender(
+      mailSession,
+      {
+        missed: (list) => broadcast(IPC.evtScheduledMissed, list),
+        sent: (subject) => broadcast(IPC.evtScheduledSent, subject),
+        failed: (subject) => broadcast(IPC.evtScheduledFailed, subject)
+      },
+      (account, recipients) => contacts.storeFor(account).collect(recipients)
+    )
+    compose.onScheduled = () => scheduled.tick()
+    registerM12Ipc(mailSession, invoices, scheduled)
     mailSession.onSendersListed = (account, senders) => {
       contacts
         .storeFor(account)
@@ -99,15 +124,32 @@ if (!app.requestSingleInstanceLock()) {
       account ? contacts.storeFor(account).isTrusted(email) : Promise.resolve(false)
     app.on('web-contents-created', (_e, contents) => attachContextMenu(contents))
     setSpellCheckLanguages()
-    createMainWindow()
+    const warnOnClose = (win: BrowserWindow) =>
+      win.on('close', (e) => {
+        if (!mailSession.currentAccount || scheduled.waiting === 0) return
+        const choice = dialog.showMessageBoxSync(win, {
+          type: 'warning',
+          buttons: ['Nie zamykaj', 'Zamknij mimo to'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+          title: 'Hosther Mail',
+          message: waitingMessage(scheduled.waiting),
+          detail:
+            'Program musi być włączony o zaplanowanej godzinie, żeby je wysłać. Możesz go zminimalizować zamiast zamykać.'
+        })
+        if (choice === 0) e.preventDefault()
+      })
+    warnOnClose(createMainWindow())
 
     powerMonitor.on('resume', () => {
       logger.info('system resumed')
       mailSession.wake()
+      scheduled.tick()
     })
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+      if (BrowserWindow.getAllWindows().length === 0) warnOnClose(createMainWindow())
     })
   })
 

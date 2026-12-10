@@ -8,7 +8,10 @@ const HINTS: RegExp[] = [
   /za[łl][aą]cz/i,
   /w\s+za[łl]\./i,
   /do[łl][aą]cz(am|y[łl][aey]m|on[aeyo]?)\b/i,
-  new RegExp(`(prze|wy)?(sy[łl]am|sy[łl]a[łl][aey]m|kazuj[eę])\\s+(\\S+\\s+){0,2}${FILE_WORDS}`, 'i'),
+  new RegExp(
+    `(prze|wy)?(sy[łl]am|sy[łl]a[łl][aey]m|kazuj[eę])\\s+(\\S+\\s+){0,2}${FILE_WORDS}`,
+    'i'
+  ),
   /\bw\s+(pliku|plikach|pdf|pdf-ie|skanie)\b/i,
   /\bskan(y|u|em|ie)?\b/i,
   /\b(attach|enclosed|please find)/i

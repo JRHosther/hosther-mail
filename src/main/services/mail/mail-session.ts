@@ -36,6 +36,8 @@ import { InboxWatcher } from './inbox-watcher'
 import { clearRoute, loadRoute, saveRoute } from './mail-routes'
 import type { MessageCache } from './message-cache'
 import { assessMessage, listMarker } from './phishing'
+import { SORTED_KEYWORD } from './sorted-keyword'
+import { parseSendAt, SEND_AT_HEADER } from '../compose/scheduled-mime'
 import { warmUpSanitizer } from './sanitize'
 import { authenticateSender } from './sender-auth'
 
@@ -70,12 +72,22 @@ export class MailSession {
   private readonly watcher: InboxWatcher
   private readonly pendingChanges = new Map<string, NodeJS.Timeout>()
   private readonly logoutHandlers: (() => void)[] = []
+  private readonly startHandlers: (() => void)[] = []
 
   /** Told the senders of every listed page, so typos in recipients can be caught (contacts module). */
   onSendersListed: (account: string, senders: string[]) => void = () => undefined
 
   /** Decides whether a sender's remote images are shown automatically (set by the contacts module). */
   isTrustedSender: (account: string, email: string) => Promise<boolean> = async () => false
+
+  /** Called once a session starts (login or restored at startup), e.g. to sort new mail. */
+  onSessionStart(handler: () => void): void {
+    this.startHandlers.push(handler)
+  }
+
+  private startSession(): void {
+    for (const handler of this.startHandlers) handler()
+  }
 
   /** Called on logout and session expiry, e.g. to drop open compose sessions. */
   onLogout(handler: () => void): void {
@@ -120,6 +132,7 @@ export class MailSession {
     this.watcher.start(this.account)
     warmUpReader()
     logger.info('session restored', { email: stored.email, host: server.imapHost })
+    this.startSession()
     return { ok: true, data: { loggedIn: true, email: stored.email } }
   }
 
@@ -174,6 +187,7 @@ export class MailSession {
       return false
     })
     logger.info('login ok', { email, host: used.imapHost, persisted })
+    this.startSession()
     return { ok: true, data: { loggedIn: true, email } }
   }
 
@@ -287,7 +301,8 @@ export class MailSession {
       let mail = this.cache.getParsed(ref.folder, ref.uid)
       let wasSeen = true
       if (!mail) {
-        const { source, seen } = await fetchMessageSource(c, ref.folder, ref.uid)
+        const { source, seen, flags } = await fetchMessageSource(c, ref.folder, ref.uid)
+        this.cache.markSorted(ref.folder, ref.uid, flags.has(SORTED_KEYWORD))
         // The sender check runs alongside parsing; it is time-boxed and never blocks reading.
         const [parsed, auth] = await Promise.all([parseMail(source), authenticateSender(source)])
         mail = parsed
@@ -385,6 +400,8 @@ export class MailSession {
       blockedImages: render.blockedImages,
       senderTrusted,
       warning,
+      sortedInvoice: this.cache.isSorted(ref.folder, ref.uid),
+      scheduledFor: scheduledFor(mail, ref.folder),
       attachments: mail.attachments
         .map((a, id) => ({ a, id }))
         .filter(({ a }) => !a.related)
@@ -481,6 +498,14 @@ export function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a)
   const y = Buffer.from(b)
   return x.length === y.length && timingSafeEqual(x, y)
+}
+
+/** The planned sending time of a message waiting in "Zaplanowane". */
+function scheduledFor(mail: ParsedMail, folder: string): string | null {
+  if (!/(^|[./])zaplanowane$/i.test(folder)) return null
+  const v = mail.headers.get(SEND_AT_HEADER.toLowerCase())
+  const d = parseSendAt(typeof v === 'string' ? v : undefined)
+  return d ? d.toISOString() : null
 }
 
 function toAddress(v: { name?: string; address?: string }): Address {

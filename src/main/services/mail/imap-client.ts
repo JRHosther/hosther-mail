@@ -85,7 +85,7 @@ export async function fetchMessageSource(
   client: ImapFlow,
   folder: string,
   uid: number
-): Promise<{ source: Buffer; seen: boolean; uidValidity: string | null }> {
+): Promise<{ source: Buffer; seen: boolean; flags: Set<string>; uidValidity: string | null }> {
   const lock = await client.getMailboxLock(folder, { readOnly: true, acquireTimeout: LOCK_TIMEOUT })
   try {
     const meta = await client.fetchOne(
@@ -100,6 +100,7 @@ export async function fetchMessageSource(
     return {
       source: full.source,
       seen: meta.flags?.has('\\Seen') ?? false,
+      flags: meta.flags ?? new Set<string>(),
       uidValidity: client.mailbox ? String(client.mailbox.uidValidity) : null
     }
   } finally {

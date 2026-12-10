@@ -27,7 +27,8 @@ const DEFAULTS: Settings = {
   fontSize: DEFAULT_FONT_SIZE,
   textSize: 'normal',
   theme: 'system',
-  templates: []
+  templates: [],
+  sortInvoices: true
 }
 const MAX_SIGNATURE = 400_000 // embedded logos are base64
 const MAX_TEMPLATES = 50
@@ -70,7 +71,8 @@ export function normalizeSettings(s: Partial<Settings> | undefined): Settings {
             typeof t.name === 'string' &&
             typeof t.html === 'string'
         )
-      : []
+      : [],
+    sortInvoices: typeof s?.sortInvoices === 'boolean' ? s.sortInvoices : DEFAULTS.sortInvoices
   }
 }
 

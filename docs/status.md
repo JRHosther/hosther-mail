@@ -1,5 +1,29 @@
 # Status projektu
 
+## 2026-12-10 — M12: faktury do osobnego folderu i „Wyślij później” — czeka na test na żywo
+### Zrobione
+- **Faktury:** nowa poczta w Odebranych, która wygląda na fakturę (załącznik PDF/XML i słowo „faktura”, „FV”, „rachunek”, „invoice” w temacie lub nazwie pliku; albo mail z systemu do faktur — Fakturownia, iFirma, wFirma, inFakt… — ze słowem w temacie), trafia do folderu **Faktury** (program sam go zakłada) i dostaje komunikat „Przeniesiono 1 fakturę…”. Nie są ruszane: odpowiedzi („Re:”, „Odp:”), prośby o fakturę, poczta własna i podejrzana (z ostrzeżeniem M11).
+- W otwartej fakturze pasek „Program odłożył tę wiadomość do folderu Faktury” z przyciskiem **„To nie faktura”** — wiadomość wraca do Odebranych, a poczta od tego nadawcy nie jest już odkładana. Wiadomość przeniesiona z powrotem ręcznie też nie jest odkładana drugi raz (znacznik na serwerze).
+- **Jednorazowe pytanie** przy pierwszym uruchomieniu: „W Odebranych jest 37 faktur. Przenieść je do folderu Faktury?” („Przenieś” / „Nie, zostaw”); sprawdzanych jest najwyżej 3000 najnowszych wiadomości.
+- **Przełącznik** w Ustawieniach → Ogólne: „Odkładaj faktury do folderu Faktury” (domyślnie włączony).
+- Działa tylko, gdy program jest włączony (przy nowej poczcie i przy starcie).
+- **Wyślij później:** obok „Wyślij” przycisk „Wyślij później ▾”: „Jutro rano, 8:00”, „W poniedziałek rano, 8:00”, „Wybierz dzień i godzinę” (od minuty do roku naprzód). Przed zaplanowaniem te same sprawdzenia co przy wysyłce (literówki, temat, załącznik). Wiadomość czeka w folderze **Zaplanowane** na serwerze; po otwarciu pasek „Zaplanowana wysyłka: …” z przyciskami „Wyślij teraz” i „Anuluj wysyłkę” (wiadomość wraca do Roboczych do poprawienia).
+- Program sprawdza folder co 30 s i po wybudzeniu komputera. Jeśli termin minął więcej niż 10 minut temu (komputer był wyłączony), pyta: „… miała zostać wysłana …, ale program był wtedy wyłączony. Wysłać ją teraz?” („Wyślij teraz” / „Otwórz”). Wysłana trafia do Wysłanych; nieudana wraca do Zaplanowanych z komunikatem.
+- Zamykanie okna przy czekających wiadomościach: „Masz 2 zaplanowane wiadomości…” („Nie zamykaj” / „Zamknij mimo to”).
+- Przy okazji naprawiony błąd: kliknięcie „Napisz” w trakcie wysyłania poprzedniej wiadomości mogło zapisać dodatkowy szkic i zamknąć nowe okno pisania.
+- Testy: jednostkowe 258, e2e, scenariusze interfejsu M11 + M12 (12 kroków) w trybie produkcyjnym i deweloperskim, jasny i ciemny motyw. Część serwerowa (przenoszenie, folder Zaplanowane, wysyłka o czasie) sprawdzona tylko testami jednostkowymi — wymaga testu na żywo.
+
+### Lista kontrolna testu na żywo (M12) — operacje zapisu na serwerze, na `test-aplikacji@hosther.pl`
+1. Pierwsze uruchomienie: jeśli w Odebranych są faktury — pytanie o przeniesienie; „Przenieś” → pojawia się folder Faktury z fakturami (także w webmailu).
+2. Wysłać na skrzynkę testową maila z PDF-em i tematem „Faktura 1/2026” → po chwili jest w Fakturach, komunikat na dole.
+3. Wysłać maila „Oferta” z PDF-em → zostaje w Odebranych.
+4. Otworzyć fakturę → „To nie faktura” → wraca do Odebranych; drugi mail od tego nadawcy z „Faktura” zostaje w Odebranych.
+5. Napisać wiadomość do siebie → „Wyślij później” → „Wybierz dzień i godzinę” za 3 minuty → jest w Zaplanowanych → po czasie przychodzi i trafia do Wysłanych.
+6. Zaplanować wiadomość, zamknąć okno → ostrzeżenie; „Zamknij mimo to”; uruchomić program po terminie (+10 min) → pytanie „Wysłać ją teraz?”.
+7. „Anuluj wysyłkę” → wiadomość w Roboczych, da się otworzyć i wysłać.
+8. Ustawienia → wyłączyć „Odkładaj faktury” → nowa faktura zostaje w Odebranych.
+
+
 ## 2026-12-10 — M11: ochrona przed wpadkami — czeka na test na żywo
 ### Zrobione
 - **Ostrzeżenie przed fałszywym mailem:** czerwony pasek „Uwaga, ten mail może być fałszywy” albo żółty „Zachowaj ostrożność” nad wiadomością, z powodami (najwyżej 3) i radą, oraz przycisk „Przenieś do spamu”. Znak ⚠ na liście (tylko na podstawie nadawcy). Sygnały: nazwa banku/kuriera/urzędu/serwisu (~55 marek, `brands.ts`) wysłana z obcej domeny, domena łudząco podobna do prawdziwej, znaki udające litery (punycode), link podpisany innym adresem niż prowadzi, link na sam adres IP, skracacze linków, „odpowiedz do” w innej domenie, nieudana weryfikacja nadawcy (DKIM/SPF/DMARC przez bibliotekę mailauth, limit 4 s). Program nigdy nie pisze, że mail jest bezpieczny. Przy groźnym mailu nie ma „Zawsze pokazuj obrazki od…” ani „Dodaj do kontaktów”.
@@ -293,6 +317,7 @@ Kolejność:
    - literówka w adresie odbiorcy: okienko „Czy chodziło o …?”, gdy adres jest bardzo podobny do znanego (kontakty, zebrane adresy, nadawcy); przy całkiem nowym adresie tylko znacznik „nowy”, bez blokowania (decyzja: zamiast okienka przy każdym nowym adresie);
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
-2. **M12 — Status serwera w programie:** komunikat („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”) z pliku na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, widoczny też na ekranie logowania. Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
-3. Później: M10 „Nie pamiętam hasła”, kalendarz, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
-4. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.
+2. **M13 — Status serwera w programie** (przesunięty, bo M12 to faktury i „Wyślij później”, decyzja właściciela 2026-12-10): komunikat („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”) z pliku na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, widoczny też na ekranie logowania. Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
+3. Do decyzji: szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
+4. Później: M10 „Nie pamiętam hasła”, kalendarz, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
+5. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.

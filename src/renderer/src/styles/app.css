@@ -494,6 +494,51 @@ button.primary:hover:not(:disabled) {
   border-bottom: 1px solid var(--border);
   font-size: 14px;
 }
+.info-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 20px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.send-later {
+  position: relative;
+}
+.send-later-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 280px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.15);
+}
+.send-later-menu > button {
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.send-later-menu > button:hover,
+.send-later-menu > button:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.send-later-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
 .mail-warning {
   display: flex;
   align-items: flex-start;
@@ -750,11 +795,16 @@ button.danger {
 }
 .composer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px 20px;
   border-top: 1px solid var(--border);
   background: var(--surface);
+}
+.composer-actions > button,
+.composer-actions .send-later > button {
+  white-space: nowrap;
 }
 .composer-actions .save-status {
   flex: 1;
