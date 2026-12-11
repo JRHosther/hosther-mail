@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-11 — M14: komunikaty od Hosther i automatyczny sygnał „serwer nie odpowiada” — czeka na test na żywo
+## 2026-12-11 — M14: komunikaty od Hosther i automatyczny sygnał „serwer nie odpowiada” — **zamknięty**
+
+### Test na żywo (2026-12-11): komunikat z pliku na GitHubie pojawia się w programie (potwierdzenie właściciela).
 
 ### Zrobione
 - **Komunikaty od Hosther:** pasek nad listą maili — czerwony „Awaria”, żółty „Planowane prace”, zwykły „Nowość” / „Oferta Hosther” — z „×” (zamyka na dobre; zmieniona treść pokazuje się znowu) i opcjonalnym „Więcej” (strona na hosther.pl). Awarie widać też na ekranie logowania. Nowa oferta najwyżej raz na 30 dni. Komunikat z `do:` znika sam o tej godzinie.
@@ -350,7 +352,7 @@ Kolejność:
    - literówka w adresie odbiorcy: okienko „Czy chodziło o …?”, gdy adres jest bardzo podobny do znanego (kontakty, zebrane adresy, nadawcy); przy całkiem nowym adresie tylko znacznik „nowy”, bez blokowania (decyzja: zamiast okienka przy każdym nowym adresie);
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
-2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
+2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
 3. **M15 — Miejsce w skrzynce** (rozbudowa istniejącego paska zapełnienia z ostrzeżeniem od 90%): „Posprzątaj największe maile” — lista największych wiadomości z rozmiarem, zaznaczenie i usunięcie do Kosza (nic nie znika na stałe od razu); „Dokup miejsce”. Do decyzji: dokąd prowadzi „Dokup miejsce” (strona zamówienia czy e-mail do biuro@hosther.pl).
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
