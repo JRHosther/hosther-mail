@@ -19,17 +19,18 @@ import {
 import { meetsPasswordPolicy } from '../password-policy'
 import { ErrorMessage } from './ErrorMessage'
 import type { MailboxSection } from './AccountMenu'
-import { QuotaBar } from './FolderList'
+import { QuotaBar, type SpaceAction } from './FolderList'
 
 interface Props {
   /** Reports unsaved autoreply/forwarding changes, so closing can ask first. */
   onDirtyChange(dirty: boolean): void
   /** Section to scroll to and focus when the panel opens */
   focusSection?: MailboxSection
+  onSpace?(action: SpaceAction): void
 }
 
 /** "Moja skrzynka": quota, automatic reply, forwarding and password (through the Hosther API). */
-export function MailboxPanel({ focusSection = null, onDirtyChange }: Props) {
+export function MailboxPanel({ focusSection = null, onDirtyChange, onSpace }: Props) {
   const [email, setEmail] = useState('')
   const [quota, setQuota] = useState<Quota | null>(null)
   const [settings, setSettings] = useState<MailboxSettings | null>(null)
@@ -68,7 +69,11 @@ export function MailboxPanel({ focusSection = null, onDirtyChange }: Props) {
     <div className="mailbox-panel">
       <section>
         <h3>{t.quotaTitle}</h3>
-        {quota ? <QuotaBar quota={quota} /> : <p className="muted">{t.quotaUnknown}</p>}
+        {quota ? (
+          <QuotaBar quota={quota} onSpace={onSpace} alwaysActions />
+        ) : (
+          <p className="muted">{t.quotaUnknown}</p>
+        )}
       </section>
 
       {!settings && !loadError && (

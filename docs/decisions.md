@@ -2,6 +2,11 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-11 — M15: miejsce w skrzynce
+- **Decyzje właściciela:** „Dokup miejsce” otwiera gotowy e-mail do biuro@hosther.pl, który klientka czyta, może poprawić i sama decyduje, czy wysłać; program sam wylicza, ile GB zaproponować (dowolna liczba, Hosther odpisuje z ceną); po przeniesieniu do Kosza pytanie o opróżnienie Kosza; przyciski pod folderami od 80% zapełnienia, w „Moja skrzynka” zawsze.
+- **Ile GB:** tyle, żeby po dokupieniu skrzynka była zajęta najwyżej w 70%, a gdy znane jest tempo przyrostu — żeby starczyło na rok. Zaokrąglenie w górę do 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100 GB (powyżej: do pełnych 50), najmniej 1 GB. Tempo z dziennych odczytów zapełnienia (`<userData>/quota-history.json`, same liczby, 200 dni) — znane po 2 tygodniach; spadki (sprzątanie) nie zmniejszają propozycji poniżej reguły 70%. W mailu prośba o informację o koszcie przed zmianą.
+- **Sprzątanie:** 50 największych wiadomości (ponad 0,5 MB) ze wszystkich folderów poza Koszem, Spamem i „Zaplanowanymi” (usunięcie anulowałoby wysyłkę); foldery otwierane tylko do odczytu (SEARCH LARGER + rozmiar i koperta). Zaznaczone idą do Kosza (da się przywrócić). Kosz i Spam pokazane z rozmiarem i osobnym „Opróżnij” — zawsze z pytaniem i ostrzeżeniem, że na zawsze; tylko to faktycznie zwalnia miejsce.
+
 ## 2026-12-11 — M14: komunikaty od Hosther i automatyczny sygnał „serwer nie odpowiada”
 - **Komunikaty w osobnym, publicznym repozytorium `JRHosther/hosther-komunikaty`** (plik `komunikat.txt`), czytane z `raw.githubusercontent.com` co 5 minut, po wybudzeniu komputera i przy kłopotach z połączeniem. Decyzja właściciela: tylko plik na GitHubie, bez strony w backendzie. Powód: działa także, gdy serwer Hosther leży; główne repozytorium z kodem może być prywatne. To jedyny adres spoza Hosther, z którym łączy się program — tylko odczyt, bez danych użytkownika (GitHub widzi adres IP, jak każda strona).
 - **Format dla człowieka, nie dla programu:** `rodzaj:`/`treść:`/`do:`/`link:`, notatki po `#`, komunikaty oddzielone `---`; wielkość liter i polskie znaki bez znaczenia; nieznane klucze pomijane; zepsuty plik nie pokazuje nic (nigdy bałaganu). Treść najwyżej 400 znaków, najwyżej 3 komunikaty naraz (awaria, prace, nowość, oferta). Brak pliku (404) = brak komunikatów.

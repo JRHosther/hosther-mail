@@ -78,6 +78,8 @@ export const errorMessages: Record<ErrorCode, string> = {
   FORWARD_TO_SELF: 'Nie można przekierować poczty na ten sam adres — wpisz inny.',
   AUTOREPLY_EMPTY: 'Wpisz treść automatycznej odpowiedzi.',
   DATE_RANGE_INVALID: 'Koniec urlopu jest wcześniej niż początek — popraw daty.',
+  QUOTA_UNKNOWN:
+    'Serwer nie podaje rozmiaru skrzynki, więc nie da się wyliczyć potrzebnego miejsca — napisz do supportu Hosther.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -274,7 +276,35 @@ export const t = {
       : `Usunąć pusty folder „${name}”?`,
   quota: (used: string, limit: string) => `Zajęte ${used} z ${limit}`,
   quotaUsed: (used: string) => `Zajęte ${used}`,
-  quotaAlmostFull: 'Skrzynka jest prawie pełna — usuń stare wiadomości albo opróżnij Kosz.',
+  quotaAlmostFull:
+    'Skrzynka jest prawie pełna — gdy się zapełni, nowe wiadomości przestaną do Ciebie docierać.',
+  quotaFilling: 'Skrzynka się zapełnia — warto zrobić miejsce.',
+  cleanupOpen: 'Posprzątaj największe maile',
+  buySpace: 'Dokup miejsce',
+  cleanupTitle: 'Największe wiadomości',
+  cleanupIntro:
+    'Zaznacz wiadomości, których już nie potrzebujesz. Trafią do Kosza — z Kosza można je jeszcze przywrócić.',
+  cleanupLoading: 'Szukam największych wiadomości…',
+  cleanupNone: 'Nie ma dużych wiadomości (ponad 0,5 MB) poza Koszem i Spamem.',
+  cleanupSelected: (count: number, size: string) =>
+    count === 0 ? 'Nic nie zaznaczono' : `Zaznaczone: ${count} — ${size}`,
+  cleanupMove: 'Przenieś zaznaczone do Kosza',
+  cleanupMoved: (count: number) =>
+    count === 1 ? 'Przeniesiono 1 wiadomość do Kosza.' : `Przeniesiono do Kosza: ${count}.`,
+  cleanupTrash: (size: string) => `Kosz zajmuje ${size}.`,
+  cleanupJunk: (size: string) => `Spam zajmuje ${size}.`,
+  cleanupEmptyTrash: 'Opróżnij Kosz',
+  cleanupEmptyJunk: 'Opróżnij Spam',
+  cleanupEmptyTrashQuestion: (size: string) =>
+    `Opróżnić Kosz, żeby odzyskać ${size}? Wiadomości z Kosza zostaną usunięte na zawsze — tego nie da się cofnąć.`,
+  cleanupEmptyJunkQuestion: (size: string) =>
+    `Opróżnić Spam (${size})? Wiadomości zostaną usunięte na zawsze — tego nie da się cofnąć.`,
+  cleanupAfterMove: (size: string) =>
+    `Wiadomości są w Koszu, ale nadal zajmują miejsce. Opróżnić Kosz, żeby odzyskać ${size}? Tego nie da się cofnąć.`,
+  cleanupNotNow: 'Nie teraz',
+  cleanupEmptied: 'Kosz opróżniony.',
+  cleanupJunkEmptied: 'Spam opróżniony.',
+  cleanupSelectAll: 'Zaznacz wszystkie',
   // settings tabs and personalization
   tabGeneral: 'Ogólne',
   tabWriting: 'Pisanie',

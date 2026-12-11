@@ -1,5 +1,20 @@
 # Status projektu
 
+## 2026-12-11 — M15: miejsce w skrzynce — czeka na test na żywo
+
+### Zrobione
+- **Pasek zapełnienia** pod folderami: od 80% „Skrzynka się zapełnia — warto zrobić miejsce.”, od 90% „Skrzynka jest prawie pełna — gdy się zapełni, nowe wiadomości przestaną do Ciebie docierać.” i dwa przyciski: „Posprzątaj największe maile”, „Dokup miejsce”. W Ustawieniach → Moja skrzynka przyciski są zawsze (zamknięcie z niezapisanymi zmianami pyta jak dotąd).
+- **„Posprzątaj największe maile”:** okno z 50 największymi wiadomościami (rozmiar, temat, nadawca, data, folder), „Zaznacz wszystkie”, licznik zaznaczonych. „Przenieś zaznaczone do Kosza”, potem pytanie „Wiadomości są w Koszu, ale nadal zajmują miejsce. Opróżnić Kosz, żeby odzyskać …?” („Nie teraz” / „Opróżnij Kosz”). Pod listą rozmiar Kosza i Spamu z „Opróżnij” (zawsze z pytaniem).
+- **„Dokup miejsce”:** otwiera okno pisania z gotową wiadomością do biuro@hosther.pl („Więcej miejsca w skrzynce …”: adres, zajęte/limit, tempo przyrostu jeśli znane, proponowane GB i razem, prośba o koszt przed zmianą). Nic nie jest wysyłane bez kliknięcia „Wyślij”.
+- Testy: jednostkowe 314 (15 nowych: wyliczanie GB, historia zapełnienia, treść maila, lista największych), e2e, scenariusze interfejsu M11–M15 w trybie produkcyjnym i deweloperskim, jasny i ciemny motyw. Wyszukiwanie dużych wiadomości na prawdziwym serwerze — wymaga testu na żywo.
+
+### Lista kontrolna testu na żywo (M15) — na `test-aplikacji@hosther.pl` (przenoszenie i opróżnianie to operacje zapisu)
+1. Ustawienia → Moja skrzynka: pod zapełnieniem „Posprzątaj największe maile” i „Dokup miejsce” (pod folderami pojawią się dopiero od 80%).
+2. „Posprzątaj największe maile”: po kilku sekundach lista dużych wiadomości (jeśli są — warto wcześniej wysłać sobie mail z załącznikiem kilku MB); widać rozmiar Kosza i Spamu.
+3. Zaznaczyć jedną → „Przenieś zaznaczone do Kosza” → pytanie o Kosz → „Nie teraz”: wiadomość jest w Koszu, nic nie usunięto na zawsze.
+4. „Opróżnij Kosz” → pytanie z ostrzeżeniem → potwierdzić: Kosz pusty, zapełnienie spada (po odświeżeniu).
+5. „Dokup miejsce”: okno pisania do biuro@hosther.pl z gotową treścią i proponowaną liczbą GB; „Odrzuć” — nic nie wysłano.
+
 ## 2026-12-11 — M14: komunikaty od Hosther i automatyczny sygnał „serwer nie odpowiada” — **zamknięty**
 
 ### Test na żywo (2026-12-11): komunikat z pliku na GitHubie pojawia się w programie (potwierdzenie właściciela).
@@ -353,7 +368,7 @@ Kolejność:
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
 2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
-3. **M15 — Miejsce w skrzynce** (rozbudowa istniejącego paska zapełnienia z ostrzeżeniem od 90%): „Posprzątaj największe maile” — lista największych wiadomości z rozmiarem, zaznaczenie i usunięcie do Kosza (nic nie znika na stałe od razu); „Dokup miejsce”. Do decyzji: dokąd prowadzi „Dokup miejsce” (strona zamówienia czy e-mail do biuro@hosther.pl).
+3. **M15 — Miejsce w skrzynce** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek z jedną wspólną listą** (np. kontakt@ i imie@): największa przebudowa — dziś program zakłada jedno konto.

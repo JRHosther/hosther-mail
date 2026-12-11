@@ -18,6 +18,7 @@ import { EMPTY_SIGNATURE_FIELDS, type SignatureFields } from '../signature-wizar
 import { ErrorMessage } from './ErrorMessage'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { MailboxSection } from './AccountMenu'
+import type { SpaceAction } from './FolderList'
 
 type Tab = 'general' | 'writing' | 'templates' | 'trusted' | 'mailbox'
 
@@ -30,12 +31,14 @@ export interface SettingsStart {
 interface Props {
   start?: SettingsStart
   onClose(): void
+  /** "Posprzątaj" / "Dokup miejsce" from "Moja skrzynka": runs after the dialog closes */
+  onSpace?(action: SpaceAction): void
 }
 
 const TEXT_SIZES: TextSize[] = ['normal', 'large', 'xlarge']
 
 /** Settings: a few well-chosen options in five tabs (sender, writing, templates, trusted senders, my mailbox). */
-export function SettingsDialog({ start, onClose }: Props) {
+export function SettingsDialog({ start, onClose, onSpace }: Props) {
   const [tab, setTab] = useState<Tab>(start?.tab ?? 'general')
   const [settings, setSettings] = useState<Settings | null>(null)
   const [trusted, setTrusted] = useState<string[]>([])
@@ -46,6 +49,7 @@ export function SettingsDialog({ start, onClose }: Props) {
   // mounted (hidden) to keep what was typed when switching tabs.
   const [mailboxOpened, setMailboxOpened] = useState(start?.tab === 'mailbox')
   const [mailboxDirty, setMailboxDirty] = useState(false)
+  const [afterClose, setAfterClose] = useState<SpaceAction | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
   const signatureEditor = useRef<Editor | null>(null)
   const [wizard, setWizard] = useState<SignatureFields | null>(null)
@@ -145,6 +149,17 @@ export function SettingsDialog({ start, onClose }: Props) {
   function requestClose() {
     if (mailboxDirty) setConfirmClose(true)
     else onClose()
+  }
+
+  /** Leaves the settings for cleanup or buying space (asking first about unsaved changes). */
+  function closeFor(action: SpaceAction) {
+    if (mailboxDirty) {
+      setAfterClose(action)
+      setConfirmClose(true)
+      return
+    }
+    onClose()
+    onSpace?.(action)
   }
 
   async function removeTrusted(email: string) {
@@ -459,6 +474,7 @@ export function SettingsDialog({ start, onClose }: Props) {
                   <MailboxPanel
                     focusSection={start?.tab === 'mailbox' ? start.section : null}
                     onDirtyChange={setMailboxDirty}
+                    onSpace={onSpace ? closeFor : undefined}
                   />
                 </div>
               )}
@@ -497,7 +513,12 @@ export function SettingsDialog({ start, onClose }: Props) {
           danger
           onAnswer={(yes) => {
             setConfirmClose(false)
-            if (yes) onClose()
+            const action = afterClose
+            setAfterClose(null)
+            if (yes) {
+              onClose()
+              if (action) onSpace?.(action)
+            }
           }}
         />
       )}

@@ -30,6 +30,8 @@ import { autoreplyActive } from '../mailbox-helpers'
 import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
 import { HostherNoticeBars, useHostherStatus } from '../components/HostherNotices'
+import { CleanupDialog } from '../components/CleanupDialog'
+import type { SpaceAction } from '../components/FolderList'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
 import { registerSupportComposer } from '../support'
 import { mergeFirstPage } from '../merge-page'
@@ -63,6 +65,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [saveError, setSaveError] = useState<ErrorCode>()
   const [connection, setConnection] = useState<ConnectionState>('online')
   const [hostherStatus, setHostherStatus] = useHostherStatus()
+  const [showCleanup, setShowCleanup] = useState(false)
   // Bumped whenever the server reports a change or the user clicks "Odśwież".
   const [tick, setTick] = useState(0)
   // What is typed in the search box, and the phrase actually searched (after a short pause).
@@ -218,6 +221,21 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     const res = await window.hosther.compose.start(req)
     if (res.ok) setCompose({ init: res.data, existing: false })
     else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
+  /** "Dokup miejsce": a ready request to Hosther opens in the composer; sending is the user's call. */
+  async function buyStorage() {
+    setView('mail')
+    await leaveComposer()
+    setComposeError(undefined)
+    const res = await window.hosther.compose.storageRequest()
+    if (res.ok) setCompose({ init: res.data, existing: false })
+    else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
+  function spaceAction(action: SpaceAction) {
+    if (action === 'cleanup') setShowCleanup(true)
+    else void buyStorage()
   }
 
   // "Napisz do supportu" opens here, with the diagnostics report attached.
@@ -757,6 +775,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
             folders={folders}
             current={folder}
             quota={quota}
+            onSpace={spaceAction}
             onSelect={(p) => void selectFolder(p)}
             onDropMessage={(to, uid) => void moveMessage(uid, to)}
             onCreate={(parent) => setFolderDialog({ kind: 'create', parent })}
@@ -940,10 +959,22 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       {showSettings && (
         <SettingsDialog
           start={showSettings}
+          onSpace={spaceAction}
           onClose={() => {
             setShowSettings(false)
             void loadAutoreply()
           }}
+        />
+      )}
+
+      {showCleanup && (
+        <CleanupDialog
+          onClose={(changed) => {
+            setShowCleanup(false)
+            if (changed) setTick((n) => n + 1)
+          }}
+          onToast={setToast}
+          endsSession={endsSession}
         />
       )}
 

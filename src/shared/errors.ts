@@ -50,6 +50,7 @@ export const ERROR_CODES = [
   'FORWARD_TO_SELF',
   'AUTOREPLY_EMPTY',
   'DATE_RANGE_INVALID',
+  'QUOTA_UNKNOWN',
   'UNKNOWN'
 ] as const
 

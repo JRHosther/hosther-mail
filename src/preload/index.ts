@@ -32,12 +32,14 @@ const api: HostherApi = {
     remove: (ref) => ipcRenderer.invoke(IPC.mailDelete, ref),
     emptyFolder: (folder) => ipcRenderer.invoke(IPC.mailEmptyFolder, folder),
     quota: () => ipcRenderer.invoke(IPC.mailQuota),
+    largest: () => ipcRenderer.invoke(IPC.mailLargest),
     onChanged: (cb) => subscribe<string>(IPC.evtMailChanged, cb),
     onConnection: (cb) => subscribe<ConnectionState>(IPC.evtConnection, cb),
     onSessionExpired: (cb) => subscribe<void>(IPC.evtSessionExpired, () => cb())
   },
   compose: {
     start: (req) => ipcRenderer.invoke(IPC.composeStart, req),
+    storageRequest: () => ipcRenderer.invoke(IPC.composeStorageRequest),
     openDraft: (ref) => ipcRenderer.invoke(IPC.composeOpenDraft, ref),
     addFiles: (composeId) => ipcRenderer.invoke(IPC.composeAddFiles, composeId),
     // Dropped files: only their paths cross the bridge, the main process reads them.

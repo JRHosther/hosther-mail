@@ -63,6 +63,8 @@ export const IPC = {
   remindersFollowUp: 'reminders:follow-up',
   remindersDismiss: 'reminders:dismiss',
   evtRemindersDue: 'evt:reminders-due',
+  mailLargest: 'mail:largest',
+  composeStorageRequest: 'compose:storage-request',
   noticesGet: 'notices:get',
   noticesDismiss: 'notices:dismiss',
   noticesOpenLink: 'notices:open-link',
@@ -216,6 +218,27 @@ export interface Quota {
   /** Bytes used and limit; limit is null when the server reports none */
   used: number
   limit: number | null
+}
+
+/** A big message offered for cleanup */
+export interface LargeMessage {
+  folder: string
+  folderName: string
+  uid: number
+  /** Bytes */
+  size: number
+  fromName: string
+  fromAddress: string
+  subject: string
+  /** ISO 8601, '' when unknown */
+  date: string
+}
+
+/** "Posprzątaj największe maile": the largest messages, and Trash and Spam as a whole */
+export interface CleanupInfo {
+  messages: LargeMessage[]
+  trash: { path: string; size: number } | null
+  junk: { path: string; size: number } | null
 }
 
 export type ComposeMode = 'new' | 'reply' | 'replyAll' | 'forward'
@@ -456,6 +479,8 @@ export interface HostherApi {
     /** Permanently removes everything in Trash or Spam */
     emptyFolder(folder: string): Promise<Result<null>>
     quota(): Promise<Result<Quota | null>>
+    /** The largest messages in all folders (read-only, may take a few seconds) */
+    largest(): Promise<Result<CleanupInfo>>
     /** Returns an unsubscribe function */
     onChanged(cb: (folder: string) => void): () => void
     onConnection(cb: (state: ConnectionState) => void): () => void
@@ -463,6 +488,8 @@ export interface HostherApi {
   }
   compose: {
     start(req: ComposeStartRequest): Promise<Result<ComposeInit>>
+    /** "Dokup miejsce": a ready request to Hosther with the suggested extra space; the user decides to send */
+    storageRequest(): Promise<Result<ComposeInit>>
     openDraft(ref: MessageRef): Promise<Result<ComposeInit>>
     /** Opens the system file picker */
     addFiles(composeId: string): Promise<Result<ComposeAttachment[]>>

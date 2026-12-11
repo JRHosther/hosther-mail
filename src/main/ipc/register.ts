@@ -38,6 +38,8 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
 import type { InvoiceSorter } from '../services/mail/invoice-sorter'
 import type { HostherNotices } from '../services/notices/hosther-notices'
+import { recordQuota } from '../services/mail/quota-history'
+import { findLargest } from '../services/mail/storage'
 import type { ScheduledSender } from '../services/compose/scheduled-sender'
 import type { ReplyReminders } from '../services/compose/reply-reminders'
 
@@ -321,6 +323,7 @@ export function registerComposeIpc(
   session: MailSession,
   cache: MessageCache
 ): void {
+  handle(IPC.composeStorageRequest, () => compose.startStorageRequest())
   handle(IPC.settingsPreview, async (_e, raw) => {
     const p = previewSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
@@ -539,7 +542,17 @@ export function registerOrganizeIpc(session: MailSession): void {
     return res
   })
 
-  handle(IPC.mailQuota, () => session.withClient('quota', (c) => getQuota(c)))
+  handle(IPC.mailQuota, async () => {
+    const res = await session.withClient('quota', (c) => getQuota(c))
+    const account = session.currentAccount
+    if (res.ok && res.data && account) {
+      recordQuota(account.email, res.data.used).catch((err) =>
+        logger.warn('recording quota failed', err)
+      )
+    }
+    return res
+  })
+  handle(IPC.mailLargest, () => session.withClient('largest', (c) => findLargest(c)))
 
   const thenList = async (op: string, run: (c: ImapFlow) => Promise<unknown>) => {
     const res = await session.withClient(op, async (c) => {

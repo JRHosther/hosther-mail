@@ -10,6 +10,7 @@ interface Props {
   folders: FolderInfo[] | null
   current: string
   quota: Quota | null
+  onSpace?(action: SpaceAction): void
   onSelect(path: string): void
   onDropMessage(toPath: string, uid: number): void
   onCreate(parent: string | null): void
@@ -114,14 +115,29 @@ export function FolderList(props: Props) {
         + {t.newFolder}
       </button>
 
-      {quota && <QuotaBar quota={quota} />}
+      {quota && <QuotaBar quota={quota} onSpace={props.onSpace} />}
     </nav>
   )
 }
 
-export function QuotaBar({ quota }: { quota: Quota }) {
+/** "Posprzątaj największe maile" / "Dokup miejsce" */
+export type SpaceAction = 'cleanup' | 'buy'
+
+/** From this fill level the cleanup and buy buttons appear under the folders. */
+export const SPACE_ACTIONS_FROM = 80
+
+interface QuotaBarProps {
+  quota: Quota
+  onSpace?(action: SpaceAction): void
+  /** Show the buttons whatever the fill level ("Moja skrzynka") */
+  alwaysActions?: boolean
+}
+
+export function QuotaBar({ quota, onSpace, alwaysActions = false }: QuotaBarProps) {
   const percent = quota.limit ? Math.min(100, Math.round((quota.used / quota.limit) * 100)) : null
   const almostFull = percent !== null && percent >= 90
+  const filling = percent !== null && percent >= SPACE_ACTIONS_FROM
+  const showActions = onSpace && (alwaysActions || filling)
   return (
     <div className={almostFull ? 'quota warn' : 'quota'}>
       <div className="quota-text">
@@ -140,7 +156,23 @@ export function QuotaBar({ quota }: { quota: Quota }) {
           <div className="quota-fill" style={{ width: `${percent}%` }} />
         </div>
       )}
-      {almostFull && <div className="quota-hint">{t.quotaAlmostFull}</div>}
+      {almostFull ? (
+        <div className="quota-hint">{t.quotaAlmostFull}</div>
+      ) : (
+        filling && <div className="quota-hint">{t.quotaFilling}</div>
+      )}
+      {showActions && (
+        <div className="quota-actions">
+          <button type="button" className="link-button" onClick={() => onSpace('cleanup')}>
+            {t.cleanupOpen}
+          </button>
+          {quota.limit !== null && (
+            <button type="button" className="link-button" onClick={() => onSpace('buy')}>
+              {t.buySpace}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

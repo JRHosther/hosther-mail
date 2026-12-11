@@ -35,6 +35,9 @@ import type { MessageCache } from '../mail/message-cache'
 import type { ActiveAccount, MailSession } from '../mail/mail-session'
 import { fontStack, type FontChoice } from '@shared/fonts'
 import { getSettings } from '../settings'
+import { getQuota } from '../mail/organize'
+import { quotaGrowth } from '../mail/quota-history'
+import { storageRequestText, suggestExtraGb } from '../mail/storage'
 import * as backup from './draft-backup'
 import { buildMime, envelopeRecipients, newMessageId, type OutgoingMessage } from './mime'
 import {
@@ -192,6 +195,34 @@ export class ComposeService {
     session.signatureHtml = settings.signatureHtml || null
     session.fields = { ...EMPTY_FIELDS, to: [SUPPORT_EMAIL], subject: SUPPORT_SUBJECT }
     this.addBuffer(session, report.filename, 'text/plain; charset=utf-8', Buffer.from(report.text))
+    return { ok: true, data: await this.toInit(session) }
+  }
+
+  /**
+   * "Dokup miejsce": a ready request to Hosther for more mailbox space, with the
+   * suggested size worked out from the current usage and how fast it grows. Only
+   * opened in the composer — the customer reads it and decides whether to send.
+   */
+  async startStorageRequest(): Promise<Result<ComposeInit>> {
+    const res = await this.mail.withClient('compose.storageRequest', (c) => getQuota(c))
+    if (!res.ok) return res
+    const account = this.mail.currentAccount
+    const quota = res.data
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const growth = await quotaGrowth(account.email)
+    const extra = quota ? suggestExtraGb(quota, growth) : null
+    if (!quota || extra === null) return { ok: false, code: 'QUOTA_UNKNOWN' }
+    const text = storageRequestText(account.email, quota, extra, growth)
+    const settings = await getSettings(account.email)
+    const session = this.newSession(account, 'new')
+    session.signatureHtml = settings.signatureHtml || null
+    session.fields = {
+      ...EMPTY_FIELDS,
+      to: [SUPPORT_EMAIL],
+      subject: text.subject,
+      html: text.html
+    }
+    logger.info('storage request prepared', { extraGb: extra, growthKnown: growth !== null })
     return { ok: true, data: await this.toInit(session) }
   }
 
