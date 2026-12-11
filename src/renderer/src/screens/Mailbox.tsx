@@ -29,6 +29,7 @@ import { VacationDialog } from '../components/VacationDialog'
 import { autoreplyActive } from '../mailbox-helpers'
 import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
+import { HostherNoticeBars, useHostherStatus } from '../components/HostherNotices'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
 import { registerSupportComposer } from '../support'
 import { mergeFirstPage } from '../merge-page'
@@ -61,6 +62,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [detailError, setDetailError] = useState<ErrorCode>()
   const [saveError, setSaveError] = useState<ErrorCode>()
   const [connection, setConnection] = useState<ConnectionState>('online')
+  const [hostherStatus, setHostherStatus] = useHostherStatus()
   // Bumped whenever the server reports a change or the user clicks "Odśwież".
   const [tick, setTick] = useState(0)
   // What is typed in the search box, and the phrase actually searched (after a short pause).
@@ -700,6 +702,8 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         </button>
       </header>
 
+      <HostherNoticeBars status={hostherStatus} onChange={setHostherStatus} />
+
       {autoreply && autoreplyActive(autoreply) && (
         <div className="autoreply-banner" role="status">
           <span>
@@ -721,7 +725,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
 
       {connection === 'reconnecting' && (
         <div className="connection-banner" role="status">
-          {t.reconnecting}
+          {hostherStatus.serverDown ? t.serverDown : t.reconnecting}
         </div>
       )}
 

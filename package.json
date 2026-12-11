@@ -1,7 +1,7 @@
 {
   "name": "hosther-mail",
   "productName": "Hosther Mail",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Program pocztowy dla klientów Hosther",
   "private": true,
   "main": "out/main/index.js",

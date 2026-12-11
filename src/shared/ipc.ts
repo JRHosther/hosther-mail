@@ -63,6 +63,10 @@ export const IPC = {
   remindersFollowUp: 'reminders:follow-up',
   remindersDismiss: 'reminders:dismiss',
   evtRemindersDue: 'evt:reminders-due',
+  noticesGet: 'notices:get',
+  noticesDismiss: 'notices:dismiss',
+  noticesOpenLink: 'notices:open-link',
+  evtNotices: 'evt:notices',
   // main → renderer events
   evtInvoicesSorted: 'evt:invoices-sorted',
   evtInvoicesFound: 'evt:invoices-found',
@@ -391,6 +395,26 @@ export interface ScheduledInfo {
   sendAt: string
 }
 
+/** Kind of a message from Hosther: outage, planned work, news, offer */
+export type NoticeKind = 'outage' | 'maintenance' | 'news' | 'offer'
+
+/** A message from Hosther (the notice file on GitHub). */
+export interface HostherNotice {
+  id: string
+  kind: NoticeKind
+  text: string
+  /** "Więcej" opens a page on hosther.pl */
+  hasLink: boolean
+  /** ISO 8601 */
+  until: string | null
+}
+
+export interface HostherStatus {
+  notices: HostherNotice[]
+  /** The mail server does not answer although the internet works */
+  serverDown: boolean
+}
+
 /** A sent message nobody answered in time. */
 export interface DueReminder {
   messageId: string
@@ -531,5 +555,13 @@ export interface HostherApi {
     openMailto(): Promise<Result<null>>
     /** Saves the last report to a file chosen by the user */
     saveReport(): Promise<Result<{ saved: boolean }>>
+  }
+  notices: {
+    get(): Promise<Result<HostherStatus>>
+    /** Closes a notice for good (it comes back only when its text changes) */
+    dismiss(id: string): Promise<Result<HostherStatus>>
+    /** Opens the notice's page on hosther.pl in the browser */
+    openLink(id: string): Promise<Result<null>>
+    onChange(cb: (status: HostherStatus) => void): () => void
   }
 }

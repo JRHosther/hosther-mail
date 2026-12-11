@@ -37,6 +37,7 @@ import type { MessageCache } from '../services/mail/message-cache'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
 import type { InvoiceSorter } from '../services/mail/invoice-sorter'
+import type { HostherNotices } from '../services/notices/hosther-notices'
 import type { ScheduledSender } from '../services/compose/scheduled-sender'
 import type { ReplyReminders } from '../services/compose/reply-reminders'
 
@@ -732,5 +733,22 @@ export function registerReminderIpc(reminders: ReplyReminders): void {
     const p = idSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return reminders.dismiss(p.data)
+  })
+}
+
+export function registerNoticeIpc(notices: HostherNotices): void {
+  const idSchema = z.string().regex(/^[0-9a-f]{16}$/)
+  handle(IPC.noticesGet, async () => ({ ok: true, data: await notices.status() }))
+  handle(IPC.noticesDismiss, async (_e, raw) => {
+    const p = idSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return { ok: true, data: await notices.dismiss(p.data) }
+  })
+  handle(IPC.noticesOpenLink, async (_e, raw) => {
+    const p = idSchema.safeParse(raw)
+    const link = p.success ? notices.linkFor(p.data) : null
+    if (!link) return { ok: false, code: 'UNKNOWN' }
+    await shell.openExternal(link)
+    return { ok: true, data: null }
   })
 }

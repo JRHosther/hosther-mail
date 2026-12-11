@@ -4,6 +4,7 @@ import type { ErrorCode } from '@shared/errors'
 import { SupportButton } from '../components/SupportButton'
 import { t } from '../i18n/pl'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { HostherNoticeBars, useHostherStatus } from '../components/HostherNotices'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -17,6 +18,7 @@ export function Login({ notice, onLoggedIn }: Props) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorCode | undefined>(notice)
+  const [hostherStatus, setHostherStatus] = useHostherStatus()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -39,6 +41,16 @@ export function Login({ notice, onLoggedIn }: Props) {
 
   return (
     <main className="login">
+      {(hostherStatus.serverDown || hostherStatus.notices.length > 0) && (
+        <div className="login-notices">
+          {hostherStatus.serverDown && (
+            <div className="connection-banner" role="alert">
+              {t.serverDown}
+            </div>
+          )}
+          <HostherNoticeBars status={hostherStatus} onChange={setHostherStatus} />
+        </div>
+      )}
       <form className="card" onSubmit={submit} noValidate>
         <Logo size={44} />
         <h1>{t.loginTitle}</h1>

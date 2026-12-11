@@ -314,6 +314,57 @@ button.primary:hover:not(:disabled) {
   color: var(--warn-text);
   border-bottom: 1px solid var(--warn-border);
 }
+.notice-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 20px;
+  border-bottom: 1px solid var(--info-border);
+  background: var(--info-bg);
+}
+.notice-banner .notice-text {
+  flex: 1;
+  min-width: 0;
+}
+.notice-banner.notice-outage {
+  background: var(--error-bg);
+  border-bottom-color: var(--error-border);
+  color: var(--error-text);
+  box-shadow: inset 4px 0 0 var(--danger);
+  font-weight: 500;
+}
+.notice-banner.notice-maintenance {
+  background: var(--warn-bg);
+  border-bottom-color: var(--warn-border);
+  color: var(--warn-text);
+}
+.notice-label {
+  white-space: nowrap;
+}
+.notice-close {
+  flex: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3em;
+  line-height: 1;
+  padding: 2px 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.notice-close:hover {
+  background: var(--shadow-soft);
+}
+.login {
+  position: relative;
+}
+.login-notices {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
 .panes {
   flex: 1;
   min-height: 0;

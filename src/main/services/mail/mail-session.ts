@@ -85,6 +85,9 @@ export class MailSession {
     messageId: string | undefined
   ) => Promise<{ messageId: string; dueAt: string } | null> = async () => null
 
+  /** A login failed because the server could not be reached (set by the notices service) */
+  onLoginTrouble: () => void = () => undefined
+
   /** Called once a session starts (login or restored at startup), e.g. to sort new mail. */
   onSessionStart(handler: () => void): void {
     this.startHandlers.push(handler)
@@ -151,7 +154,9 @@ export class MailSession {
     const server = found.status === 'hosted' ? found.server : found.fallback
     if (!server) {
       noteError('login', 'SERVER_UNREACHABLE')
-      return { ok: false, code: net.isOnline() ? 'SERVER_UNREACHABLE' : 'OFFLINE' }
+      if (!net.isOnline()) return { ok: false, code: 'OFFLINE' }
+      this.onLoginTrouble()
+      return { ok: false, code: 'SERVER_UNREACHABLE' }
     }
     if (found.status === 'unavailable') logger.warn('lookup unavailable, using the Hosther server')
 
@@ -179,6 +184,7 @@ export class MailSession {
     }
     if (!attempt.ok) {
       noteError('login', attempt.code)
+      if (attempt.code === 'TIMEOUT' || attempt.code === 'SERVER_UNREACHABLE') this.onLoginTrouble()
       return { ok: false, code: attempt.code }
     }
     const client = attempt.client

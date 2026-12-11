@@ -7,11 +7,13 @@ import {
   registerIpc,
   registerOrganizeIpc,
   registerM12Ipc,
+  registerNoticeIpc,
   registerMailboxIpc,
   registerReminderIpc,
   registerSupportIpc
 } from './ipc/register'
 import { ReplyReminders } from './services/compose/reply-reminders'
+import { HostherNotices } from './services/notices/hosther-notices'
 import { InvoiceSorter } from './services/mail/invoice-sorter'
 import { ScheduledSender } from './services/compose/scheduled-sender'
 import { waitingMessage } from './services/compose/scheduled-mime'
@@ -57,6 +59,11 @@ if (!app.requestSingleInstanceLock()) {
   )
   let sortInvoices = () => undefined as void
   let checkReplies = () => undefined as void
+  // accountHost is only called once the app runs, after mailSession exists.
+  const notices = new HostherNotices({
+    accountHost: () => mailSession.currentAccount?.server.imapHost ?? null,
+    broadcast: (status) => broadcast(IPC.evtNotices, status)
+  })
   const mailSession = new MailSession(resolver, cache, {
     changed: (folder) => {
       broadcast(IPC.evtMailChanged, folder)
@@ -65,7 +72,10 @@ if (!app.requestSingleInstanceLock()) {
         checkReplies()
       }
     },
-    connection: (state) => broadcast(IPC.evtConnection, state),
+    connection: (state) => {
+      notices.connection(state)
+      broadcast(IPC.evtConnection, state)
+    },
     sessionExpired: () => broadcast(IPC.evtSessionExpired)
   })
 
@@ -128,6 +138,11 @@ if (!app.requestSingleInstanceLock()) {
     scheduled.onDelivered = (account, sent) => reminders.add(account, sent)
     mailSession.reminderFor = (account, messageId) => reminders.dueFor(account, messageId)
     registerReminderIpc(reminders)
+    registerNoticeIpc(notices)
+    mailSession.onLoginTrouble = () => notices.loginTrouble()
+    mailSession.onSessionStart(() => notices.sessionChanged())
+    mailSession.onLogout(() => notices.sessionChanged())
+    notices.start()
     mailSession.onSendersListed = (account, senders) => {
       contacts
         .storeFor(account)
@@ -160,6 +175,7 @@ if (!app.requestSingleInstanceLock()) {
       logger.info('system resumed')
       mailSession.wake()
       scheduled.tick()
+      void notices.refresh()
     })
 
     app.on('activate', () => {

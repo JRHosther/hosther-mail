@@ -99,6 +99,16 @@ export const t = {
   showImages: 'Pokaż obrazki',
   messageBody: 'Treść wiadomości',
   reconnecting: 'Brak połączenia z serwerem poczty — łączę ponownie…',
+  serverDown:
+    'Serwer poczty Hosther chwilowo nie odpowiada. To nie jest problem z Twoim komputerem ani internetem — Twoje wiadomości są bezpieczne. Program połączy się sam, gdy serwer wróci.',
+  noticeLabel: {
+    outage: 'Awaria',
+    maintenance: 'Planowane prace',
+    news: 'Nowość',
+    offer: 'Oferta Hosther'
+  },
+  noticeMore: 'Więcej',
+  noticeClose: 'Zamknij komunikat',
   unreadCount: (n: number) => `${n} nieprzeczytanych`,
   loginTitle: 'Zaloguj się do poczty',
   loginSubtitle: 'Wpisz adres e-mail i hasło do swojej skrzynki w Hosther.',

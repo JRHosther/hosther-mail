@@ -4,6 +4,7 @@ import {
   type ConnectionState,
   type HostherApi,
   type DueReminder,
+  type HostherStatus,
   type ScheduledInfo
 } from '@shared/ipc'
 
@@ -114,6 +115,12 @@ const api: HostherApi = {
     contact: (typedEmail) => ipcRenderer.invoke(IPC.supportContact, typedEmail ?? null),
     openMailto: () => ipcRenderer.invoke(IPC.supportMailto),
     saveReport: () => ipcRenderer.invoke(IPC.supportSaveReport)
+  },
+  notices: {
+    get: () => ipcRenderer.invoke(IPC.noticesGet),
+    dismiss: (id) => ipcRenderer.invoke(IPC.noticesDismiss, id),
+    openLink: (id) => ipcRenderer.invoke(IPC.noticesOpenLink, id),
+    onChange: (cb) => subscribe<HostherStatus>(IPC.evtNotices, cb)
   }
 }
 

@@ -1,5 +1,19 @@
 # Status projektu
 
+## 2026-12-11 — M14: komunikaty od Hosther i automatyczny sygnał „serwer nie odpowiada” — czeka na test na żywo
+
+### Zrobione
+- **Komunikaty od Hosther:** pasek nad listą maili — czerwony „Awaria”, żółty „Planowane prace”, zwykły „Nowość” / „Oferta Hosther” — z „×” (zamyka na dobre; zmieniona treść pokazuje się znowu) i opcjonalnym „Więcej” (strona na hosther.pl). Awarie widać też na ekranie logowania. Nowa oferta najwyżej raz na 30 dni. Komunikat z `do:` znika sam o tej godzinie.
+- Źródło: plik `komunikat.txt` w osobnym, publicznym repozytorium `JRHosther/hosther-komunikaty` (instrukcja w jego README). Program czyta go co 5 minut i po wybudzeniu komputera. Gotowa zawartość leży lokalnie w `Desktop/hosther-komunikaty` — repozytorium na GitHubie jeszcze nie istnieje (do założenia przez właściciela).
+- **Automatyczny sygnał:** gdy połączenie z serwerem zniknie na ponad minutę (albo logowanie się nie uda z powodu sieci), program sprawdza, czy internet działa i czy serwer w ogóle odpowiada. Jeśli internet jest, a serwer milczy: „Serwer poczty Hosther chwilowo nie odpowiada. To nie jest problem z Twoim komputerem ani internetem — Twoje wiadomości są bezpieczne. Program połączy się sam, gdy serwer wróci.” Znika sam po powrocie połączenia.
+- Testy: jednostkowe 299 (26 nowych: format pliku, daty, linki, oferty, sygnał), e2e, scenariusze interfejsu M11–M14 w trybie produkcyjnym i deweloperskim, jasny i ciemny motyw. Pobieranie pliku z GitHuba i sprawdzanie portów — tylko testami jednostkowymi logiki; wymaga testu na żywo.
+
+### Lista kontrolna testu na żywo (M14)
+1. Po założeniu repozytorium: w `komunikat.txt` dopisać `rodzaj: nowość` + `treść: Test`, zapisać. Po 5–10 minutach (albo po ponownym uruchomieniu programu) pasek „Nowość Test” nad listą maili; „×” go zamyka, po ponownym uruchomieniu nie wraca.
+2. Zmienić na `rodzaj: awaria` + inną treść: czerwony pasek w programie; po wylogowaniu widać go też na ekranie logowania.
+3. Dopisać `link: https://hosther.pl` → przycisk „Więcej” otwiera stronę w przeglądarce. Skasować komunikaty i zapisać → paski znikają (po 5–10 minutach).
+4. Automatyczny sygnał (bez dotykania serwera): wyłączyć Wi-Fi na 2 minuty → tylko zwykły żółty pasek „Brak połączenia… łączę ponownie” (bez „serwer nie odpowiada”, bo nie ma internetu); po włączeniu znika. Prawdziwej awarii serwera nie symulujemy.
+
 ## 2026-12-11 — M13: przypomnienie o braku odpowiedzi, urlop jednym przyciskiem, kreator stopki — **zamknięty**
 
 ### Test na żywo (2026-12-11): wszystkie punkty działają (potwierdzenie właściciela).
@@ -336,7 +350,7 @@ Kolejność:
    - literówka w adresie odbiorcy: okienko „Czy chodziło o …?”, gdy adres jest bardzo podobny do znanego (kontakty, zebrane adresy, nadawcy); przy całkiem nowym adresie tylko znacznik „nowy”, bez blokowania (decyzja: zamiast okienka przy każdym nowym adresie);
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
-2. **M14 — Komunikaty od Hosther** (połączony ze „statusem serwera”, decyzja właściciela 2026-12-11): jeden kanał na awarie („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”), planowane prace, nowości i od czasu do czasu ofertę. Plik na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, awarie widoczne też na ekranie logowania. Każdy komunikat da się zamknąć i nie wraca; oferty rzadko — limit wpisany w program (np. najwyżej jedna w miesiącu). Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
+2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
 3. **M15 — Miejsce w skrzynce** (rozbudowa istniejącego paska zapełnienia z ostrzeżeniem od 90%): „Posprzątaj największe maile” — lista największych wiadomości z rozmiarem, zaznaczenie i usunięcie do Kosza (nic nie znika na stałe od razu); „Dokup miejsce”. Do decyzji: dokąd prowadzi „Dokup miejsce” (strona zamówienia czy e-mail do biuro@hosther.pl).
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**

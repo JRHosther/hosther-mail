@@ -19,6 +19,7 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 - Rozpoznanie serwera: backend `hosther-api` (osobne repo obok, `https://api.hosther.pl/v1/resolve`); program łączy się tylko z serwerami z wbudowanej listy (teraz `serwer.hosther.pl`).
 - Połączenia zawsze po nazwie hosta serwera (ważny certyfikat), zawsze TLS. Brak opcji wyłączenia TLS. Wyjątek (decyzja właściciela 2026-12-03): gdy sieć klienta nie przepuszcza nazwy serwera Hosther, program może połączyć się przez domenę klienta (jak Outlook) — tylko jeśli ta domena prowadzi do adresu IP serwera Hosther (podanego przez backend), z certyfikatem ważnym dla tej domeny.
 - Brak obsługi Gmail/Microsoft/OAuth — świadomie poza zakresem.
+- Jedyny adres spoza Hosther: plik komunikatów `raw.githubusercontent.com/JRHosther/hosther-komunikaty` (tylko odczyt, bez danych użytkownika; decyzja właściciela 2026-12-11, M14).
 
 ## Stos technologiczny (zatwierdzony 2026-11-26, szczegóły w docs/decisions.md)
 - Electron + TypeScript + React, budowanie: electron-vite
