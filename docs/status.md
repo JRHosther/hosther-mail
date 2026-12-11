@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-11 — M13: przypomnienie o braku odpowiedzi, urlop jednym przyciskiem, kreator stopki — czeka na test na żywo
+## 2026-12-11 — M13: przypomnienie o braku odpowiedzi, urlop jednym przyciskiem, kreator stopki — **zamknięty**
+
+### Test na żywo (2026-12-11): wszystkie punkty działają (potwierdzenie właściciela).
 ### Zrobione
 - **„Przypomnij mi, jeśli nikt nie odpowie”:** w oknie pisania (nad przyciskami) pole do zaznaczenia, domyślnie odznaczone, z wyborem „w ciągu 1 dnia / 3 dni / 7 dni” (domyślnie 3). Działa też z „Wyślij później” i w szkicach. Program pilnuje wiadomości, gdy jest włączony (po zalogowaniu, przy nowej poczcie i co 15 minut): odpowiedź w Odebranych (powiązana z wątkiem albo od odbiorcy z tym samym tematem) kończy pilnowanie; automatyczne odpowiedzi „jestem na urlopie” się nie liczą. Po terminie pytanie: „Nikt nie odpowiedział na wiadomość „…” do …, wysłaną 8 grudnia. Napisać ponownie?” — **Napisz ponownie** (odpowiedź na wysłaną wiadomość, w tym samym wątku), **Nie przypominaj**, **Później** (zapyta przy następnym uruchomieniu). W wysłanej wiadomości pasek „Jeśli nikt nie odpowie, program przypomni Ci o tej wiadomości 14 grudnia.” z „Nie przypominaj”. Przypomnienie, na które nikt nie zareagował, znika po 30 dniach.
 - **Urlop jednym przyciskiem:** menu konta → **„Jadę na urlop…”**: daty od (dziś) – do, gotowy tekst do podglądu (można go zmienić), przycisk „Włącz automatyczną odpowiedź”. Gdy odpowiedź działa, pod górnym paskiem pasek „Automatyczna odpowiedź jest włączona do 21 grudnia (włącznie).” z **Wyłącz** i **Zmień** (pełne ustawienia w „Moja skrzynka”, jak dotąd).
