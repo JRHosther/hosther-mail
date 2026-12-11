@@ -3,6 +3,8 @@ import { Logo } from '../components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import type {
+  Autoreply,
+  DueReminder,
   ScheduledInfo,
   ComposeInit,
   ComposeStartRequest,
@@ -16,19 +18,21 @@ import type {
   SpecialFolder
 } from '@shared/ipc'
 import { ComposeView, type ComposeHandle, type ComposeOutcome } from '../components/ComposeView'
-import { ConfirmDialog, type ConfirmRequest } from '../components/ConfirmDialog'
+import { ConfirmDialog, type ConfirmAnswer, type ConfirmRequest } from '../components/ConfirmDialog'
 import { PromptDialog } from '../components/PromptDialog'
 import { FolderList } from '../components/FolderList'
 import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
 import { SettingsDialog, type SettingsStart } from '../components/SettingsDialog'
 import { AccountMenu } from '../components/AccountMenu'
+import { VacationDialog } from '../components/VacationDialog'
+import { autoreplyActive } from '../mailbox-helpers'
 import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
 import { registerSupportComposer } from '../support'
 import { mergeFirstPage } from '../merge-page'
-import { formatFullDate } from '../format'
+import { formatFullDate, formatLongDay } from '../format'
 
 interface Props {
   email: string
@@ -72,12 +76,15 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
   const [toast, setToast] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState<SettingsStart | false>(false)
+  const [showVacation, setShowVacation] = useState(false)
+  /** The automatic reply as last read from the server (null: unknown or not reachable) */
+  const [autoreply, setAutoreply] = useState<Autoreply | null>(null)
   const [view, setView] = useState<'mail' | 'contacts'>('mail')
   const composeRef = useRef<ComposeHandle>(null)
   const [quota, setQuota] = useState<Quota | null>(null)
-  const [confirm, setConfirm] = useState<(ConfirmRequest & { resolve(v: boolean): void }) | null>(
-    null
-  )
+  const [confirm, setConfirm] = useState<
+    (ConfirmRequest & { resolve(v: ConfirmAnswer): void }) | null
+  >(null)
   const [folderDialog, setFolderDialog] = useState<
     | { kind: 'create'; parent: string | null; error?: string }
     | { kind: 'rename'; folder: FolderInfo; error?: string }
@@ -85,6 +92,11 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   >(null)
 
   function ask(req: ConfirmRequest): Promise<boolean> {
+    return new Promise((resolve) => setConfirm({ ...req, resolve: (v) => resolve(v === true) }))
+  }
+
+  /** Like ask(), with a third button (altLabel) answered as 'alt'. */
+  function askChoice(req: ConfirmRequest): Promise<ConfirmAnswer> {
     return new Promise((resolve) => setConfirm({ ...req, resolve }))
   }
 
@@ -251,7 +263,8 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   // Invoices filed and scheduled messages sent in the background (main process).
   const background = useRef({
     found: async (_n: number) => undefined as void,
-    missed: async (_list: ScheduledInfo[]) => undefined as void
+    missed: async (_list: ScheduledInfo[]) => undefined as void,
+    due: async (_list: DueReminder[]) => undefined as void
   })
   useEffect(() => {
     background.current = {
@@ -282,6 +295,22 @@ export function Mailbox({ email, onLoggedOut }: Props) {
             return
           }
         }
+      },
+      due: async (list) => {
+        for (const r of list) {
+          const answer = await askChoice({
+            message: t.noReplyQuestion(r.subject, r.to.join(', '), formatLongDay(r.sentAt)),
+            confirmLabel: t.writeAgain,
+            cancelLabel: t.remindLater,
+            altLabel: t.stopReminding
+          })
+          if (answer === 'alt') {
+            await window.hosther.reminders.dismiss(r.messageId)
+          } else if (answer === true) {
+            await writeAgain(r.messageId)
+            return
+          }
+        }
       }
     }
   })
@@ -293,6 +322,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       }),
       window.hosther.invoices.onFound((n) => void background.current.found(n)),
       window.hosther.scheduled.onMissed((list) => void background.current.missed(list)),
+      window.hosther.reminders.onDue((list) => void background.current.due(list)),
       window.hosther.scheduled.onSent((subject) => {
         setToast(t.scheduledSentToast(subject))
         setTick((x) => x + 1)
@@ -301,6 +331,50 @@ export function Mailbox({ email, onLoggedOut }: Props) {
     ]
     return () => offs.forEach((off) => off())
   }, [])
+
+  /** Read once at start and after changes, for the "włączona do …" bar. Quiet on failure. */
+  const loadAutoreply = useCallback(async () => {
+    const res = await window.hosther.mailbox.getSettings()
+    if (res.ok) setAutoreply(res.data.autoreply)
+  }, [])
+  useEffect(() => {
+    let live = true
+    void window.hosther.mailbox.getSettings().then((res) => {
+      if (live && res.ok) setAutoreply(res.data.autoreply)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
+  async function turnOffAutoreply() {
+    if (!autoreply) return
+    const res = await window.hosther.mailbox.setAutoreply({ ...autoreply, enabled: false })
+    if (res.ok) {
+      setAutoreply(res.data.autoreply)
+      setToast(t.autoreplyTurnedOff)
+    } else if (!endsSession(res.code)) setToast(errorMessages[res.code])
+  }
+
+  /** "Napisz ponownie": a reply to the sent message (to its recipients), in the same thread. */
+  async function writeAgain(messageId: string) {
+    const res = await window.hosther.reminders.followUp(messageId)
+    if (!res.ok) {
+      if (!endsSession(res.code)) setToast(errorMessages[res.code])
+      return
+    }
+    await startCompose(
+      res.data.ref ? { mode: 'reply', ref: res.data.ref } : { mode: 'new', to: res.data.to }
+    )
+  }
+
+  async function stopReminding(messageId: string, uid: number) {
+    const res = await window.hosther.reminders.dismiss(messageId)
+    if (res.ok) {
+      setToast(t.reminderStopped)
+      void openMessage(uid)
+    } else if (!endsSession(res.code)) setToast(errorMessages[res.code])
+  }
 
   async function notInvoice(uid: number) {
     const res = await window.hosther.invoices.notInvoice({ folder, uid })
@@ -617,6 +691,7 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         <AccountMenu
           email={email}
           onOpenMailbox={(section) => setShowSettings({ tab: 'mailbox', section })}
+          onVacation={() => setShowVacation(true)}
           onLogout={() => void logout()}
         />
         <SupportButton />
@@ -624,6 +699,25 @@ export function Mailbox({ email, onLoggedOut }: Props) {
           {t.settings}
         </button>
       </header>
+
+      {autoreply && autoreplyActive(autoreply) && (
+        <div className="autoreply-banner" role="status">
+          <span>
+            {autoreply.lastDay
+              ? t.autoreplyBarUntil(formatLongDay(`${autoreply.lastDay}T12:00:00`))
+              : t.autoreplyBarOn}
+          </span>
+          <button type="button" className="primary-inline" onClick={() => void turnOffAutoreply()}>
+            {t.autoreplyTurnOff}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowSettings({ tab: 'mailbox', section: 'autoreply' })}
+          >
+            {t.autoreplyChange}
+          </button>
+        </div>
+      )}
 
       {connection === 'reconnecting' && (
         <div className="connection-banner" role="status">
@@ -772,6 +866,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
               onNotInvoice={() => detail && void notInvoice(detail.uid)}
               onSendNow={() => detail && void sendScheduledNow(detail.uid)}
               onCancelSchedule={() => detail && void cancelScheduled(detail.uid)}
+              onStopReminding={() =>
+                detail?.reminder && void stopReminding(detail.reminder.messageId, detail.uid)
+              }
               onTrustSender={async (address) => {
                 const res = await window.hosther.settings.trustSender(address)
                 if (res.ok) await showImages()
@@ -794,6 +891,14 @@ export function Mailbox({ email, onLoggedOut }: Props) {
             confirm.resolve(yes)
             setConfirm(null)
           }}
+          onAlt={
+            confirm.altLabel
+              ? () => {
+                  confirm.resolve('alt')
+                  setConfirm(null)
+                }
+              : undefined
+          }
         />
       )}
 
@@ -829,7 +934,25 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       )}
 
       {showSettings && (
-        <SettingsDialog start={showSettings} onClose={() => setShowSettings(false)} />
+        <SettingsDialog
+          start={showSettings}
+          onClose={() => {
+            setShowSettings(false)
+            void loadAutoreply()
+          }}
+        />
+      )}
+
+      {showVacation && (
+        <VacationDialog
+          endsSession={endsSession}
+          onCancel={() => setShowVacation(false)}
+          onDone={(s) => {
+            setShowVacation(false)
+            setAutoreply(s.autoreply)
+            setToast(t.vacationOnToast(formatLongDay(`${s.autoreply.lastDay ?? ''}T12:00:00`)))
+          }}
+        />
       )}
     </div>
   )

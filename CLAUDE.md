@@ -1,7 +1,7 @@
 # Hosther Mail — kontekst projektu
 
 ## Czym jest projekt
-Desktopowy program pocztowy z wbudowanym kalendarzem, w stylu Hosther.
+Desktopowy program pocztowy w stylu Hosther (kalendarz usunięty z planu — decyzja właściciela 2026-12-11).
 Działa WYŁĄCZNIE ze skrzynkami hostowanymi w Hosther (serwery Plesk na Hetznerze).
 Główna zasada: **absolutnie idiotoodporny** — użytkownik wpisuje tylko e-mail i hasło, nic więcej nie konfiguruje.
 
@@ -23,7 +23,6 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 ## Stos technologiczny (zatwierdzony 2026-11-26, szczegóły w docs/decisions.md)
 - Electron + TypeScript + React, budowanie: electron-vite
 - IMAP: imapflow · SMTP: nodemailer · parsowanie: mailparser
-- Kalendarz: CalDAV (klient: tsdav), serwer CalDAV z uwierzytelnianiem tym samym loginem co poczta (SOGo lub Baïkal — do decyzji)
 - Lokalny cache/offline: SQLite (preferowany wbudowany node:sqlite; decyzja przy cache'u)
 - Hasła: wyłącznie safeStorage Electrona (keytar jest porzucony) — nigdy plaintext na dysku
 - Walidacja IPC: zod · logi: electron-log z redakcją · testy: Vitest + Playwright
@@ -41,9 +40,8 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 1. Logowanie: e-mail + hasło → automatyczne wykrycie serwera
 2. Skrzynka: lista, czytanie, foldery, wyszukiwanie, nowa poczta na bieżąco (IMAP IDLE)
 3. Pisanie: nowa wiadomość, odpowiedź, przekazanie, załączniki, podpis
-4. Kalendarz: widok tydzień/miesiąc, dodawanie wydarzeń, przypomnienia
-5. Panel "Moja skrzynka": zapełnienie, autoresponder, zmiana hasła (przez backend)
-6. Support: przycisk + diagnostyka
+4. Panel "Moja skrzynka": zapełnienie, autoresponder, zmiana hasła (przez backend)
+5. Support: przycisk + diagnostyka
 
 Poza MVP: wiele kont, szyfrowanie PGP, reguły/filtry, aplikacja mobilna, faktury.
 

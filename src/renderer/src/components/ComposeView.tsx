@@ -19,6 +19,7 @@ import type {
   RecipientCheck,
   ReplyTemplate
 } from '@shared/ipc'
+import { REMIND_CHOICES } from '@shared/ipc'
 import { formatSize } from '../format'
 import { t } from '../i18n/pl'
 import { isValidEmail, replaceAddress } from '../recipients'
@@ -56,6 +57,7 @@ interface Props {
 }
 
 const AUTOSAVE_DELAY_MS = 1500
+const DEFAULT_REMIND_DAYS = 3
 const UNDO_SECONDS = 5
 const savedTime = new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit' })
 
@@ -74,6 +76,9 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   const [attachments, setAttachments] = useState<ComposeAttachment[]>(init.attachments)
   const [quoteOpen, setQuoteOpen] = useState(init.mode === 'forward')
   const [includeSignature, setIncludeSignature] = useState(init.fields.includeSignature)
+  const [remindDays, setRemindDays] = useState(init.fields.remindDays)
+  /** The day count shown next to the box, kept while the box is unticked */
+  const [remindChoice, setRemindChoice] = useState(init.fields.remindDays || DEFAULT_REMIND_DAYS)
   const [templates, setTemplates] = useState<ReplyTemplate[]>([])
 
   useEffect(() => {
@@ -146,8 +151,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   }
   const mounted = useRef(false)
   // Latest values for timers and imperative calls.
-  const latest = useRef({ to, cc, bcc, subject, attachments, includeSignature })
-  latest.current = { to, cc, bcc, subject, attachments, includeSignature }
+  const latest = useRef({ to, cc, bcc, subject, attachments, includeSignature, remindDays })
+  latest.current = { to, cc, bcc, subject, attachments, includeSignature, remindDays }
 
   const busy = phase !== 'editing'
 
@@ -160,7 +165,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       bcc: b1.filter(isValidEmail),
       subject: s1,
       html: liveEditor()?.getHTML() ?? init.fields.html,
-      includeSignature: latest.current.includeSignature
+      includeSignature: latest.current.includeSignature,
+      remindDays: latest.current.remindDays
     }
   }, [init.fields.html])
 
@@ -173,7 +179,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       subject: l.subject,
       html: liveEditor()?.getHTML() ?? null,
       attachments: l.attachments.map((a) => a.id),
-      includeSignature: l.includeSignature
+      includeSignature: l.includeSignature,
+      remindDays: l.remindDays
     })
   }, [])
 
@@ -223,7 +230,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       return
     }
     scheduleSave()
-  }, [to, cc, bcc, subject, includeSignature, scheduleSave])
+  }, [to, cc, bcc, subject, includeSignature, remindDays, scheduleSave])
 
   useEffect(
     () => () => {
@@ -589,6 +596,34 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
             )}
           </div>
         )}
+      </div>
+
+      <div className="remind-row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={remindDays > 0}
+            disabled={busy}
+            onChange={(e) => setRemindDays(e.target.checked ? remindChoice : 0)}
+          />
+          {t.remindIfNoReply}
+        </label>
+        <select
+          aria-label={t.remindAfter}
+          value={remindChoice}
+          disabled={busy}
+          onChange={(e) => {
+            const days = Number(e.target.value)
+            setRemindChoice(days)
+            setRemindDays(days)
+          }}
+        >
+          {REMIND_CHOICES.map((d) => (
+            <option key={d} value={d}>
+              {t.remindDaysOption(d)}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error && <ErrorMessage code={error} className="composer-error" />}

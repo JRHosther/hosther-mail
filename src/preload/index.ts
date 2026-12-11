@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type ConnectionState, type HostherApi, type ScheduledInfo } from '@shared/ipc'
+import {
+  IPC,
+  type ConnectionState,
+  type HostherApi,
+  type DueReminder,
+  type ScheduledInfo
+} from '@shared/ipc'
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T) => cb(payload)
@@ -61,6 +67,11 @@ const api: HostherApi = {
     onMissed: (cb) => subscribe<ScheduledInfo[]>(IPC.evtScheduledMissed, cb),
     onSent: (cb) => subscribe<string>(IPC.evtScheduledSent, cb),
     onFailed: (cb) => subscribe<string>(IPC.evtScheduledFailed, cb)
+  },
+  reminders: {
+    followUp: (messageId) => ipcRenderer.invoke(IPC.remindersFollowUp, messageId),
+    dismiss: (messageId) => ipcRenderer.invoke(IPC.remindersDismiss, messageId),
+    onDue: (cb) => subscribe<DueReminder[]>(IPC.evtRemindersDue, cb)
   },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),

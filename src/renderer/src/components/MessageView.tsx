@@ -1,6 +1,6 @@
 import type { ErrorCode } from '@shared/errors'
 import type { FolderInfo, MessageDetail, SpecialFolder } from '@shared/ipc'
-import { formatAddress, formatFullDate, formatSize } from '../format'
+import { formatAddress, formatFullDate, formatLongDay, formatSize } from '../format'
 import { t } from '../i18n/pl'
 import { ErrorMessage } from './ErrorMessage'
 
@@ -26,6 +26,7 @@ interface Props {
   onNotInvoice(): void
   onSendNow(): void
   onCancelSchedule(): void
+  onStopReminding(): void
 }
 
 export function MessageView({ detail, loading, error, saveError, ...actions }: Props) {
@@ -102,6 +103,14 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
               {t.cancelSchedule}
             </button>
           </span>
+        </div>
+      )}
+      {detail.reminder && (
+        <div className="info-bar" role="status">
+          <span>{t.reminderInfo(formatLongDay(detail.reminder.dueAt))}</span>
+          <button type="button" onClick={actions.onStopReminding}>
+            {t.stopReminding}
+          </button>
         </div>
       )}
       {detail.sortedInvoice && (

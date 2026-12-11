@@ -1,5 +1,21 @@
 # Status projektu
 
+## 2026-12-11 — M13: przypomnienie o braku odpowiedzi, urlop jednym przyciskiem, kreator stopki — czeka na test na żywo
+### Zrobione
+- **„Przypomnij mi, jeśli nikt nie odpowie”:** w oknie pisania (nad przyciskami) pole do zaznaczenia, domyślnie odznaczone, z wyborem „w ciągu 1 dnia / 3 dni / 7 dni” (domyślnie 3). Działa też z „Wyślij później” i w szkicach. Program pilnuje wiadomości, gdy jest włączony (po zalogowaniu, przy nowej poczcie i co 15 minut): odpowiedź w Odebranych (powiązana z wątkiem albo od odbiorcy z tym samym tematem) kończy pilnowanie; automatyczne odpowiedzi „jestem na urlopie” się nie liczą. Po terminie pytanie: „Nikt nie odpowiedział na wiadomość „…” do …, wysłaną 8 grudnia. Napisać ponownie?” — **Napisz ponownie** (odpowiedź na wysłaną wiadomość, w tym samym wątku), **Nie przypominaj**, **Później** (zapyta przy następnym uruchomieniu). W wysłanej wiadomości pasek „Jeśli nikt nie odpowie, program przypomni Ci o tej wiadomości 14 grudnia.” z „Nie przypominaj”. Przypomnienie, na które nikt nie zareagował, znika po 30 dniach.
+- **Urlop jednym przyciskiem:** menu konta → **„Jadę na urlop…”**: daty od (dziś) – do, gotowy tekst do podglądu (można go zmienić), przycisk „Włącz automatyczną odpowiedź”. Gdy odpowiedź działa, pod górnym paskiem pasek „Automatyczna odpowiedź jest włączona do 21 grudnia (włącznie).” z **Wyłącz** i **Zmień** (pełne ustawienia w „Moja skrzynka”, jak dotąd).
+- **Kreator stopki:** Ustawienia → Pisanie → **„Utwórz stopkę z kreatora”**: imię i nazwisko (wpisane z ustawień), stanowisko, nazwa firmy, telefon, strona internetowa, adres e-mail, adres, logo — każde pole opcjonalne; podgląd na żywo; „Wstaw stopkę” zastępuje podpis (zapis po „Zapisz”). Stopka jest zwykłym tekstem z logo (bez tabelek), więc wygląda tak samo w każdym programie pocztowym i można ją potem poprawić w edytorze.
+- Kalendarz usunięty z planu (decyzja właściciela 2026-12-11).
+- Testy: jednostkowe 273, e2e, scenariusze interfejsu M11 + M12 + M13 w trybie produkcyjnym i deweloperskim, jasny i ciemny motyw. Część serwerowa (wykrywanie odpowiedzi, odszukanie wysłanej wiadomości, zapis autoodpowiedzi z okienka urlopu) sprawdzona tylko testami jednostkowymi — wymaga testu na żywo.
+
+### Lista kontrolna testu na żywo (M13) — na `test-aplikacji@hosther.pl`
+1. Napisz do siebie na inny adres (np. prywatny), zaznacz „Przypomnij mi… w ciągu 1 dnia”, wyślij. W Wysłanych pasek „…program przypomni Ci…”.
+2. Odpowiedz z prywatnej skrzynki → po chwili pasek w wysłanej wiadomości znika (nie będzie przypomnienia).
+3. Drugą taką wiadomość zostaw bez odpowiedzi. Żeby nie czekać dnia: zamknij program, w pliku `reminders.json` (folder danych programu) zmień `dueAt` na wczorajszą datę, uruchom program → pytanie „Nikt nie odpowiedział…”; „Napisz ponownie” otwiera odpowiedź do tej samej osoby.
+4. Menu konta → „Jadę na urlop…” → do pojutrza → „Włącz” → pasek „włączona do …”; w panelu Pleska autoresponder włączony. Mail z prywatnego adresu dostaje odpowiedź. „Wyłącz” na pasku → w panelu wyłączony.
+5. Ustawienia → Pisanie → „Utwórz stopkę z kreatora” → wypełnij kilka pól i dodaj logo → „Wstaw stopkę” → „Zapisz”. Wyślij wiadomość do siebie (Gmail): stopka z logo widoczna od razu, link do strony działa.
+
+
 ## 2026-12-10 — M12: faktury do osobnego folderu i „Wyślij później” — **zamknięty**
 
 ### Test na żywo (2026-12-10): odkładanie faktur i „Wyślij później” działają (potwierdzenie właściciela).
@@ -305,7 +321,6 @@ Subskrypcja `api.hosther.pl` + Let's Encrypt → wgranie `app.cjs` → Node.js �
 - Czy pilotaż obejmuje macOS? (na razie założenie: tylko Windows)
 - Adres supportu: **biuro@hosther.pl**; format diagnostyki ustalony w M8 (plik tekstowy, patrz decisions.md).
 - Bundle renderera ~570 kB (niezminifikowany) — do sprawdzenia przy konfiguracji instalatora.
-- Wybór serwera CalDAV przed etapem kalendarza.
 - Powiadomienia systemowe o nowej poczcie — poza M2.
 - ~~Limit rozmiaru wiadomości~~ — wyjaśnione 2026-11-27: w Plesku pojemność skrzynki 1 GB, limit załącznika 32 MB; aplikacja zostaje przy 25 MB na wiadomość (patrz decisions.md).
 - ~~Log nie trafia do pliku~~ — wyjaśnione 2026-11-27: sesje właściciela od 08:19 zapisują się poprawnie; luka zbiegała się z uruchomieniami testowymi asystenta na tym samym folderze danych. Log ma teraz stałe miejsce `<userData>/logs/main.log`, a jego ścieżka jest wypisywana przy starcie. Przy okazji naprawiony błąd: nieudane odszyfrowanie zapisanego hasła kasowało je (teraz plik zostaje). Testy uruchamiane przez asystenta używają wyłącznie tymczasowego `--user-data-dir`.
@@ -319,7 +334,7 @@ Kolejność:
    - literówka w adresie odbiorcy: okienko „Czy chodziło o …?”, gdy adres jest bardzo podobny do znanego (kontakty, zebrane adresy, nadawcy); przy całkiem nowym adresie tylko znacznik „nowy”, bez blokowania (decyzja: zamiast okienka przy każdym nowym adresie);
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
-2. **M13 — Status serwera w programie** (przesunięty, bo M12 to faktury i „Wyślij później”, decyzja właściciela 2026-12-10): komunikat („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”) z pliku na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, widoczny też na ekranie logowania. Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
+2. **M14 — Status serwera w programie** (przesunięty: M12 to faktury i „Wyślij później”, M13 przypomnienie, urlop i kreator stopki — decyzje właściciela 2026-12-10/11): komunikat („Wszystko działa” / „Awaria, naprawiamy, szacujemy do …”) z pliku na zewnętrznym hostingu (GitHub Pages — dostępny także, gdy serwer Hosther leży), sprawdzany co kilka minut, widoczny też na ekranie logowania. Do decyzji: kto w Hosther wpisuje komunikaty; czy dodatkowo automatyczny sygnał „serwer nie odpowiada”.
 3. Do decyzji: szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
-4. Później: M10 „Nie pamiętam hasła”, kalendarz, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
+4. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
 5. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.

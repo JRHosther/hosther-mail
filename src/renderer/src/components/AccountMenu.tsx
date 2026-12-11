@@ -7,11 +7,13 @@ interface Props {
   email: string
   /** Opens "Moja skrzynka", optionally at one section */
   onOpenMailbox(section: MailboxSection): void
+  /** "Jadę na urlop": the one-step automatic reply */
+  onVacation(): void
   onLogout(): void
 }
 
 /** The account address in the top bar opens the things people look for most. */
-export function AccountMenu({ email, onOpenMailbox, onLogout }: Props) {
+export function AccountMenu({ email, onOpenMailbox, onVacation, onLogout }: Props) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -72,12 +74,8 @@ export function AccountMenu({ email, onOpenMailbox, onLogout }: Props) {
           >
             {t.changePassword}
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => pick(() => onOpenMailbox('autoreply'))}
-          >
-            {t.autoreplyMenu}
+          <button type="button" role="menuitem" onClick={() => pick(onVacation)}>
+            {t.vacationMenu}
           </button>
           <button type="button" role="menuitem" onClick={() => pick(() => onOpenMailbox(null))}>
             {t.tabMailbox}

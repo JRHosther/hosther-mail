@@ -1,5 +1,5 @@
 import type { ErrorCode } from '@shared/errors'
-import { MAX_FORWARDS } from '@shared/ipc'
+import { MAX_FORWARDS, type Autoreply } from '@shared/ipc'
 import { isValidEmail } from './recipients'
 
 /** Today on this computer as YYYY-MM-DD (the value format of <input type="date">). */
@@ -12,6 +12,11 @@ export function todayIso(now: Date = new Date()): string {
 export function formatDay(iso: string): string {
   const [y, m, d] = iso.split('-')
   return `${d}.${m}.${y}`
+}
+
+/** Is the automatic reply answering mail now? (Plesk stops after the last day.) */
+export function autoreplyActive(a: Autoreply, now: Date = new Date()): boolean {
+  return a.enabled && (!a.lastDay || a.lastDay >= todayIso(now))
 }
 
 /** Ready-made out-of-office text; the user can still edit it. */

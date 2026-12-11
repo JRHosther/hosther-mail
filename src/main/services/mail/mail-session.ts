@@ -79,6 +79,11 @@ export class MailSession {
 
   /** Decides whether a sender's remote images are shown automatically (set by the contacts module). */
   isTrustedSender: (account: string, email: string) => Promise<boolean> = async () => false
+  /** When the reply reminder for a sent message is due (set by the reminders service) */
+  reminderFor: (
+    account: string,
+    messageId: string | undefined
+  ) => Promise<{ messageId: string; dueAt: string } | null> = async () => null
 
   /** Called once a session starts (login or restored at startup), e.g. to sort new mail. */
   onSessionStart(handler: () => void): void {
@@ -402,6 +407,7 @@ export class MailSession {
       warning,
       sortedInvoice: this.cache.isSorted(ref.folder, ref.uid),
       scheduledFor: scheduledFor(mail, ref.folder),
+      reminder: await this.reminderFor(this.account?.email ?? '', mail.messageId).catch(() => null),
       attachments: mail.attachments
         .map((a, id) => ({ a, id }))
         .filter(({ a }) => !a.related)

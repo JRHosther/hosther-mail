@@ -56,6 +56,8 @@ import { sendRaw } from './smtp'
 import { ensureFolder } from '../mail/organize'
 import { SEND_AT_HEADER, validSendAt } from './scheduled-mime'
 import { SCHEDULED_FOLDER } from './scheduled-sender'
+import { parseRemindDays, REMIND_HEADER } from './reminder-rules'
+import type { SentInfo } from './reply-reminders'
 import { noteError } from '../diagnostics/recent-errors'
 
 const SERVER_SYNC_INTERVAL_MS = 30_000
@@ -106,7 +108,8 @@ const EMPTY_FIELDS: ComposeFields = {
   bcc: [],
   subject: '',
   html: '<p></p>',
-  includeSignature: true
+  includeSignature: true,
+  remindDays: 0
 }
 
 export const SUPPORT_SUBJECT = 'Pomoc: Hosther Mail'
@@ -124,6 +127,9 @@ export class ComposeService {
   ) {
     mail.onLogout(() => this.reset())
   }
+
+  /** Called after a message went out (e.g. to set its reply reminder). */
+  onDelivered: (account: string, sent: SentInfo) => Promise<void> = async () => undefined
 
   // ---- starting --------------------------------------------------------------
 
@@ -231,7 +237,8 @@ export class ComposeService {
         bcc: addressList(mail.bcc),
         subject: mail.subject ?? '',
         html: body || '<p></p>',
-        includeSignature: signature !== null
+        includeSignature: signature !== null,
+        remindDays: parseRemindDays(header(REMIND_HEADER.toLowerCase()))
       }
       for (const a of mail.attachments) {
         if (a.related) continue
@@ -376,6 +383,12 @@ export class ComposeService {
       await this.onSent(account.email, envelopeRecipients(msg)).catch((err) =>
         logger.warn('collecting recipients failed', err)
       )
+      await this.onDelivered(account.email, {
+        messageId: msg.messageId,
+        subject: msg.subject,
+        recipients: envelopeRecipients(msg),
+        remindDays: fields.remindDays
+      }).catch((err) => logger.warn('reply reminder not set', err))
       const savedToSent = await this.saveSentCopy(client, msg)
       await this.flagOriginal(client, s)
       if (s.serverDraft) {
@@ -458,7 +471,11 @@ export class ComposeService {
     session.quoteHtml = meta.quoteHtml
     session.signatureHtml = meta.signatureHtml ?? null
     // Older backups had the signature inside the text and no includeSignature flag.
-    session.fields = { ...meta.fields, includeSignature: meta.fields.includeSignature ?? false }
+    session.fields = {
+      ...meta.fields,
+      includeSignature: meta.fields.includeSignature ?? false,
+      remindDays: parseRemindDays(meta.fields.remindDays)
+    }
     session.serverDraft = meta.serverDraft
     for (const a of meta.attachments) {
       const content = data.attachments.get(a.id)
@@ -682,6 +699,7 @@ export class ComposeService {
     if (asDraft) {
       headers['X-Hosther-Draft-Id'] = s.draftId
       headers['X-Hosther-Mode'] = s.mode
+      if (s.fields.remindDays > 0) headers[REMIND_HEADER] = String(s.fields.remindDays)
       if (s.original) {
         headers['X-Hosther-Reply-Folder'] = encodeURIComponent(s.original.folder)
         headers['X-Hosther-Reply-Uid'] = String(s.original.uid)

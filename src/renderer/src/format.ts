@@ -9,6 +9,14 @@ export function formatFullDate(iso: string): string {
   return Number.isNaN(d.getTime()) || d.getTime() === 0 ? '' : fullDate.format(d)
 }
 
+const longDay = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long' })
+
+/** "8 grudnia" */
+export function formatLongDay(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : longDay.format(d)
+}
+
 /** "512 B", "34 KB", "1,2 MB" */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

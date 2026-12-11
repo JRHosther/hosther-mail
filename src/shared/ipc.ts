@@ -60,6 +60,9 @@ export const IPC = {
   composeSchedule: 'compose:schedule',
   scheduledSendNow: 'scheduled:send-now',
   scheduledCancel: 'scheduled:cancel',
+  remindersFollowUp: 'reminders:follow-up',
+  remindersDismiss: 'reminders:dismiss',
+  evtRemindersDue: 'evt:reminders-due',
   // main → renderer events
   evtInvoicesSorted: 'evt:invoices-sorted',
   evtInvoicesFound: 'evt:invoices-found',
@@ -175,6 +178,8 @@ export interface MessageDetail {
   sortedInvoice: boolean
   /** A message waiting in "Zaplanowane": when it will be sent (ISO 8601) */
   scheduledFor: string | null
+  /** A sent message the program watches for a reply: its id and when it will remind (ISO 8601) */
+  reminder: { messageId: string; dueAt: string } | null
   attachments: AttachmentInfo[]
 }
 
@@ -268,7 +273,12 @@ export interface ComposeFields {
   html: string
   /** Append the signature (shown below the editor) to this message */
   includeSignature: boolean
+  /** "Przypomnij mi, jeśli nikt nie odpowie": days (one of REMIND_CHOICES), 0 = off */
+  remindDays: number
 }
+
+/** Days the reply reminder can wait. */
+export const REMIND_CHOICES = [1, 3, 7] as const
 
 export interface ComposeAttachment {
   id: number
@@ -381,6 +391,21 @@ export interface ScheduledInfo {
   sendAt: string
 }
 
+/** A sent message nobody answered in time. */
+export interface DueReminder {
+  messageId: string
+  subject: string
+  to: string[]
+  /** ISO 8601 */
+  sentAt: string
+}
+
+/** Where to write again: the sent copy to reply to, or (when it is gone) just the recipients. */
+export interface FollowUp {
+  ref: MessageRef | null
+  to: string[]
+}
+
 export interface ScheduleRequest {
   composeId: string
   fields: ComposeFields
@@ -444,6 +469,13 @@ export interface HostherApi {
     onMissed(cb: (list: ScheduledInfo[]) => void): () => void
     onSent(cb: (subject: string) => void): () => void
     onFailed(cb: (subject: string) => void): () => void
+  }
+  reminders: {
+    /** "Napisz ponownie": stops watching and finds the sent message to reply to */
+    followUp(messageId: string): Promise<Result<FollowUp>>
+    /** "Nie przypominaj": stops watching */
+    dismiss(messageId: string): Promise<Result<null>>
+    onDue(cb: (list: DueReminder[]) => void): () => void
   }
   settings: {
     get(): Promise<Result<Settings>>

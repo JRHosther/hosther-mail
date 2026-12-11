@@ -2,6 +2,14 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-11 — M13: przypomnienie, urlop, kreator stopki; bez kalendarza
+- **Kalendarz porzucony** (decyzja właściciela). Wpisy o CalDAV poniżej są nieaktualne.
+- **Decyzje właściciela:** przypomnienie jako pole do zaznaczenia (domyślnie wyłączone), do wyboru 1/3/7 dni (domyślnie 3); urlop w menu konta + pasek „włączona do …” z „Wyłącz”; w kreatorze stopki wszystkie pola (imię i nazwisko, stanowisko, firma, telefon, strona, e-mail, adres, logo) opcjonalne.
+- **Przypomnienie w programie, nie na serwerze** (jak „Wyślij później”): lista pilnowanych wiadomości w `<userData>/reminders.json` (Message-ID, temat, odbiorcy, termin). Odpowiedź wykrywana w Odebranych po nagłówkach In-Reply-To/References albo — dla programów, które ich nie wysyłają — po nadawcy z listy odbiorców i tym samym temacie (bez „Re:”). Automatyczne odpowiedzi (`Auto-Submitted`) się nie liczą. Odpowiedź przeniesiona z Odebranych do innego folderu przy wyłączonym programie nie zostanie zauważona — wtedy przypomnienie pojawi się mimo odpowiedzi (do zaakceptowania: to tylko pytanie).
+- **Wybór liczby dni zapisany w nagłówku `X-Hosther-Remind-Days`** szkicu i wiadomości w „Zaplanowanych” — przy wysyłce znaczniki Hosther są usuwane.
+- **„Później” nie zapisuje niczego** — pytanie wraca przy następnym uruchomieniu (prościej niż osobny termin drzemki).
+- **Kreator stopki tworzy zwykłe akapity z pogrubieniem, linkiem i obrazkiem, bez tabelek:** prosty edytor podpisu je przechowuje (można poprawić ręcznie), a programy pocztowe pokazują je bez rozjeżdżania. Odpowiedzi z kreatora pamiętane tylko do zamknięcia Ustawień.
+
 ## 2026-12-10 — M12: faktury i „Wyślij później”
 - **Decyzje właściciela:** faktury są przenoszone (nie tylko oznaczane) do folderu „Faktury”; przycisk „To nie faktura” zapamiętuje nadawcę; jednorazowe pytanie o starsze faktury; przełącznik w Ustawieniach, domyślnie włączony; po przegapionym terminie wysyłki program pyta zamiast wysyłać; ostrzeżenie przy zamykaniu okna z czekającymi wiadomościami. Dawny M12 (status serwera) to teraz M13.
 - **Faktury rozpoznawane bez pobierania treści** (temat, nadawca, lista załączników z BODYSTRUCTURE): szybkie i bez czytania poczty. Reguły celowo ostre — przeoczona faktura zostaje w Odebranych, a fałszywe trafienie chowałoby wiadomość. Podejrzanych maili (M11) nie przenosimy: „faktura do zapłaty” od oszusta nie może wyglądać na odłożoną.

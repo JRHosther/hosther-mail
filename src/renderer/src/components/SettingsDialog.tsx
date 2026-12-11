@@ -13,6 +13,8 @@ import type { ReplyTemplate, Settings } from '@shared/ipc'
 import { t } from '../i18n/pl'
 import { RichEditor } from './RichEditor'
 import { MailboxPanel } from './MailboxPanel'
+import { SignatureWizard } from './SignatureWizard'
+import { EMPTY_SIGNATURE_FIELDS, type SignatureFields } from '../signature-wizard'
 import { ErrorMessage } from './ErrorMessage'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { MailboxSection } from './AccountMenu'
@@ -46,6 +48,11 @@ export function SettingsDialog({ start, onClose }: Props) {
   const [mailboxDirty, setMailboxDirty] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const signatureEditor = useRef<Editor | null>(null)
+  const [wizard, setWizard] = useState<SignatureFields | null>(null)
+  /** Remembered while the dialog is open, so the wizard reopens with the same answers */
+  const [wizardFields, setWizardFields] = useState<SignatureFields | null>(null)
+  /** Bumped when the wizard replaces the signature, so the editor starts again with it */
+  const [signatureVersion, setSignatureVersion] = useState(0)
   const templateEditors = useRef(new Map<string, Editor>())
 
   useEffect(() => {
@@ -307,9 +314,35 @@ export function SettingsDialog({ start, onClose }: Props) {
                     </label>
                   </fieldset>
 
-                  {settings.signatureMode === 'simple' ? (
+                  {wizard ? (
+                    <SignatureWizard
+                      initial={wizard}
+                      onPickImage={pickImage}
+                      onCancel={() => setWizard(null)}
+                      onInsert={(html, fields) => {
+                        setWizardFields(fields)
+                        setWizard(null)
+                        update({ signatureMode: 'simple', signatureHtml: html })
+                        setSignatureVersion((v) => v + 1)
+                      }}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="sig-wizard-open"
+                      onClick={() =>
+                        setWizard(
+                          wizardFields ?? { ...EMPTY_SIGNATURE_FIELDS, name: settings.senderName }
+                        )
+                      }
+                    >
+                      {t.sigWizardOpen}
+                    </button>
+                  )}
+
+                  {wizard ? null : settings.signatureMode === 'simple' ? (
                     <RichEditor
-                      key="sig-simple"
+                      key={`sig-simple-${signatureVersion}`}
                       className="signature-editor"
                       initialHtml={settings.signatureHtml}
                       fontFamily={fontStack(settings.fontFamily)}

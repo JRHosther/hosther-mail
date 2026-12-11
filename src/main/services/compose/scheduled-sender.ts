@@ -11,6 +11,8 @@ import { moveMessages } from '../mail/organize'
 import { envelopeRecipients } from './mime'
 import { parseSendAt, rewriteHeaders, SEND_AT_HEADER } from './scheduled-mime'
 import { sendRaw } from './smtp'
+import { parseRemindDays, REMIND_HEADER } from './reminder-rules'
+import type { SentInfo } from './reply-reminders'
 
 export const SCHEDULED_FOLDER = 'Zaplanowane'
 const TICK_MS = 30_000
@@ -62,6 +64,8 @@ export class ScheduledSender {
   private asked = new Set<number>()
   /** How many messages are waiting (for the warning when closing the window) */
   waiting = 0
+  /** Called after a message went out (e.g. to set its reply reminder). */
+  onDelivered: (account: string, sent: SentInfo) => Promise<void> = async () => undefined
 
   constructor(
     private readonly mail: MailSession,
@@ -215,6 +219,12 @@ export class ScheduledSender {
 
     // Out. The rest is best effort.
     await this.onSent(account.email, recipients).catch(() => undefined)
+    await this.onDelivered(account.email, {
+      messageId: mail.messageId ?? '',
+      subject,
+      recipients,
+      remindDays: parseRemindDays(header(REMIND_HEADER.toLowerCase()))
+    }).catch(() => undefined)
     const sent = await findSpecialFolder(client, 'sent').catch(() => null)
     if (sent) {
       await appendMessage(client, sent, rewriteHeaders(source, now, true), ['\\Seen'])

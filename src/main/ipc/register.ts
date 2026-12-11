@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
-import { IPC, MAX_AUTOREPLY, MAX_FORWARDS, SUPPORT_EMAIL } from '@shared/ipc'
+import { IPC, MAX_AUTOREPLY, MAX_FORWARDS, REMIND_CHOICES, SUPPORT_EMAIL } from '@shared/ipc'
 import { collectReport, type CollectedReport } from '../services/diagnostics/collect'
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
@@ -38,6 +38,7 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { isTrustedRendererUrl } from '../window'
 import type { InvoiceSorter } from '../services/mail/invoice-sorter'
 import type { ScheduledSender } from '../services/compose/scheduled-sender'
+import type { ReplyReminders } from '../services/compose/reply-reminders'
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
@@ -259,7 +260,8 @@ const fieldsSchema = z.object({
     .max(998)
     .transform((s) => s.replace(/[\r\n]+/g, ' ')),
   html: z.string().max(5 * 1024 * 1024),
-  includeSignature: z.boolean()
+  includeSignature: z.boolean(),
+  remindDays: z.union([z.literal(0), ...REMIND_CHOICES.map((d) => z.literal(d))]).default(0)
 })
 const startSchema = z.discriminatedUnion('mode', [
   z.object({
@@ -716,5 +718,19 @@ export function registerM12Ipc(
     const p = refSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     return scheduled.cancel(p.data)
+  })
+}
+
+export function registerReminderIpc(reminders: ReplyReminders): void {
+  const idSchema = z.string().trim().min(3).max(998)
+  handle(IPC.remindersFollowUp, async (_e, raw) => {
+    const p = idSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return reminders.followUp(p.data)
+  })
+  handle(IPC.remindersDismiss, async (_e, raw) => {
+    const p = idSchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    return reminders.dismiss(p.data)
   })
 }

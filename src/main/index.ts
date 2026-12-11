@@ -8,8 +8,10 @@ import {
   registerOrganizeIpc,
   registerM12Ipc,
   registerMailboxIpc,
+  registerReminderIpc,
   registerSupportIpc
 } from './ipc/register'
+import { ReplyReminders } from './services/compose/reply-reminders'
 import { InvoiceSorter } from './services/mail/invoice-sorter'
 import { ScheduledSender } from './services/compose/scheduled-sender'
 import { waitingMessage } from './services/compose/scheduled-mime'
@@ -54,10 +56,14 @@ if (!app.requestSingleInstanceLock()) {
     (msg, data) => logger.warn(msg, data)
   )
   let sortInvoices = () => undefined as void
+  let checkReplies = () => undefined as void
   const mailSession = new MailSession(resolver, cache, {
     changed: (folder) => {
       broadcast(IPC.evtMailChanged, folder)
-      if (folder === 'INBOX') sortInvoices()
+      if (folder === 'INBOX') {
+        sortInvoices()
+        checkReplies()
+      }
     },
     connection: (state) => broadcast(IPC.evtConnection, state),
     sessionExpired: () => broadcast(IPC.evtSessionExpired)
@@ -114,6 +120,14 @@ if (!app.requestSingleInstanceLock()) {
     )
     compose.onScheduled = () => scheduled.tick()
     registerM12Ipc(mailSession, invoices, scheduled)
+    const reminders = new ReplyReminders(mailSession, {
+      due: (list) => broadcast(IPC.evtRemindersDue, list)
+    })
+    checkReplies = () => reminders.run()
+    compose.onDelivered = (account, sent) => reminders.add(account, sent)
+    scheduled.onDelivered = (account, sent) => reminders.add(account, sent)
+    mailSession.reminderFor = (account, messageId) => reminders.dueFor(account, messageId)
+    registerReminderIpc(reminders)
     mailSession.onSendersListed = (account, senders) => {
       contacts
         .storeFor(account)
