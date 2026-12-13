@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-11 — M15: miejsce w skrzynce — czeka na test na żywo
+## 2026-12-11 — M15: miejsce w skrzynce — **zamknięty**
+
+### Test na żywo (2026-12-13): lista kontrolna przeszła (potwierdzenie właściciela).
 
 ### Zrobione
 - **Pasek zapełnienia** pod folderami: od 80% „Skrzynka się zapełnia — warto zrobić miejsce.”, od 90% „Skrzynka jest prawie pełna — gdy się zapełni, nowe wiadomości przestaną do Ciebie docierać.” i dwa przyciski: „Posprzątaj największe maile”, „Dokup miejsce”. W Ustawieniach → Moja skrzynka przyciski są zawsze (zamknięcie z niezapisanymi zmianami pyta jak dotąd).
@@ -368,7 +370,7 @@ Kolejność:
    - więcej zwrotów o załączniku (przypomnienie istnieje od M3);
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
 2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
-3. **M15 — Miejsce w skrzynce** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
+3. **M15 — Miejsce w skrzynce** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek z jedną wspólną listą** (np. kontakt@ i imie@): największa przebudowa — dziś program zakłada jedno konto.
