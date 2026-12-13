@@ -8,6 +8,12 @@ export interface StoredCredentials {
   password: string
 }
 
+/** Every mailbox added to the program, and the one shown last. */
+export interface StoredAccounts {
+  accounts: StoredCredentials[]
+  active: string
+}
+
 function filePath(): string {
   return join(app.getPath('userData'), 'credentials.bin')
 }
@@ -22,18 +28,52 @@ async function encryptionAvailable(): Promise<boolean> {
   return true
 }
 
-/** Saves credentials encrypted by the OS. Never writes plaintext. */
-export async function saveCredentials(creds: StoredCredentials): Promise<boolean> {
+/** Saves the logins encrypted by the OS. Never writes plaintext. */
+export async function saveAccounts(stored: StoredAccounts): Promise<boolean> {
   if (!(await encryptionAvailable())) {
     logger.warn('OS encryption unavailable: credentials kept in memory only')
     return false
   }
-  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(creds))
+  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(stored))
   await writeFile(filePath(), encrypted, { mode: 0o600 })
   return true
 }
 
-export async function loadCredentials(): Promise<StoredCredentials | null> {
+function isCredentials(v: unknown): v is StoredCredentials {
+  const c = v as Partial<StoredCredentials> | null
+  return !!c && typeof c.email === 'string' && typeof c.password === 'string'
+}
+
+/**
+ * Reads both the current format and the single login saved before M16
+ * ({ email, password }), so an update keeps people logged in.
+ */
+export function parseStoredAccounts(text: string): StoredAccounts | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (isCredentials(parsed)) {
+    const one = { email: parsed.email, password: parsed.password }
+    return { accounts: [one], active: one.email }
+  }
+  const raw = parsed as { accounts?: unknown; active?: unknown } | null
+  if (!raw || !Array.isArray(raw.accounts)) return null
+  const accounts: StoredCredentials[] = []
+  for (const a of raw.accounts) {
+    if (!isCredentials(a)) continue
+    if (accounts.some((x) => x.email.toLowerCase() === a.email.toLowerCase())) continue
+    accounts.push({ email: a.email, password: a.password })
+  }
+  if (accounts.length === 0) return null
+  const wanted = typeof raw.active === 'string' ? raw.active.toLowerCase() : ''
+  const active = accounts.find((a) => a.email.toLowerCase() === wanted) ?? accounts[0]!
+  return { accounts, active: active.email }
+}
+
+export async function loadAccounts(): Promise<StoredAccounts | null> {
   if (!(await encryptionAvailable())) return null
   let buf: Buffer
   try {
@@ -51,21 +91,16 @@ export async function loadCredentials(): Promise<StoredCredentials | null> {
     logger.warn('stored credentials could not be decrypted now; keeping them', err)
     return null
   }
-  try {
-    const parsed = JSON.parse(result) as Partial<StoredCredentials>
-    if (typeof parsed.email === 'string' && typeof parsed.password === 'string') {
-      const creds = { email: parsed.email, password: parsed.password }
-      if (shouldReEncrypt) await saveCredentials(creds)
-      return creds
-    }
-  } catch {
-    // fall through: decrypted but not our format
+  const stored = parseStoredAccounts(result)
+  if (!stored) {
+    logger.warn('stored credentials malformed, discarding')
+    await clearAccounts()
+    return null
   }
-  logger.warn('stored credentials malformed, discarding')
-  await clearCredentials()
-  return null
+  if (shouldReEncrypt) await saveAccounts(stored)
+  return stored
 }
 
-export async function clearCredentials(): Promise<void> {
+export async function clearAccounts(): Promise<void> {
   await rm(filePath(), { force: true })
 }

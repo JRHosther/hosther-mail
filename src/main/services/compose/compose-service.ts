@@ -226,6 +226,41 @@ export class ComposeService {
     return { ok: true, data: await this.toInit(session) }
   }
 
+  /**
+   * "Od:": the new message goes out from another mailbox of the program — sent with
+   * its login, saved in its Sent and Drafts, with its signature. Not for replies.
+   */
+  setFrom(composeId: string, email: string): Promise<Result<ComposeInit>> {
+    const s = this.sessions.get(composeId)
+    if (!s || s.closed) return Promise.resolve({ ok: false, code: 'COMPOSE_EXPIRED' })
+    const target = this.mail.accountEmails.find((e) => e.toLowerCase() === email.toLowerCase())
+    if (!target || s.original) return Promise.resolve({ ok: false, code: 'UNKNOWN' })
+    const run = s.queue.then(async (): Promise<Result<ComposeInit>> => {
+      if (s.closed) return { ok: false, code: 'COMPOSE_EXPIRED' }
+      if (target !== s.account) {
+        const before = s.account
+        const draft = s.serverDraft
+        s.account = target
+        s.serverDraft = null
+        s.lastSyncedHash = null
+        s.signatureHtml = (await getSettings(target)).signatureHtml || null
+        s.signatureUrl = null
+        // The copy saved in the other mailbox's Drafts goes; the next save lands in this one.
+        if (draft) {
+          const res = await this.mail.withAccount(before, 'compose.setFrom', (c) =>
+            deleteDraftVersion(c, draft, s.draftId, draft.openedByUser)
+          )
+          if (res.ok) this.mail.notifyChangedFor(before, draft.folder)
+        }
+        await this.writeBackup(s)
+        logger.info('sender changed')
+      }
+      return { ok: true, data: await this.toInit(s) }
+    })
+    s.queue = run.catch(() => undefined)
+    return run
+  }
+
   /** Opens a message from the Drafts folder for editing. */
   openDraft(ref: MessageRef): Promise<Result<ComposeInit>> {
     return this.mail.withClient('compose.openDraft', async (client, account) => {
@@ -372,10 +407,10 @@ export class ComposeService {
     await backup.removeBackup(s.id).catch((err) => logger.warn('removing backup failed', err))
     const draft = s.serverDraft
     if (draft) {
-      const res = await this.mail.withClient('compose.discard', (c) =>
+      const res = await this.mail.withAccount(s.account, 'compose.discard', (c) =>
         deleteDraftVersion(c, draft, s.draftId, draft.openedByUser)
       )
-      if (res.ok) this.mail.notifyChanged(draft.folder)
+      if (res.ok) this.mail.notifyChangedFor(s.account, draft.folder)
       else logger.warn('server draft not removed on discard', { code: res.code })
     }
     logger.info('draft discarded')
@@ -420,12 +455,12 @@ export class ComposeService {
         recipients: envelopeRecipients(msg),
         remindDays: fields.remindDays
       }).catch((err) => logger.warn('reply reminder not set', err))
-      const savedToSent = await this.saveSentCopy(client, msg)
+      const savedToSent = await this.saveSentCopy(client, s, msg)
       await this.flagOriginal(client, s)
       if (s.serverDraft) {
         const draft = s.serverDraft
         await deleteDraftVersion(client, draft, s.draftId, draft.openedByUser)
-          .then(() => this.mail.notifyChanged(draft.folder))
+          .then(() => this.mail.notifyChangedFor(s.account, draft.folder))
           .catch((err) => logger.warn('deleting sent draft failed', err))
       }
       await backup.removeBackup(s.id).catch(() => undefined)
@@ -458,12 +493,12 @@ export class ComposeService {
       await appendMessage(client, folder, raw, ['\\Seen'])
       logger.info('message scheduled', { size: raw.length })
       this.close(s)
-      this.mail.notifyChanged(folder)
+      this.mail.notifyChangedFor(s.account, folder)
       this.onScheduled()
       if (s.serverDraft) {
         const draft = s.serverDraft
         await deleteDraftVersion(client, draft, s.draftId, draft.openedByUser)
-          .then(() => this.mail.notifyChanged(draft.folder))
+          .then(() => this.mail.notifyChangedFor(s.account, draft.folder))
           .catch((err) => logger.warn('deleting scheduled draft failed', err))
       }
       await backup.removeBackup(s.id).catch(() => undefined)
@@ -589,6 +624,9 @@ export class ComposeService {
       quoteUrl: s.quoteUrl,
       signatureUrl: s.signatureUrl,
       attachments: listAttachments(s),
+      from: s.account,
+      // Replies and forwards go out from the mailbox the message came to (owner's decision, M16).
+      fromChoices: s.original || this.mail.accountEmails.length < 2 ? [] : this.mail.accountEmails,
       fontFamily: fontStack(settings.fontFamily),
       fontSize: settings.fontSize
     }
@@ -605,7 +643,7 @@ export class ComposeService {
     const run = s.queue.then(() =>
       s.closed
         ? ({ ok: false, code: 'COMPOSE_EXPIRED' } as Result<T>)
-        : this.mail.withClient(op, (client, account) => fn(s, client, account))
+        : this.mail.withAccount(s.account, op, (client, account) => fn(s, client, account))
     )
     s.queue = run.catch(() => undefined)
     return run
@@ -663,29 +701,33 @@ export class ComposeService {
   private async syncToServer(s: ComposeSession): Promise<boolean> {
     const hash = hashOf(s)
     if (hash === s.lastSyncedHash) return true
-    const result = await this.mail.withClient('compose.syncDraft', async (client, account) => {
-      const folder = await findSpecialFolder(client, 'drafts')
-      if (!folder) {
-        logger.warn('no Drafts folder on server; draft kept locally only')
-        return false
+    const result = await this.mail.withAccount(
+      s.account,
+      'compose.syncDraft',
+      async (client, account) => {
+        const folder = await findSpecialFolder(client, 'drafts')
+        if (!folder) {
+          logger.warn('no Drafts folder on server; draft kept locally only')
+          return false
+        }
+        const msg = await this.buildOutgoing(s, account, true)
+        const raw = await buildMime(msg, true)
+        const appended = await appendMessage(client, folder, raw, ['\\Draft', '\\Seen'])
+        const previous = s.serverDraft
+        s.serverDraft = appended.uid
+          ? { folder, uid: appended.uid, uidValidity: appended.uidValidity, openedByUser: false }
+          : null
+        if (previous) {
+          await deleteDraftVersion(client, previous, s.draftId, previous.openedByUser).catch(
+            (err) => logger.warn('deleting previous draft version failed', err)
+          )
+        }
+        s.lastSyncedHash = hash
+        s.lastSyncAt = Date.now()
+        this.mail.notifyChangedFor(s.account, folder)
+        return true
       }
-      const msg = await this.buildOutgoing(s, account, true)
-      const raw = await buildMime(msg, true)
-      const appended = await appendMessage(client, folder, raw, ['\\Draft', '\\Seen'])
-      const previous = s.serverDraft
-      s.serverDraft = appended.uid
-        ? { folder, uid: appended.uid, uidValidity: appended.uidValidity, openedByUser: false }
-        : null
-      if (previous) {
-        await deleteDraftVersion(client, previous, s.draftId, previous.openedByUser).catch((err) =>
-          logger.warn('deleting previous draft version failed', err)
-        )
-      }
-      s.lastSyncedHash = hash
-      s.lastSyncAt = Date.now()
-      this.mail.notifyChanged(folder)
-      return true
-    })
+    )
     if (!result.ok) {
       logger.info('draft kept locally (server sync failed)', { code: result.code })
       s.lastSyncAt = Date.now()
@@ -759,7 +801,11 @@ export class ComposeService {
     }
   }
 
-  private async saveSentCopy(client: ImapFlow, msg: OutgoingMessage): Promise<boolean> {
+  private async saveSentCopy(
+    client: ImapFlow,
+    s: ComposeSession,
+    msg: OutgoingMessage
+  ): Promise<boolean> {
     try {
       const folder = await findSpecialFolder(client, 'sent')
       if (!folder) {
@@ -767,7 +813,7 @@ export class ComposeService {
         return false
       }
       await appendMessage(client, folder, await buildMime(msg, true), ['\\Seen'])
-      this.mail.notifyChanged(folder)
+      this.mail.notifyChangedFor(s.account, folder)
       return true
     } catch (err) {
       logger.warn('saving sent copy failed', err)
@@ -780,7 +826,7 @@ export class ComposeService {
     const flag = s.mode === 'forward' ? '$Forwarded' : '\\Answered'
     try {
       await addFlags(client, s.original.folder, s.original.uid, [flag])
-      this.mail.notifyChanged(s.original.folder)
+      this.mail.notifyChangedFor(s.account, s.original.folder)
     } catch (err) {
       logger.warn('flagging original failed', err)
     }

@@ -44,7 +44,9 @@ Odbiorcy: klienci Hosther (małe firmy, osoby nietechniczne). Język interfejsu:
 4. Panel "Moja skrzynka": zapełnienie, autoresponder, zmiana hasła (przez backend)
 5. Support: przycisk + diagnostyka
 
-Poza MVP: wiele kont, szyfrowanie PGP, reguły/filtry, aplikacja mobilna, faktury.
+Kilka skrzynek (najwyżej 5, przełączane) — od M16 (decyzja właściciela 2026-12-13).
+
+Poza MVP: szyfrowanie PGP, reguły/filtry, aplikacja mobilna, faktury.
 
 ## Środowiska
 - Rozwój na produkcyjnym serwerze Plesk, ale WYŁĄCZNIE na dedykowanej skrzynce deweloperskiej (nie klienta, nie codziennej).

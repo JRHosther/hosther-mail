@@ -6,12 +6,14 @@ import { Login } from './screens/Login'
 import { SupportHost } from './components/SupportHost'
 
 type View =
-  { name: 'starting' } | { name: 'login'; notice?: ErrorCode } | { name: 'inbox'; email: string }
+  | { name: 'starting' }
+  | { name: 'login'; notice?: ErrorCode }
+  | { name: 'inbox'; email: string; expired?: string }
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'starting' })
-  // Stable identity, so Mailbox does not reload on every App render.
-  const handleLoggedOut = useMemo(() => handleLoggedOutFactory(setView), [])
+  // Stable identities, so Mailbox does not reload on every App render.
+  const handlers = useMemo(() => sessionHandlers(setView), [])
 
   useEffect(() => {
     void window.hosther.auth.getSession().then((res) => {
@@ -27,13 +29,23 @@ export function App() {
       ) : view.name === 'login' ? (
         <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
       ) : (
-        <Mailbox email={view.email} onLoggedOut={handleLoggedOut} />
+        // A different mailbox is a fresh screen: nothing of the previous one stays.
+        <Mailbox
+          key={view.email}
+          email={view.email}
+          expired={view.expired}
+          onLoggedOut={handlers.loggedOut}
+          onSwitched={handlers.switched}
+        />
       )}
       <SupportHost />
     </>
   )
 }
 
-function handleLoggedOutFactory(setView: (v: View) => void) {
-  return (notice?: ErrorCode) => setView({ name: 'login', notice })
+function sessionHandlers(setView: (v: View) => void) {
+  return {
+    loggedOut: (notice?: ErrorCode) => setView({ name: 'login', notice }),
+    switched: (email: string, expired?: string) => setView({ name: 'inbox', email, expired })
+  }
 }

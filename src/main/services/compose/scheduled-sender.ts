@@ -61,9 +61,16 @@ export function splitDue(
 export class ScheduledSender {
   private timer: NodeJS.Timeout | null = null
   private ticking = false
-  private asked = new Set<number>()
-  /** How many messages are waiting (for the warning when closing the window) */
-  waiting = 0
+  /** Late messages already asked about, per mailbox */
+  private asked = new Map<string, Set<number>>()
+  private waitingBy = new Map<string, number>()
+
+  /** How many messages wait in all mailboxes (for the warning when closing the window) */
+  get waiting(): number {
+    let n = 0
+    for (const v of this.waitingBy.values()) n += v
+    return n
+  }
   /** Called after a message went out (e.g. to set its reply reminder). */
   onDelivered: (account: string, sent: SentInfo) => Promise<void> = async () => undefined
 
@@ -73,13 +80,15 @@ export class ScheduledSender {
     private readonly onSent: (account: string, recipients: string[]) => Promise<void> = async () =>
       undefined
   ) {
+    // Runs while any mailbox is logged in; a switch only checks again at once.
     mail.onSessionStart(() => this.start())
-    mail.onLogout(() => this.stop())
+    mail.onLogout(() => {
+      if (!mail.hasAccounts) this.stop()
+    })
   }
 
   start(): void {
-    this.stop()
-    this.timer = setInterval(() => this.tick(), TICK_MS)
+    this.timer ??= setInterval(() => this.tick(), TICK_MS)
     this.tick()
   }
 
@@ -87,7 +96,14 @@ export class ScheduledSender {
     if (this.timer) clearInterval(this.timer)
     this.timer = null
     this.asked.clear()
-    this.waiting = 0
+    this.waitingBy.clear()
+  }
+
+  private askedFor(email: string): Set<number> {
+    const key = email.toLowerCase()
+    let set = this.asked.get(key)
+    if (!set) this.asked.set(key, (set = new Set()))
+    return set
   }
 
   tick(): void {
@@ -100,25 +116,35 @@ export class ScheduledSender {
       })
   }
 
+  /** Every mailbox of the program: messages go out also from the ones not shown. */
   private async pass(): Promise<void> {
-    const res = await this.mail.withClient('scheduled.check', async (client) => {
+    const emails = this.mail.accountEmails
+    const shown = this.mail.currentAccount?.email
+    for (const email of emails) await this.passFor(email, email === shown)
+    const kept = new Set(emails.map((e) => e.toLowerCase()))
+    for (const key of this.waitingBy.keys()) if (!kept.has(key)) this.waitingBy.delete(key)
+  }
+
+  private async passFor(email: string, shown: boolean): Promise<void> {
+    const key = email.toLowerCase()
+    const res = await this.mail.withAccount(email, 'scheduled.check', async (client) => {
       const path = await this.folderPath(client)
-      if (!path) {
-        this.waiting = 0
-        return { path: null, list: [] as Waiting[] }
-      }
+      if (!path) return { path: null, list: [] as Waiting[] }
       return { path, list: await this.listWaiting(client, path) }
     })
-    if (!res.ok || !res.data.path) return
+    if (!res.ok) return
     const { path, list } = res.data
-    this.waiting = list.length
-    const { send, ask } = splitDue(list, new Date(), this.asked)
-    if (ask.length > 0) {
-      for (const w of ask) this.asked.add(w.uid)
+    this.waitingBy.set(key, list.length)
+    if (!path) return
+    const asked = this.askedFor(email)
+    const { send, ask } = splitDue(list, new Date(), asked)
+    // A late message is asked about only on screen: other mailboxes wait until shown.
+    if (shown && ask.length > 0) {
+      for (const w of ask) asked.add(w.uid)
       this.events.missed(ask.map(({ due: _due, ...info }) => info))
     }
     for (const w of send) {
-      await this.send({ folder: path, uid: w.uid }).catch(() => undefined)
+      await this.sendFrom(email, { folder: path, uid: w.uid }).catch(() => undefined)
     }
   }
 
@@ -158,11 +184,17 @@ export class ScheduledSender {
 
   /** Sends one waiting message now ("Wyślij teraz", or its time came). */
   send(ref: MessageRef): Promise<Result<null>> {
-    return this.mail.withClient('scheduled.send', async (client, account) => {
+    const shown = this.mail.currentAccount
+    if (!shown) return Promise.resolve({ ok: false, code: 'NOT_LOGGED_IN' })
+    return this.sendFrom(shown.email, ref)
+  }
+
+  private sendFrom(email: string, ref: MessageRef): Promise<Result<null>> {
+    return this.mail.withAccount(email, 'scheduled.send', async (client, account) => {
       const prefix = client.namespace?.prefix ?? ''
       if (!isScheduledFolder(ref.folder, prefix)) throw new AppError('MESSAGE_NOT_FOUND')
       await this.sendOne(client, account, ref)
-      this.asked.delete(ref.uid)
+      this.askedFor(account.email).delete(ref.uid)
       return null
     })
   }
@@ -193,7 +225,7 @@ export class ScheduledSender {
     } finally {
       lock.release()
     }
-    this.mail.notifyChanged(ref.folder)
+    this.mail.notifyChangedFor(account.email, ref.folder)
 
     const now = new Date()
     try {
@@ -208,7 +240,7 @@ export class ScheduledSender {
       await appendMessage(client, ref.folder, source, ['\\Seen']).catch((e) =>
         logger.error('scheduled message could not be put back', e)
       )
-      this.mail.notifyChanged(ref.folder)
+      this.mail.notifyChangedFor(account.email, ref.folder)
       const code = mapSmtpError(err, net.isOnline())
       logger.warn('scheduled send failed', { code }, err)
       this.events.failed(subject)
@@ -228,7 +260,7 @@ export class ScheduledSender {
     const sent = await findSpecialFolder(client, 'sent').catch(() => null)
     if (sent) {
       await appendMessage(client, sent, rewriteHeaders(source, now, true), ['\\Seen'])
-        .then(() => this.mail.notifyChanged(sent))
+        .then(() => this.mail.notifyChangedFor(account.email, sent))
         .catch((err) => logger.warn('saving sent copy failed', err))
     }
     const replyFolder = header('x-hosther-reply-folder')
@@ -243,16 +275,17 @@ export class ScheduledSender {
 
   /** "Anuluj wysyłkę": the message goes to Drafts, where it can be edited and sent. */
   cancel(ref: MessageRef): Promise<Result<null>> {
-    return this.mail.withClient('scheduled.cancel', async (client) => {
+    return this.mail.withClient('scheduled.cancel', async (client, account) => {
       const prefix = client.namespace?.prefix ?? ''
       if (!isScheduledFolder(ref.folder, prefix)) throw new AppError('MESSAGE_NOT_FOUND')
       const drafts = await findSpecialFolder(client, 'drafts')
       if (!drafts) throw new AppError('FOLDER_NOT_FOUND')
       await moveMessages(client, ref.folder, [ref.uid], drafts)
-      this.asked.delete(ref.uid)
-      this.mail.notifyChanged(ref.folder)
-      this.mail.notifyChanged(drafts)
-      this.waiting = Math.max(0, this.waiting - 1)
+      this.askedFor(account.email).delete(ref.uid)
+      this.mail.notifyChangedFor(account.email, ref.folder)
+      this.mail.notifyChangedFor(account.email, drafts)
+      const key = account.email.toLowerCase()
+      this.waitingBy.set(key, Math.max(0, (this.waitingBy.get(key) ?? 1) - 1))
       return null
     })
   }

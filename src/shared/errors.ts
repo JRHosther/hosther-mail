@@ -51,6 +51,8 @@ export const ERROR_CODES = [
   'AUTOREPLY_EMPTY',
   'DATE_RANGE_INVALID',
   'QUOTA_UNKNOWN',
+  'ACCOUNT_LIMIT',
+  'ACCOUNT_EXISTS',
   'UNKNOWN'
 ] as const
 

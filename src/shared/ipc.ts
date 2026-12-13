@@ -5,6 +5,10 @@ export const IPC = {
   authLogin: 'auth:login',
   authLogout: 'auth:logout',
   authGetSession: 'auth:get-session',
+  authAccounts: 'auth:accounts',
+  authAddAccount: 'auth:add-account',
+  authSwitchAccount: 'auth:switch-account',
+  composeSetFrom: 'compose:set-from',
   mailListFolders: 'mail:list-folders',
   mailListMessages: 'mail:list-messages',
   mailOpenMessage: 'mail:open-message',
@@ -77,7 +81,8 @@ export const IPC = {
   evtScheduledFailed: 'evt:scheduled-failed',
   evtMailChanged: 'evt:mail-changed',
   evtConnection: 'evt:connection',
-  evtSessionExpired: 'evt:session-expired'
+  evtSessionExpired: 'evt:session-expired',
+  evtAccounts: 'evt:accounts'
 } as const
 
 /** Scheme of the internal protocol that serves sanitized message bodies. */
@@ -89,6 +94,24 @@ export interface LoginRequest {
 }
 
 export type SessionInfo = { loggedIn: true; email: string } | { loggedIn: false }
+
+/** How many mailboxes one person can have in the program (owner's decision, M16). */
+export const MAX_ACCOUNTS = 5
+
+/** One mailbox added to the program, for the switcher. */
+export interface AccountSummary {
+  email: string
+  /** Unread messages in its Inbox; null until known */
+  unread: number | null
+  active: boolean
+}
+
+/** The saved password of a mailbox stopped working, so it was logged out. */
+export interface SessionExpiredInfo {
+  email: string
+  /** The mailbox shown now, or null when none is left (back to the login screen) */
+  next: string | null
+}
 
 export type SpecialFolder = 'inbox' | 'drafts' | 'sent' | 'junk' | 'trash' | 'archive'
 
@@ -322,6 +345,10 @@ export interface ComposeInit {
   /** hosther-msg:// URL previewing the signature, or null when there is none */
   signatureUrl: string | null
   attachments: ComposeAttachment[]
+  /** The address the message is sent from */
+  from: string
+  /** Addresses it can be sent from instead (other mailboxes); empty when fixed, e.g. replies */
+  fromChoices: string[]
   /** Writing font for the editor (CSS font-family) and size in px */
   fontFamily: string
   fontSize: number
@@ -465,6 +492,12 @@ export interface HostherApi {
     login(req: LoginRequest): Promise<Result<SessionInfo>>
     logout(): Promise<Result<SessionInfo>>
     getSession(): Promise<Result<SessionInfo>>
+    /** Every mailbox added to the program, for the switcher */
+    accounts(): Promise<Result<AccountSummary[]>>
+    /** "Dodaj skrzynkę": logs in to one more mailbox and shows it */
+    addAccount(req: LoginRequest): Promise<Result<SessionInfo>>
+    switchAccount(email: string): Promise<Result<SessionInfo>>
+    onAccounts(cb: (list: AccountSummary[]) => void): () => void
   }
   mail: {
     listFolders(): Promise<Result<FolderInfo[]>>
@@ -484,13 +517,15 @@ export interface HostherApi {
     /** Returns an unsubscribe function */
     onChanged(cb: (folder: string) => void): () => void
     onConnection(cb: (state: ConnectionState) => void): () => void
-    onSessionExpired(cb: () => void): () => void
+    onSessionExpired(cb: (info: SessionExpiredInfo) => void): () => void
   }
   compose: {
     start(req: ComposeStartRequest): Promise<Result<ComposeInit>>
     /** "Dokup miejsce": a ready request to Hosther with the suggested extra space; the user decides to send */
     storageRequest(): Promise<Result<ComposeInit>>
     openDraft(ref: MessageRef): Promise<Result<ComposeInit>>
+    /** "Od:": sends the message from another mailbox of the program */
+    setFrom(composeId: string, email: string): Promise<Result<ComposeInit>>
     /** Opens the system file picker */
     addFiles(composeId: string): Promise<Result<ComposeAttachment[]>>
     /** Files dropped onto the composer */

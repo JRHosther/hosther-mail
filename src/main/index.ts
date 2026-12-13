@@ -76,7 +76,8 @@ if (!app.requestSingleInstanceLock()) {
       notices.connection(state)
       broadcast(IPC.evtConnection, state)
     },
-    sessionExpired: () => broadcast(IPC.evtSessionExpired)
+    sessionExpired: (info) => broadcast(IPC.evtSessionExpired, info),
+    accounts: (list) => broadcast(IPC.evtAccounts, list)
   })
 
   app.on('second-instance', () => {

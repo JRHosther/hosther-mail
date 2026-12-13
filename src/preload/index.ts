@@ -1,11 +1,13 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import {
   IPC,
+  type AccountSummary,
   type ConnectionState,
   type HostherApi,
   type DueReminder,
   type HostherStatus,
-  type ScheduledInfo
+  type ScheduledInfo,
+  type SessionExpiredInfo
 } from '@shared/ipc'
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -19,7 +21,11 @@ const api: HostherApi = {
   auth: {
     login: (req) => ipcRenderer.invoke(IPC.authLogin, req),
     logout: () => ipcRenderer.invoke(IPC.authLogout),
-    getSession: () => ipcRenderer.invoke(IPC.authGetSession)
+    getSession: () => ipcRenderer.invoke(IPC.authGetSession),
+    accounts: () => ipcRenderer.invoke(IPC.authAccounts),
+    addAccount: (req) => ipcRenderer.invoke(IPC.authAddAccount, req),
+    switchAccount: (email) => ipcRenderer.invoke(IPC.authSwitchAccount, email),
+    onAccounts: (cb) => subscribe<AccountSummary[]>(IPC.evtAccounts, cb)
   },
   mail: {
     listFolders: () => ipcRenderer.invoke(IPC.mailListFolders),
@@ -35,12 +41,13 @@ const api: HostherApi = {
     largest: () => ipcRenderer.invoke(IPC.mailLargest),
     onChanged: (cb) => subscribe<string>(IPC.evtMailChanged, cb),
     onConnection: (cb) => subscribe<ConnectionState>(IPC.evtConnection, cb),
-    onSessionExpired: (cb) => subscribe<void>(IPC.evtSessionExpired, () => cb())
+    onSessionExpired: (cb) => subscribe<SessionExpiredInfo>(IPC.evtSessionExpired, cb)
   },
   compose: {
     start: (req) => ipcRenderer.invoke(IPC.composeStart, req),
     storageRequest: () => ipcRenderer.invoke(IPC.composeStorageRequest),
     openDraft: (ref) => ipcRenderer.invoke(IPC.composeOpenDraft, ref),
+    setFrom: (composeId, email) => ipcRenderer.invoke(IPC.composeSetFrom, { composeId, email }),
     addFiles: (composeId) => ipcRenderer.invoke(IPC.composeAddFiles, composeId),
     // Dropped files: only their paths cross the bridge, the main process reads them.
     addDroppedFiles: (composeId, files) =>

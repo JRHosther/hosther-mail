@@ -282,6 +282,58 @@ button.primary:hover:not(:disabled) {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.account-menu .menu-heading {
+  padding: 6px 12px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.account-menu .menu .mailbox-item {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  gap: 6px;
+}
+.account-menu .menu .mailbox-item.current {
+  font-weight: 600;
+}
+.mailbox-check {
+  color: var(--accent);
+}
+.mailbox-address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  line-height: 18px;
+  text-align: center;
+}
+.mailbox-expired .primary-inline {
+  flex: none;
+}
+.field-row > select.compose-from {
+  justify-self: start;
+  max-width: 100%;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+.modal.add-mailbox {
+  width: min(440px, calc(100vw - 32px));
+}
 .account-menu .menu hr {
   width: 100%;
   margin: 4px 0;

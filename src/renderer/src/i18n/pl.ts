@@ -80,6 +80,9 @@ export const errorMessages: Record<ErrorCode, string> = {
   DATE_RANGE_INVALID: 'Koniec urlopu jest wcześniej niż początek — popraw daty.',
   QUOTA_UNKNOWN:
     'Serwer nie podaje rozmiaru skrzynki, więc nie da się wyliczyć potrzebnego miejsca — napisz do supportu Hosther.',
+  ACCOUNT_LIMIT:
+    'W programie może być najwyżej 5 skrzynek — wyloguj się z jednej, żeby dodać nową.',
+  ACCOUNT_EXISTS: 'Ta skrzynka jest już w programie — wybierz ją z listy pod adresem na górze.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -124,6 +127,17 @@ export const t = {
   refreshing: 'Odświeżam…',
   logout: 'Wyloguj',
   accountMenu: 'Moje konto',
+  mailboxes: 'Skrzynki',
+  addMailbox: 'Dodaj skrzynkę',
+  addMailboxIntro:
+    'Wpisz adres i hasło kolejnej skrzynki w Hosther. Przełączasz je potem tutaj — kliknij adres na górze.',
+  addMailboxButton: 'Dodaj',
+  addingMailbox: 'Łączę…',
+  logoutThis: 'Wyloguj z tej skrzynki',
+  otherUnread: (n: number) => `${n} nieprzeczytanych w innych skrzynkach`,
+  mailboxExpired: (email: string) =>
+    `Hasło do skrzynki ${email} przestało działać, więc wylogowaliśmy ją z programu.`,
+  loginAgain: 'Zaloguj ponownie',
   vacationMenu: 'Jadę na urlop…',
   vacationDialogTitle: 'Jadę na urlop',
   vacationPreview: 'Taką odpowiedź dostanie każdy, kto napisze do Ciebie w tym czasie:',

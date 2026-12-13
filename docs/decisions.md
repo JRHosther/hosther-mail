@@ -2,9 +2,15 @@
 
 Format: data — decyzja — powód.
 
-## 2026-12-13 — M16: kilka skrzynek (decyzje przed budową)
+## 2026-12-13 — M16: kilka skrzynek
 - **Decyzje właściciela:** (1) **przełączanie skrzynek** — widać jedną skrzynkę naraz, wybór skrzynki na górze (zamiast wspólnej listy Odebranych); (2) **nadawca automatycznie** — odpowiedź i przekazanie zawsze z adresu, na który przyszedł mail, nowy mail z aktualnie wybranej skrzynki, z polem „Od:” do zmiany; podpis dopasowuje się do adresu; (3) **najwyżej 5 skrzynek**.
-- **Uzupełnienia (domyślne, do korekty przez właściciela):** przy każdej skrzynce w przełączniku licznik nieprzeczytanych, a powiadomienia o nowej poczcie przychodzą ze wszystkich skrzynek (inaczej przy przełączaniu łatwo przeoczyć pocztę w niewybranej). Ustawienia skrzynki (podpis, autoresponder, przekierowania, hasło, zapełnienie) — osobno dla każdej. „Dodaj skrzynkę” i „Usuń z programu” w Ustawieniach; usunięcie z programu nie usuwa niczego z serwera.
+- **Uzupełnienia (domyślne, do korekty przez właściciela):** przy każdej skrzynce w przełączniku licznik nieprzeczytanych w Odebranych, a przy adresie na górze suma nieprzeczytanych w pozostałych skrzynkach (program nie ma powiadomień systemowych, więc to jest sygnał, że w innej skrzynce coś przyszło; sprawdzane co minutę jednym poleceniem STATUS na stałym połączeniu każdej skrzynki). Ustawienia skrzynki (podpis, autoresponder, przekierowania, hasło, zapełnienie, kontakty) — osobno dla każdej, jak dotąd. „Dodaj skrzynkę” i przełączanie w menu pod adresem na górze (tam, gdzie klientka już szuka spraw konta — zamiast w Ustawieniach); „Wyloguj z tej skrzynki” usuwa ją tylko z programu, pokazuje następną, nic nie usuwa z serwera.
+- **Zapis loginów:** jeden zaszyfrowany plik `credentials.bin` (safeStorage) z listą skrzynek i ostatnio pokazaną; plik ze starszych wersji (jedno konto) jest czytany bez wylogowania.
+- **Połączenia:** każda skrzynka ma własne połączenie do operacji; pokazana dodatkowo połączenie IDLE na Odebrane (jak dotąd). Przy 5 skrzynkach to 6 połączeń — poniżej domyślnego limitu Dovecota na użytkownika i adres IP.
+- **Przełączenie = świeży ekran:** pisany mail najpierw zapisuje się w Roboczych (jak przy zamykaniu okna), pamięć podręczna wiadomości jest czyszczona, a wynik operacji poprzedniej skrzynki, który dotrze po przełączeniu, nie trafia do pamięci podręcznej (te same numery wiadomości w innej skrzynce).
+- **Co działa dla skrzynek niepokazanych:** zaplanowane wiadomości wychodzą o czasie ze wszystkich skrzynek; spóźnione (komputer był wyłączony) program pokazuje z pytaniem dopiero po przełączeniu na tę skrzynkę. Sortowanie faktur i przypomnienia „nikt nie odpowiedział” działają dla pokazanej skrzynki (uruchamiają się przy przełączeniu).
+- **„Od:”** tylko przy nowej wiadomości, gdy skrzynek jest więcej niż jedna. Zmiana nadawcy przenosi całą wiadomość do tamtej skrzynki: wysyłka jej loginem (bez podszywania się), kopia w jej Wysłanych, szkic w jej Roboczych (stara wersja szkicu usuwana z poprzedniej), podpis tamtej skrzynki.
+- **Hasło przestało działać:** ta skrzynka jest wylogowywana (jak dotąd przy jednym koncie); gdy zostają inne — program pokazuje następną z paskiem „Hasło do skrzynki … przestało działać” i przyciskiem „Zaloguj ponownie” (okno z wpisanym adresem). Ostatnia skrzynka — ekran logowania jak dotąd.
 - **Powód przełączania:** prostszy model dla klientek — jedna skrzynka wygląda dokładnie jak dziś.
 
 ## 2026-12-11 — M15: miejsce w skrzynce

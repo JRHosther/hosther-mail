@@ -68,6 +68,8 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
   ref
 ) {
   const { composeId } = init
+  const [from, setFrom] = useState(init.from)
+  const [signatureUrl, setSignatureUrl] = useState(init.signatureUrl)
   const [to, setTo] = useState(init.fields.to)
   const [cc, setCc] = useState(init.fields.cc)
   const [bcc, setBcc] = useState(init.fields.bcc)
@@ -429,6 +431,21 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     if (!endsSession(res.code)) setError(res.code)
   }
 
+  /** "Od:" — another mailbox of the program; its signature comes along. */
+  async function changeFrom(email: string) {
+    const before = from
+    setFrom(email)
+    setError(undefined)
+    const res = await window.hosther.compose.setFrom(composeId, email)
+    if (res.ok) {
+      setFrom(res.data.from)
+      setSignatureUrl(res.data.signatureUrl)
+    } else {
+      setFrom(before)
+      if (!endsSession(res.code)) setError(res.code)
+    }
+  }
+
   const title =
     subject.trim() ||
     (init.mode === 'forward' ? t.forward : init.mode === 'new' ? t.newMessage : t.reply)
@@ -452,6 +469,24 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
         <h2 className="composer-title">{title}</h2>
 
         <div className="composer-fields">
+          {init.fromChoices.length > 1 && (
+            <div className="field-row">
+              <label htmlFor="compose-from">{t.from}</label>
+              <select
+                id="compose-from"
+                className="compose-from"
+                value={from}
+                disabled={busy}
+                onChange={(e) => void changeFrom(e.target.value)}
+              >
+                {init.fromChoices.map((address) => (
+                  <option key={address} value={address}>
+                    {address}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="field-with-toggle">
             <RecipientInput
               id="compose-to"
@@ -557,7 +592,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
           onChange={scheduleSave}
         />
 
-        {init.signatureUrl && (
+        {signatureUrl && (
           <div className="signature-block">
             <label className="check">
               <input
@@ -574,7 +609,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
                 title={t.signaturePreview}
                 sandbox=""
                 referrerPolicy="no-referrer"
-                src={init.signatureUrl}
+                src={signatureUrl}
               />
             )}
           </div>

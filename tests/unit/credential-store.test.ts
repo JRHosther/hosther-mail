@@ -19,12 +19,13 @@ vi.mock('../../src/main/services/diagnostics/logger', () => ({
   logger: { warn: () => undefined, info: () => undefined, error: () => undefined }
 }))
 
-const { loadCredentials } = await import('../../src/main/services/auth/credential-store')
+const { loadAccounts, parseStoredAccounts } =
+  await import('../../src/main/services/auth/credential-store')
 const file = join(dir, 'credentials.bin')
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-describe('loadCredentials', () => {
+describe('loadAccounts', () => {
   beforeEach(() => {
     writeFileSync(file, 'encrypted')
     decrypt.mockReset()
@@ -32,7 +33,7 @@ describe('loadCredentials', () => {
 
   it('keeps the saved login when decryption fails (it may work next time)', async () => {
     decrypt.mockRejectedValue(new Error('Error while decrypting the ciphertext'))
-    expect(await loadCredentials()).toBeNull()
+    expect(await loadAccounts()).toBeNull()
     expect(existsSync(file)).toBe(true)
   })
 
@@ -41,12 +42,51 @@ describe('loadCredentials', () => {
       result: JSON.stringify({ email: 'a@hosther.pl', password: 'x' }),
       shouldReEncrypt: false
     })
-    expect(await loadCredentials()).toEqual({ email: 'a@hosther.pl', password: 'x' })
+    expect(await loadAccounts()).toEqual({
+      accounts: [{ email: 'a@hosther.pl', password: 'x' }],
+      active: 'a@hosther.pl'
+    })
   })
 
   it('removes a file that decrypts to something that is not ours', async () => {
     decrypt.mockResolvedValue({ result: 'garbage', shouldReEncrypt: false })
-    expect(await loadCredentials()).toBeNull()
+    expect(await loadAccounts()).toBeNull()
     expect(existsSync(file)).toBe(false)
+  })
+})
+
+describe('parseStoredAccounts', () => {
+  it('reads the single login saved by older versions', () => {
+    expect(parseStoredAccounts(JSON.stringify({ email: 'a@hosther.pl', password: 'x' }))).toEqual({
+      accounts: [{ email: 'a@hosther.pl', password: 'x' }],
+      active: 'a@hosther.pl'
+    })
+  })
+
+  it('keeps the order, drops broken and repeated entries, and picks a valid active one', () => {
+    const text = JSON.stringify({
+      accounts: [
+        { email: 'a@hosther.pl', password: 'x' },
+        { email: 'b@hosther.pl' },
+        { email: 'A@hosther.pl', password: 'y' },
+        { email: 'c@hosther.pl', password: 'z' }
+      ],
+      active: 'C@HOSTHER.PL'
+    })
+    expect(parseStoredAccounts(text)).toEqual({
+      accounts: [
+        { email: 'a@hosther.pl', password: 'x' },
+        { email: 'c@hosther.pl', password: 'z' }
+      ],
+      active: 'c@hosther.pl'
+    })
+    const noActive = JSON.stringify({ accounts: [{ email: 'a@hosther.pl', password: 'x' }] })
+    expect(parseStoredAccounts(noActive)?.active).toBe('a@hosther.pl')
+  })
+
+  it('returns null for anything else', () => {
+    expect(parseStoredAccounts('garbage')).toBeNull()
+    expect(parseStoredAccounts(JSON.stringify({ accounts: [] }))).toBeNull()
+    expect(parseStoredAccounts('null')).toBeNull()
   })
 })

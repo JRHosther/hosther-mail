@@ -27,9 +27,9 @@ vi.mock('../../src/main/services/diagnostics/logger', () => ({
   forgetSecrets: () => undefined
 }))
 vi.mock('../../src/main/services/auth/credential-store', () => ({
-  loadCredentials: async () => null,
-  saveCredentials: async () => true,
-  clearCredentials: async () => undefined
+  loadAccounts: async () => null,
+  saveAccounts: async () => true,
+  clearAccounts: async () => undefined
 }))
 vi.mock('../../src/main/services/mail/mail-routes', () => ({
   loadRoute: async (email: string) => routes[email] ?? null,
@@ -87,7 +87,8 @@ function session(lookup: 'hosted' | 'unavailable' = 'hosted') {
   const events = {
     changed: () => undefined,
     connection: () => undefined,
-    sessionExpired: () => undefined
+    sessionExpired: () => undefined,
+    accounts: () => undefined
   }
   return new MailSession(resolver, cache, events)
 }

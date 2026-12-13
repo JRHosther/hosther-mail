@@ -3,6 +3,7 @@ import { Logo } from '../components/Logo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ErrorCode } from '@shared/errors'
 import type {
+  AccountSummary,
   Autoreply,
   DueReminder,
   ScheduledInfo,
@@ -25,6 +26,7 @@ import { MessageList } from '../components/MessageList'
 import { MessageView } from '../components/MessageView'
 import { SettingsDialog, type SettingsStart } from '../components/SettingsDialog'
 import { AccountMenu } from '../components/AccountMenu'
+import { AddMailboxDialog } from '../components/AddMailboxDialog'
 import { VacationDialog } from '../components/VacationDialog'
 import { autoreplyActive } from '../mailbox-helpers'
 import { ContactsView } from './ContactsView'
@@ -39,7 +41,30 @@ import { formatFullDate, formatLongDay } from '../format'
 
 interface Props {
   email: string
+  /** A mailbox whose password stopped working was logged out (shown as a banner) */
+  expired?: string
   onLoggedOut(notice?: ErrorCode): void
+  /** Another mailbox of the program is shown now */
+  onSwitched(email: string, expired?: string): void
+}
+
+/** The mailboxes of the program, kept up to date (unread counts change). */
+function useAccounts(): AccountSummary[] {
+  const [list, setList] = useState<AccountSummary[]>([])
+  useEffect(() => {
+    let live = true
+    void window.hosther.auth.accounts().then((res) => {
+      if (live && res.ok) setList(res.data)
+    })
+    const off = window.hosther.auth.onAccounts((next) => {
+      if (live) setList(next)
+    })
+    return () => {
+      live = false
+      off()
+    }
+  }, [])
+  return list
 }
 
 const INBOX = 'INBOX'
@@ -51,7 +76,10 @@ function normalizeSearch(text: string): string {
   return q.length >= 2 ? q : ''
 }
 
-export function Mailbox({ email, onLoggedOut }: Props) {
+export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
+  const accounts = useAccounts()
+  const [addMailbox, setAddMailbox] = useState<{ email?: string } | null>(null)
+  const [expiredMailbox, setExpiredMailbox] = useState(expired)
   const [folders, setFolders] = useState<FolderInfo[] | null>(null)
   const [folder, setFolder] = useState(INBOX)
   const [list, setList] = useState<MessagePage | null>(null)
@@ -109,24 +137,35 @@ export function Mailbox({ email, onLoggedOut }: Props) {
   const endsSession = useCallback(
     (code: ErrorCode) => {
       if (code === 'SESSION_EXPIRED' || code === 'NOT_LOGGED_IN') {
-        onLoggedOut(code === 'SESSION_EXPIRED' ? code : undefined)
+        // Another mailbox may still be logged in: show it instead of the login screen.
+        void window.hosther.auth.getSession().then((res) => {
+          if (res.ok && res.data.loggedIn) {
+            if (res.data.email !== email) onSwitched(res.data.email)
+          } else {
+            onLoggedOut(code === 'SESSION_EXPIRED' ? code : undefined)
+          }
+        })
         return true
       }
       return false
     },
-    [onLoggedOut]
+    [email, onLoggedOut, onSwitched]
   )
 
   useEffect(() => {
     const offChanged = window.hosther.mail.onChanged(() => setTick((n) => n + 1))
     const offConnection = window.hosther.mail.onConnection(setConnection)
-    const offExpired = window.hosther.mail.onSessionExpired(() => onLoggedOut('SESSION_EXPIRED'))
+    const offExpired = window.hosther.mail.onSessionExpired((info) => {
+      if (info.next === null) onLoggedOut('SESSION_EXPIRED')
+      else if (info.next !== email) onSwitched(info.next, info.email)
+      else setExpiredMailbox(info.email)
+    })
     return () => {
       offChanged()
       offConnection()
       offExpired()
     }
-  }, [onLoggedOut])
+  }, [email, onLoggedOut, onSwitched])
 
   useEffect(() => {
     let live = true
@@ -531,8 +570,23 @@ export function Mailbox({ email, onLoggedOut }: Props) {
 
   async function logout() {
     await leaveComposer()
-    await window.hosther.auth.logout()
-    onLoggedOut()
+    const res = await window.hosther.auth.logout()
+    if (res.ok && res.data.loggedIn) onSwitched(res.data.email)
+    else onLoggedOut()
+  }
+
+  /** Shows another mailbox; what is being written is saved to Drafts first. */
+  async function switchMailbox(target: string) {
+    await leaveComposer()
+    const res = await window.hosther.auth.switchAccount(target)
+    if (res.ok && res.data.loggedIn) onSwitched(res.data.email)
+    else if (!res.ok) endsSession(res.code)
+  }
+
+  async function openAddMailbox(prefill?: string) {
+    // The new mailbox is shown at once: the message being written is saved first.
+    await leaveComposer()
+    setAddMailbox({ email: prefill })
   }
 
   // ---- organizing ---------------------------------------------------------------
@@ -710,6 +764,9 @@ export function Mailbox({ email, onLoggedOut }: Props) {
         </button>
         <AccountMenu
           email={email}
+          accounts={accounts}
+          onSwitch={(target) => void switchMailbox(target)}
+          onAddMailbox={() => void openAddMailbox()}
           onOpenMailbox={(section) => setShowSettings({ tab: 'mailbox', section })}
           onVacation={() => setShowVacation(true)}
           onLogout={() => void logout()}
@@ -721,6 +778,31 @@ export function Mailbox({ email, onLoggedOut }: Props) {
       </header>
 
       <HostherNoticeBars status={hostherStatus} onChange={setHostherStatus} />
+
+      {expiredMailbox && (
+        <div className="notice-banner notice-outage mailbox-expired" role="alert">
+          <span className="notice-text">{t.mailboxExpired(expiredMailbox)}</span>
+          <button
+            type="button"
+            className="primary-inline"
+            onClick={() => {
+              const again = expiredMailbox
+              setExpiredMailbox(undefined)
+              void openAddMailbox(again)
+            }}
+          >
+            {t.loginAgain}
+          </button>
+          <button
+            type="button"
+            className="notice-close"
+            aria-label={t.noticeClose}
+            onClick={() => setExpiredMailbox(undefined)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {autoreply && autoreplyActive(autoreply) && (
         <div className="autoreply-banner" role="status">
@@ -964,6 +1046,17 @@ export function Mailbox({ email, onLoggedOut }: Props) {
             setShowSettings(false)
             void loadAutoreply()
           }}
+        />
+      )}
+
+      {addMailbox && (
+        <AddMailboxDialog
+          initialEmail={addMailbox.email}
+          onAdded={(added) => {
+            setAddMailbox(null)
+            onSwitched(added)
+          }}
+          onCancel={() => setAddMailbox(null)}
         />
       )}
 

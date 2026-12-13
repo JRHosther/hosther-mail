@@ -57,6 +57,7 @@ const listSchema = z.object({
   query: z.string().max(1000).optional()
 })
 const refSchema = z.object({ folder: folderSchema, uid: uidSchema })
+const accountEmailSchema = z.string().min(3).max(320)
 const saveSchema = refSchema.extend({ attachmentId: z.number().int().min(0).max(10_000) })
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<Result<unknown>>
@@ -85,6 +86,17 @@ export function registerIpc(session: MailSession): void {
 
   handle(IPC.authLogout, () => session.logout())
   handle(IPC.authGetSession, () => session.getSession())
+  handle(IPC.authAccounts, async () => ({ ok: true, data: session.accounts() }))
+  handle(IPC.authAddAccount, async (_e, raw) => {
+    const parsed = loginSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_EMAIL' }
+    return session.addAccount(parsed.data.email, parsed.data.password)
+  })
+  handle(IPC.authSwitchAccount, async (_e, raw) => {
+    const parsed = accountEmailSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'NOT_LOGGED_IN' }
+    return session.switchAccount(parsed.data)
+  })
   handle(IPC.mailListFolders, () => session.listFolders())
 
   handle(IPC.mailListMessages, async (_e, raw) => {
@@ -278,6 +290,7 @@ const saveDraftSchema = z.object({
   fields: fieldsSchema,
   force: z.boolean()
 })
+const setFromSchema = z.object({ composeId: composeIdSchema, email: z.string().min(3).max(320) })
 const sendSchema = z.object({ composeId: composeIdSchema, fields: fieldsSchema })
 const scheduleSchema = z.object({
   composeId: composeIdSchema,
@@ -336,6 +349,12 @@ export function registerComposeIpc(
     const parsed = startSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return compose.start(parsed.data)
+  })
+
+  handle(IPC.composeSetFrom, async (_e, raw) => {
+    const parsed = setFromSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.setFrom(parsed.data.composeId, parsed.data.email)
   })
 
   handle(IPC.composeOpenDraft, async (_e, raw) => {

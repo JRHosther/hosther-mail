@@ -1,5 +1,26 @@
 # Status projektu
 
+## 2026-12-13 — M16: kilka skrzynek — czeka na test na żywo (wersja 0.7.0)
+
+### Zrobione
+- **Dodaj skrzynkę:** menu pod adresem na górze → „Dodaj skrzynkę” → adres i hasło (jak przy logowaniu). Najwyżej 5 skrzynek; ta sama skrzynka drugi raz — jasny komunikat.
+- **Przełączanie:** w tym samym menu lista „Skrzynki” z ✓ przy pokazanej i liczbą nieprzeczytanych przy każdej; przy adresie na górze liczba nieprzeczytanych w pozostałych skrzynkach (odświeżana co minutę). Przełączenie zapisuje pisany mail w Roboczych i pokazuje drugą skrzynkę od zera. Program pamięta wszystkie skrzynki i po ponownym uruchomieniu pokazuje ostatnią.
+- **„Od:”** w nowej wiadomości (gdy skrzynek jest kilka): wybór adresu; wysyłka z tamtej skrzynki, kopia w jej Wysłanych, jej podpis. Odpowiedź i przekazanie — zawsze z pokazanej skrzynki, bez wyboru.
+- **Wyloguj z tej skrzynki:** usuwa ją z programu i pokazuje następną; ostatnia — ekran logowania.
+- **Zaplanowane** wychodzą ze wszystkich skrzynek, także niepokazanych.
+- **Hasło przestało działać** w jednej skrzynce: pasek z „Zaloguj ponownie”, pozostałe działają dalej.
+- Testy: jednostkowe 325 (11 nowych: kilka skrzynek, zapis loginów, odczyt starego formatu), e2e, scenariusze interfejsu M11–M16 w trybie produkcyjnym, M16 też w deweloperskim i ciemnym motywie. Połączenie kilku skrzynek z prawdziwym serwerem — wymaga testu na żywo.
+
+### Lista kontrolna testu na żywo (M16) — skrzynka deweloperska + `test-aplikacji@hosther.pl` (wysyłka to operacja zapisu)
+1. Po aktualizacji program nadal jest zalogowany (stary zapis loginu czytany bez wylogowania).
+2. Menu pod adresem → „Dodaj skrzynkę” → `test-aplikacji@hosther.pl` i hasło: program pokazuje tę skrzynkę, w menu lista dwóch skrzynek z ✓.
+3. Mail z zewnątrz do skrzynki niepokazanej: najpóźniej po ok. minucie liczba przy adresie na górze i przy tej skrzynce w menu.
+4. Zacząć pisać mail, przełączyć skrzynkę: szkic jest w Roboczych pierwszej skrzynki, druga pokazuje swoje foldery.
+5. Nowa wiadomość: pole „Od” z oboma adresami; wybrać drugą skrzynkę, wysłać do siebie — przychodzi od wybranego adresu, kopia w Wysłanych tamtej skrzynki, podpis tamtej skrzynki.
+6. Odpowiedź na mail: bez pola „Od”, wychodzi z pokazanej skrzynki.
+7. Zamknąć i otworzyć program: obie skrzynki są, pokazana ostatnia.
+8. „Wyloguj z tej skrzynki”: program pokazuje drugą skrzynkę; menu bez listy skrzynek.
+
 ## 2026-12-11 — M15: miejsce w skrzynce — **zamknięty**
 
 ### Test na żywo (2026-12-13): lista kontrolna przeszła (potwierdzenie właściciela).
@@ -373,7 +394,7 @@ Kolejność:
 3. **M15 — Miejsce w skrzynce** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
-   - **M16 — Kilka skrzynek z jedną wspólną listą** (np. kontakt@ i imie@): największa przebudowa — dziś program zakłada jedno konto.
+   - **M16 — Kilka skrzynek** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** (Gmail, Onet, WP): najmocniejszy argument sprzedażowy. Łamie zasadę „łączymy się tylko z Hosther” — wymaga świadomego wyjątku. Gmail wymaga „hasła do aplikacji”, Onet i WP — włączenia dostępu IMAP w ich ustawieniach. Do decyzji: przeprowadzka w programie czy na serwerze Hosther (program tylko z formularzem i podglądem postępu; działa też przy wyłączonym komputerze).
 6. **M18 — Statystyki i ankieta** (na końcu): anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
 7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
