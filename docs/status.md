@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-13 — M16: kilka skrzynek — czeka na test na żywo (wersja 0.7.0)
+## 2026-12-13 — M16: kilka skrzynek — **zamknięty** (wersja 0.7.0)
+
+### Test na żywo (2026-12-13): lista kontrolna przeszła (potwierdzenie właściciela).
 
 ### Zrobione
 - **Dodaj skrzynkę:** menu pod adresem na górze → „Dodaj skrzynkę” → adres i hasło (jak przy logowaniu). Najwyżej 5 skrzynek; ta sama skrzynka drugi raz — jasny komunikat.
@@ -394,7 +396,7 @@ Kolejność:
 3. **M15 — Miejsce w skrzynce** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
-   - **M16 — Kilka skrzynek** — zrobione, czeka na test na żywo (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
+   - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** (Gmail, Onet, WP): najmocniejszy argument sprzedażowy. Łamie zasadę „łączymy się tylko z Hosther” — wymaga świadomego wyjątku. Gmail wymaga „hasła do aplikacji”, Onet i WP — włączenia dostępu IMAP w ich ustawieniach. Do decyzji: przeprowadzka w programie czy na serwerze Hosther (program tylko z formularzem i podglądem postępu; działa też przy wyłączonym komputerze).
 6. **M18 — Statystyki i ankieta** (na końcu): anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
 7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
