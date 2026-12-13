@@ -2,6 +2,11 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-13 — M16: kilka skrzynek (decyzje przed budową)
+- **Decyzje właściciela:** (1) **przełączanie skrzynek** — widać jedną skrzynkę naraz, wybór skrzynki na górze (zamiast wspólnej listy Odebranych); (2) **nadawca automatycznie** — odpowiedź i przekazanie zawsze z adresu, na który przyszedł mail, nowy mail z aktualnie wybranej skrzynki, z polem „Od:” do zmiany; podpis dopasowuje się do adresu; (3) **najwyżej 5 skrzynek**.
+- **Uzupełnienia (domyślne, do korekty przez właściciela):** przy każdej skrzynce w przełączniku licznik nieprzeczytanych, a powiadomienia o nowej poczcie przychodzą ze wszystkich skrzynek (inaczej przy przełączaniu łatwo przeoczyć pocztę w niewybranej). Ustawienia skrzynki (podpis, autoresponder, przekierowania, hasło, zapełnienie) — osobno dla każdej. „Dodaj skrzynkę” i „Usuń z programu” w Ustawieniach; usunięcie z programu nie usuwa niczego z serwera.
+- **Powód przełączania:** prostszy model dla klientek — jedna skrzynka wygląda dokładnie jak dziś.
+
 ## 2026-12-11 — M15: miejsce w skrzynce
 - **Decyzje właściciela:** „Dokup miejsce” otwiera gotowy e-mail do biuro@hosther.pl, który klientka czyta, może poprawić i sama decyduje, czy wysłać; program sam wylicza, ile GB zaproponować (dowolna liczba, Hosther odpisuje z ceną); po przeniesieniu do Kosza pytanie o opróżnienie Kosza; przyciski pod folderami od 80% zapełnienia, w „Moja skrzynka” zawsze.
 - **Ile GB:** tyle, żeby po dokupieniu skrzynka była zajęta najwyżej w 70%, a gdy znane jest tempo przyrostu — żeby starczyło na rok. Zaokrąglenie w górę do 1, 2, 3, 5, 10, 15, 20, 30, 50, 75, 100 GB (powyżej: do pełnych 50), najmniej 1 GB. Tempo z dziennych odczytów zapełnienia (`<userData>/quota-history.json`, same liczby, 200 dni) — znane po 2 tygodniach; spadki (sprzątanie) nie zmniejszają propozycji poniżej reguły 70%. W mailu prośba o informację o koszcie przed zmianą.
