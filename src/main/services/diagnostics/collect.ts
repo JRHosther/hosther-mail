@@ -161,7 +161,8 @@ async function readLogTail(): Promise<string> {
 export async function collectReport(
   account: ActiveAccount | null,
   typedEmail: string | null,
-  resolver: ServerResolver
+  resolver: ServerResolver,
+  mailboxes: ReportInput['mailboxes'] = []
 ): Promise<CollectedReport> {
   const checks: CheckResult[] = []
   let capabilities: string[] | null = null
@@ -207,6 +208,7 @@ export async function collectReport(
       : null,
     typedEmail: account ? null : typedEmail,
     typedDomain,
+    mailboxes,
     checks,
     capabilities,
     quota,

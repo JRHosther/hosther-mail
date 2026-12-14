@@ -20,6 +20,8 @@ export interface ReportInput {
   typedEmail: string | null
   /** Lookup result for the typed address's domain (null: nothing typed) */
   typedDomain: 'hosted' | 'notHosted' | 'unavailable' | null
+  /** Every mailbox in the program (M16), the shown one marked; unread is null when unknown */
+  mailboxes: { email: string; unread: number | null; active: boolean }[]
   checks: CheckResult[]
   capabilities: string[] | null
   quota: { used: number; limit: number | null } | null
@@ -90,7 +92,8 @@ function check(c: CheckResult): string {
 /** The full report attached to a support message (plain text, Polish labels). */
 export function buildReport(input: ReportInput, supportEmail: string): string {
   const own = input.account?.email ?? input.typedEmail
-  const keep = [supportEmail, ...(own ? [own] : [])]
+  // The user's own mailboxes are not "other people": kept unmasked.
+  const keep = [supportEmail, ...(own ? [own] : []), ...input.mailboxes.map((m) => m.email)]
   const lines: string[] = [
     'Hosther Mail — diagnostyka dla supportu',
     'Raport nie zawiera haseł ani treści wiadomości. Adresy innych osób są zamaskowane.',
@@ -114,6 +117,17 @@ export function buildReport(input: ReportInput, supportEmail: string): string {
       lines.push(
         `Domena obsługiwana przez Hosther: ${DOMAIN_STATUS[input.typedDomain ?? 'unavailable']}`
       )
+    }
+  }
+
+  if (input.mailboxes.length > 1) {
+    lines.push(`Skrzynki w programie (${input.mailboxes.length}):`)
+    for (const m of input.mailboxes) {
+      const notes = [
+        ...(m.active ? ['pokazana, raport dotyczy tej skrzynki'] : []),
+        ...(m.unread !== null ? [`nieprzeczytane: ${m.unread}`] : [])
+      ]
+      lines.push(`- ${m.email}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`)
     }
   }
 

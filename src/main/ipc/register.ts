@@ -217,7 +217,12 @@ export function registerSupportIpc(
   handle(IPC.supportContact, async (_e, raw) => {
     const typed = typedEmailSchema.safeParse(raw ?? null)
     const account = session.currentAccount
-    last = await collectReport(account, typed.success ? typed.data : null, resolver)
+    last = await collectReport(
+      account,
+      typed.success ? typed.data : null,
+      resolver,
+      session.accounts()
+    )
     if (!account) {
       return { ok: true, data: { mode: 'offline', reason: 'notLoggedIn', report: last.text } }
     }
@@ -240,7 +245,9 @@ export function registerSupportIpc(
   })
 
   handle(IPC.supportSaveReport, async (e) => {
-    const report = last ?? (last = await collectReport(session.currentAccount, null, resolver))
+    const report =
+      last ??
+      (last = await collectReport(session.currentAccount, null, resolver, session.accounts()))
     const win = BrowserWindow.fromWebContents(e.sender)
     const options = {
       title: 'Zapisz diagnostykę',

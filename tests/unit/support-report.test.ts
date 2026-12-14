@@ -30,6 +30,7 @@ function input(over: Partial<ReportInput> = {}): ReportInput {
     },
     typedEmail: null,
     typedDomain: null,
+    mailboxes: [],
     checks: [
       { name: 'Odbiór poczty (IMAP)', ok: true, detail: 'logowanie OK', ms: 320 },
       { name: 'Wysyłka poczty (SMTP)', ok: false, detail: 'SMTP_AUTH_FAILED', ms: 410 }
@@ -100,6 +101,34 @@ describe('buildReport', () => {
     expect(report).toContain('512 MB z 1.00 GB (50%)')
     expect(report).toContain('- podpis: tak, prosty')
     expect(report).toContain('send: RECIPIENT_REJECTED')
+  })
+
+  it('lists every mailbox in the program, unmasked, when there are several', () => {
+    const r = buildReport(
+      input({
+        mailboxes: [
+          { email: 'admin@hosther.pl', unread: 2, active: true },
+          { email: 'faktury@sklep-ani.pl', unread: 0, active: false },
+          { email: 'kontakt@sklep-ani.pl', unread: null, active: false }
+        ]
+      }),
+      SUPPORT
+    )
+    expect(r).toContain('Skrzynki w programie (3):')
+    expect(r).toContain(
+      '- admin@hosther.pl (pokazana, raport dotyczy tej skrzynki, nieprzeczytane: 2)'
+    )
+    expect(r).toContain('- faktury@sklep-ani.pl (nieprzeczytane: 0)')
+    expect(r).toContain('- kontakt@sklep-ani.pl\n')
+    expect(r).toContain('j***@f***.c***.pl')
+  })
+
+  it('leaves the mailbox list out with a single mailbox', () => {
+    const r = buildReport(
+      input({ mailboxes: [{ email: 'admin@hosther.pl', unread: null, active: true }] }),
+      SUPPORT
+    )
+    expect(r).not.toContain('Skrzynki w programie')
   })
 
   it('describes the login screen case: typed address and domain check', () => {

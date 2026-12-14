@@ -1,5 +1,10 @@
 # Status projektu
 
+## 2026-12-14 — Diagnostyka: lista wszystkich skrzynek
+
+- Raport „Napisz do supportu” przy kilku skrzynkach wypisuje wszystkie skrzynki w programie (bez maskowania — to adresy klientki), zaznacza pokazaną (sprawdzenie połączenia dotyczy tylko jej) i liczbę nieprzeczytanych, gdy jest znana. Przy jednej skrzynce raport bez zmian.
+- Testy jednostkowe: 327 (2 nowe). Do sprawdzenia przy okazji na żywo: z 2 skrzynkami kliknąć „Napisz do supportu” i zajrzeć do załączonego pliku.
+
 ## 2026-12-13 — M16: kilka skrzynek — **zamknięty** (wersja 0.7.0)
 
 ### Test na żywo (2026-12-13): lista kontrolna przeszła (potwierdzenie właściciela).
