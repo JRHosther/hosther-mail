@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-14 — M18: statystyki i ankieta — czeka na wgranie backendu i test na żywo (wersja 0.8.0)
+## 2026-12-14 — M18: statystyki i ankieta — **zamknięty** (wersja 0.8.0)
+
+- Backend wgrany na serwer 2026-12-14 (app.cjs + zmienna `STATS_PASSWORD`), strona `https://api.hosther.pl/statystyki` działa; właściciel sprawdził i zamknął M18. Do zrobienia po stronie właściciela: akapit RODO na stronę hosther.pl.
 
 - **Program:** po zalogowaniu jedno okno „Pomożesz nam ulepszać Hosther Mail?” (Tak, wysyłaj / Nie, dziękuję; Escape = zapytaj przy następnym uruchomieniu). Zmiana w Ustawieniach → Ogólne (zapisywana przyciskiem „Zapisz”). Za zgodą program liczy użycie funkcji (wysłane, odpowiedzi, przekazania, z załącznikiem, „Wyślij później”, szablony, wyszukiwanie, urlop, przekierowanie, zmiana hasła, sprzątanie, dokupienie miejsca, odłożone faktury, przypomnienia, „Pokaż obrazki”, kreator stopki, dodanie/przełączenie skrzynki, support) i kody błędów, w tygodniach. Zakończony tydzień wychodzi minutę po starcie albo co 6 godzin (i po wybudzeniu komputera); bez internetu czeka (najwyżej 8 tygodni). Plik `<userData>/usage-stats.json`. Wycofanie zgody kasuje niewysłane dane i zmienia identyfikator.
 - **Ankieta:** pierwszy raz po 30 dniach od pierwszego uruchomienia wersji 0.8.0, dopiero gdy pytanie o statystyki ma odpowiedź; pasek „Masz minutę?…” pojawia się minutę po otwarciu skrzynki (nigdy od razu). „Nie teraz” = za 30 dni, × albo wysłanie = za pół roku. Ocena 0–10, komentarz, pole „Możecie się ze mną skontaktować” (dołącza adres pokazanej skrzynki). Bez internetu odpowiedź czeka i idzie przy następnej wysyłce.
@@ -418,7 +420,7 @@ Kolejność:
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** (Gmail, Onet, WP): najmocniejszy argument sprzedażowy. Łamie zasadę „łączymy się tylko z Hosther” — wymaga świadomego wyjątku. Gmail wymaga „hasła do aplikacji”, Onet i WP — włączenia dostępu IMAP w ich ustawieniach. Do decyzji: przeprowadzka w programie czy na serwerze Hosther (program tylko z formularzem i podglądem postępu; działa też przy wyłączonym komputerze).
-6. **M18 — Statystyki i ankieta** — zrobione, czeka na wgranie backendu i test (patrz wyżej). Plan był: anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
+6. **M18 — Statystyki i ankieta** — **zamknięty** (patrz wyżej). Plan był: anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
 7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
 8. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.
 
