@@ -69,6 +69,7 @@ export const IPC = {
   evtRemindersDue: 'evt:reminders-due',
   mailLargest: 'mail:largest',
   composeStorageRequest: 'compose:storage-request',
+  composeMigrationRequest: 'compose:migration-request',
   noticesGet: 'notices:get',
   noticesDismiss: 'notices:dismiss',
   noticesOpenLink: 'notices:open-link',
@@ -513,7 +514,8 @@ export const STATS_FEATURES = [
   'signatureWizard',
   'addMailbox',
   'switchMailbox',
-  'support'
+  'support',
+  'migration'
 ] as const
 export type StatsFeature = (typeof STATS_FEATURES)[number]
 
@@ -572,6 +574,8 @@ export interface HostherApi {
     start(req: ComposeStartRequest): Promise<Result<ComposeInit>>
     /** "Dokup miejsce": a ready request to Hosther with the suggested extra space; the user decides to send */
     storageRequest(): Promise<Result<ComposeInit>>
+    /** M17: a ready request to Hosther to move old mail here; the user fills it in and sends */
+    migrationRequest(): Promise<Result<ComposeInit>>
     openDraft(ref: MessageRef): Promise<Result<ComposeInit>>
     /** "Od:": sends the message from another mailbox of the program */
     setFrom(composeId: string, email: string): Promise<Result<ComposeInit>>

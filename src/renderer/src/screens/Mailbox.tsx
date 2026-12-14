@@ -312,6 +312,16 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
     else if (!endsSession(res.code)) setComposeError(res.code)
   }
 
+  /** "Przenieś pocztę z innej skrzynki": a ready request to Hosther opens in the composer. */
+  async function requestMigration() {
+    setView('mail')
+    await leaveComposer()
+    setComposeError(undefined)
+    const res = await window.hosther.compose.migrationRequest()
+    if (res.ok) setCompose({ init: res.data, existing: false })
+    else if (!endsSession(res.code)) setComposeError(res.code)
+  }
+
   function spaceAction(action: SpaceAction) {
     if (action === 'cleanup') setShowCleanup(true)
     else void buyStorage()
@@ -809,6 +819,7 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
           onAddMailbox={() => void openAddMailbox()}
           onOpenMailbox={(section) => setShowSettings({ tab: 'mailbox', section })}
           onVacation={() => setShowVacation(true)}
+          onMigrate={() => void requestMigration()}
           onLogout={() => void logout()}
         />
         <SupportButton />

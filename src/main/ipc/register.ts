@@ -81,6 +81,7 @@ const FEATURE_BY_CHANNEL: Partial<Record<string, StatsFeature>> = {
   [IPC.mailboxChangePassword]: 'changePassword',
   [IPC.mailLargest]: 'cleanup',
   [IPC.composeStorageRequest]: 'buySpace',
+  [IPC.composeMigrationRequest]: 'migration',
   [IPC.remindersFollowUp]: 'replyReminder',
   [IPC.mailShowRemoteImages]: 'showImages',
   [IPC.authAddAccount]: 'addMailbox',
@@ -374,6 +375,7 @@ export function registerComposeIpc(
   cache: MessageCache
 ): void {
   handle(IPC.composeStorageRequest, () => compose.startStorageRequest())
+  handle(IPC.composeMigrationRequest, () => compose.startMigrationRequest())
   handle(IPC.settingsPreview, async (_e, raw) => {
     const p = previewSchema.safeParse(raw)
     if (!p.success) return { ok: false, code: 'UNKNOWN' }

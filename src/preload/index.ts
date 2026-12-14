@@ -46,6 +46,7 @@ const api: HostherApi = {
   compose: {
     start: (req) => ipcRenderer.invoke(IPC.composeStart, req),
     storageRequest: () => ipcRenderer.invoke(IPC.composeStorageRequest),
+    migrationRequest: () => ipcRenderer.invoke(IPC.composeMigrationRequest),
     openDraft: (ref) => ipcRenderer.invoke(IPC.composeOpenDraft, ref),
     setFrom: (composeId, email) => ipcRenderer.invoke(IPC.composeSetFrom, { composeId, email }),
     addFiles: (composeId) => ipcRenderer.invoke(IPC.composeAddFiles, composeId),

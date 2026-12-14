@@ -138,6 +138,7 @@ export const t = {
   mailboxExpired: (email: string) =>
     `Hasło do skrzynki ${email} przestało działać, więc wylogowaliśmy ją z programu.`,
   loginAgain: 'Zaloguj ponownie',
+  migrateMail: 'Przenieś pocztę z innej skrzynki',
   statsConsentTitle: 'Pomożesz nam ulepszać Hosther Mail?',
   statsConsentText:
     'Program może raz w tygodniu wysyłać do Hosther anonimowe statystyki. Dzięki nim wiemy, co poprawić.',

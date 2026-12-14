@@ -38,6 +38,7 @@ import { getSettings } from '../settings'
 import { getQuota } from '../mail/organize'
 import { quotaGrowth } from '../mail/quota-history'
 import { storageRequestText, suggestExtraGb } from '../mail/storage'
+import { migrationRequestText } from '../mail/migration'
 import * as backup from './draft-backup'
 import { buildMime, envelopeRecipients, newMessageId, type OutgoingMessage } from './mime'
 import {
@@ -224,6 +225,27 @@ export class ComposeService {
       html: text.html
     }
     logger.info('storage request prepared', { extraGb: extra, growthKnown: growth !== null })
+    return { ok: true, data: await this.toInit(session) }
+  }
+
+  /**
+   * "Przenieś pocztę z innej skrzynki" (M17): a ready request to Hosther with fields to fill
+   * in. Needs no server round trip. Only opened in the composer — the customer decides.
+   */
+  async startMigrationRequest(): Promise<Result<ComposeInit>> {
+    const account = this.mail.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const text = migrationRequestText(account.email)
+    const settings = await getSettings(account.email)
+    const session = this.newSession(account, 'new')
+    session.signatureHtml = settings.signatureHtml || null
+    session.fields = {
+      ...EMPTY_FIELDS,
+      to: [SUPPORT_EMAIL],
+      subject: text.subject,
+      html: text.html
+    }
+    logger.info('migration request prepared')
     return { ok: true, data: await this.toInit(session) }
   }
 

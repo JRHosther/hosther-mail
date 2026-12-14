@@ -14,6 +14,7 @@ interface Props {
   onOpenMailbox(section: MailboxSection): void
   /** "Jadę na urlop": the one-step automatic reply */
   onVacation(): void
+  onMigrate(): void
   onLogout(): void
 }
 
@@ -28,6 +29,7 @@ export function AccountMenu({
   onAddMailbox,
   onOpenMailbox,
   onVacation,
+  onMigrate,
   onLogout
 }: Props) {
   const several = accounts.length > 1
@@ -140,6 +142,9 @@ export function AccountMenu({
           </button>
           <button type="button" role="menuitem" onClick={() => pick(() => onOpenMailbox(null))}>
             {t.tabMailbox}
+          </button>
+          <button type="button" role="menuitem" onClick={() => pick(onMigrate)}>
+            {t.migrateMail}
           </button>
           <hr />
           <button type="button" role="menuitem" onClick={() => pick(onLogout)}>

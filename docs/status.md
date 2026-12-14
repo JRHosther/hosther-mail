@@ -1,5 +1,15 @@
 # Status projektu
 
+## 2026-12-14 — M17: przeniesienie starej poczty — czeka na test (wersja 0.9.0)
+
+- Menu pod adresem → „Przenieś pocztę z innej skrzynki”: otwiera gotowy mail do biuro@hosther.pl z polami do uzupełnienia (stara skrzynka: adres, firma, hasło; nowa: adres wpisany, hasło; uwagi) i wskazówką o haśle do aplikacji Gmaila i zmianie haseł po przeniesieniu. Samo przeniesienie — Hosther w Plesku.
+- Licznik „Prośba o przeniesienie starej poczty” w statystykach (etykieta na stronie statystyk po następnym wgraniu backendu, commit hosther-api 8614b25; do tego czasu widać klucz `migration`).
+- Testy: jednostkowe 341, e2e, scenariusze M11, M16, M17.
+
+### Lista kontrolna (M17)
+1. `npm run dev` → kliknij adres na górze → „Przenieś pocztę z innej skrzynki”: otwiera się mail do biuro@hosther.pl, temat „Przeniesienie poczty do skrzynki …”, adres nowej skrzynki wpisany, pozostałe pola puste.
+2. Nic nie wysyła się samo; „Odrzuć” zamyka bez wysyłki (szkic znika z Roboczych).
+
 ## 2026-12-14 — M18: statystyki i ankieta — **zamknięty** (wersja 0.8.0)
 
 - Backend wgrany na serwer 2026-12-14 (app.cjs + zmienna `STATS_PASSWORD`), strona `https://api.hosther.pl/statystyki` działa; właściciel sprawdził i zamknął M18. Do zrobienia po stronie właściciela: akapit RODO na stronę hosther.pl.
@@ -419,7 +429,7 @@ Kolejność:
 4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
-   - **M17 — Przeprowadzka starej poczty** (Gmail, Onet, WP): najmocniejszy argument sprzedażowy. Łamie zasadę „łączymy się tylko z Hosther” — wymaga świadomego wyjątku. Gmail wymaga „hasła do aplikacji”, Onet i WP — włączenia dostępu IMAP w ich ustawieniach. Do decyzji: przeprowadzka w programie czy na serwerze Hosther (program tylko z formularzem i podglądem postępu; działa też przy wyłączonym komputerze).
+   - **M17 — Przeprowadzka starej poczty** — zrobione (patrz wyżej): przeniesienie robi Hosther w Plesku na podstawie gotowego maila z programu.
 6. **M18 — Statystyki i ankieta** — **zamknięty** (patrz wyżej). Plan był: anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
 7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
 8. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.

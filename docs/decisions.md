@@ -2,6 +2,10 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-14 — M17: przeniesienie starej poczty
+- **Decyzja właściciela:** przeniesienie robi Hosther w panelu Pleska (import poczty), na podstawie maila od klientki do biuro@hosther.pl. Program nie łączy się z obcymi serwerami — zasada „tylko Hosther” bez wyjątku.
+- **W programie:** pozycja „Przenieś pocztę z innej skrzynki” w menu pod adresem otwiera gotowy mail do biuro@hosther.pl (jak „Dokup miejsce”): pola do uzupełnienia — stara skrzynka (adres, firma, hasło), nowa skrzynka (adres wpisany przez program, hasło), „Uwagi” (puste, bez podpowiedzi — decyzja właściciela). Na końcu wskazówka: przy Gmailu hasło do aplikacji; po przeniesieniu zmienić hasła do obu skrzynek (hasła zostają w mailu u Hosther i w Wysłanych/Roboczych klientki). Klientka sama decyduje, czy wysłać.
+
 ## 2026-12-14 — M18: statystyki i ankieta
 - **Decyzje właściciela:** (1) **zgoda na statystyki pytana raz** — jedno okno po pierwszym zalogowaniu (Tak / Nie), zmiana później w Ustawieniach; bez zgody nic nie wychodzi; (2) **zakres: podstawy + funkcje + błędy** — wersja programu i systemu, liczba skrzynek, liczniki użycia funkcji, kody błędów; nigdy treści maili, adresów, tematów, nazw folderów ani haseł; (3) **ankieta z adresem tylko za zgodą** — ocena 0–10 + komentarz, pole „Możecie się ze mną skontaktować w tej sprawie”; zaznaczone = dołączany adres pokazanej skrzynki; (4) **podgląd: prosta strona w api.hosther.pl** chroniona hasłem.
 - **Uzupełnienia (domyślne, do korekty przez właściciela):**
