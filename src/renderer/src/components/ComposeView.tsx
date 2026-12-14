@@ -692,7 +692,10 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
               onChange={(e) => {
                 const tpl = templates.find((x) => x.id === e.target.value)
                 const ed = liveEditor()
-                if (tpl && ed) ed.chain().focus().insertContent(tpl.html).run()
+                if (tpl && ed) {
+                  ed.chain().focus().insertContent(tpl.html).run()
+                  void window.hosther.stats.track('template')
+                }
               }}
             >
               <option value="">{t.insertTemplate}</option>

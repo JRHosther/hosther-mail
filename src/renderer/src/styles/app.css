@@ -2196,3 +2196,71 @@ button.danger {
   padding: 0;
   margin: 0;
 }
+
+/* ---- M18: statistics consent and the survey ---- */
+.modal.stats-consent,
+.modal.survey-dialog {
+  width: min(560px, 92vw);
+}
+.stats-list {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.stats-list li {
+  margin: 4px 0;
+}
+.survey-scale {
+  border: none;
+  padding: 0;
+  margin: 12px 0 16px;
+}
+.survey-scores {
+  display: flex;
+  gap: 4px;
+}
+.survey-scores label {
+  flex: 1;
+  position: relative;
+}
+.survey-scores input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.survey-scores span {
+  display: block;
+  text-align: center;
+  padding: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.survey-scores label:hover span {
+  background: var(--shadow-soft);
+}
+.survey-scores input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.survey-scores label.chosen span {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast, #fff);
+  font-weight: 600;
+}
+.survey-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.survey-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  margin-bottom: 8px;
+}

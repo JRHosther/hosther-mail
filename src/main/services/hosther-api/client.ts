@@ -120,6 +120,25 @@ export class HostherApiClient {
     }
   }
 
+  /**
+   * Statistics and survey answers: no retries here and no user-facing errors.
+   * 'rejected' = the backend refused the data for good (do not send it again).
+   */
+  async postData(path: string, payload: object): Promise<'ok' | 'rejected' | 'failed'> {
+    try {
+      const res = await this.fetchFn(`${this.base}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      })
+      if (res.status === 200) return 'ok'
+      return res.status === 400 || res.status === 413 ? 'rejected' : 'failed'
+    } catch {
+      return 'failed'
+    }
+  }
+
   changePassword(
     email: string,
     currentPassword: string,

@@ -59,6 +59,21 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
   const [signatureVersion, setSignatureVersion] = useState(0)
   const templateEditors = useRef(new Map<string, Editor>())
 
+  /** The statistics consent as saved, and as ticked in the dialog (saved with "Zapisz") */
+  const [savedConsent, setSavedConsent] = useState<boolean | null>(null)
+  const [statsConsent, setStatsConsent] = useState<boolean | null>(null)
+  useEffect(() => {
+    let live = true
+    void window.hosther.stats.state().then((res) => {
+      if (!live || !res.ok) return
+      setSavedConsent(res.data.consent)
+      setStatsConsent(res.data.consent)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+
   useEffect(() => {
     let live = true
     void window.hosther.settings.get().then((res) => {
@@ -142,6 +157,9 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
     }
     await window.hosther.settings.applyTextSize(res.data.textSize)
     await window.hosther.settings.applyTheme(res.data.theme)
+    if (statsConsent !== null && statsConsent !== savedConsent) {
+      await window.hosther.stats.setConsent(statsConsent)
+    }
     requestClose()
   }
 
@@ -262,6 +280,15 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
                     {t.sortInvoicesSetting}
                   </label>
                   <p className="muted hint">{t.sortInvoicesHint}</p>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={statsConsent === true}
+                      onChange={(e) => setStatsConsent(e.target.checked)}
+                    />
+                    {t.statsSetting}
+                  </label>
+                  <p className="muted hint">{t.statsSettingHint}</p>
                 </>
               )}
 
@@ -336,6 +363,7 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
                       onCancel={() => setWizard(null)}
                       onInsert={(html, fields) => {
                         setWizardFields(fields)
+                        void window.hosther.stats.track('signatureWizard')
                         setWizard(null)
                         update({ signatureMode: 'simple', signatureHtml: html })
                         setSignatureVersion((v) => v + 1)

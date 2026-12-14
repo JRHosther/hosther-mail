@@ -62,6 +62,7 @@ import { SCHEDULED_FOLDER } from './scheduled-sender'
 import { parseRemindDays, REMIND_HEADER } from './reminder-rules'
 import type { SentInfo } from './reply-reminders'
 import { noteError } from '../diagnostics/recent-errors'
+import { countFeature } from '../stats/usage'
 
 const SERVER_SYNC_INTERVAL_MS = 30_000
 /** base64 grows attachments by about a third; keep room for headers and body. */
@@ -443,6 +444,10 @@ export class ComposeService {
         throw new AppError(code)
       }
       logger.info('message sent', { recipients: envelopeRecipients(msg).length, size: raw.length })
+      countFeature('send')
+      if (s.mode === 'reply' || s.mode === 'replyAll') countFeature('reply')
+      if (s.mode === 'forward') countFeature('forward')
+      if (s.attachments.size > 0) countFeature('attachment')
       this.close(s)
 
       // The message is out. Everything below is best effort and must not report failure.

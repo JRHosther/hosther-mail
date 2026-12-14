@@ -10,8 +10,13 @@ import {
   registerNoticeIpc,
   registerMailboxIpc,
   registerReminderIpc,
+  registerStatsIpc,
   registerSupportIpc
 } from './ipc/register'
+import { arch, release } from 'node:os'
+import { onNoteError } from './services/diagnostics/recent-errors'
+import { UsageStats } from './services/stats/usage-stats'
+import { attachUsageCounter, countFeature } from './services/stats/usage'
 import { ReplyReminders } from './services/compose/reply-reminders'
 import { HostherNotices } from './services/notices/hosther-notices'
 import { InvoiceSorter } from './services/mail/invoice-sorter'
@@ -58,6 +63,7 @@ if (!app.requestSingleInstanceLock()) {
     (msg, data) => logger.warn(msg, data)
   )
   let sortInvoices = () => undefined as void
+  let usageStats: UsageStats | null = null
   let checkReplies = () => undefined as void
   // accountHost is only called once the app runs, after mailSession exists.
   const notices = new HostherNotices({
@@ -115,7 +121,10 @@ if (!app.requestSingleInstanceLock()) {
     registerMailboxIpc(mailSession, hostherApi)
     registerContactsIpc(contacts, mailSession)
     const invoices = new InvoiceSorter(mailSession, {
-      sorted: (count) => broadcast(IPC.evtInvoicesSorted, count),
+      sorted: (count) => {
+        countFeature('invoices', count)
+        broadcast(IPC.evtInvoicesSorted, count)
+      },
       found: (count) => broadcast(IPC.evtInvoicesFound, count)
     })
     sortInvoices = () => invoices.run()
@@ -140,6 +149,29 @@ if (!app.requestSingleInstanceLock()) {
     mailSession.reminderFor = (account, messageId) => reminders.dueFor(account, messageId)
     registerReminderIpc(reminders)
     registerNoticeIpc(notices)
+    const stats = new UsageStats({
+      dir: app.getPath('userData'),
+      post: (path, body) => hostherApi.postData(path, body),
+      now: () => new Date(),
+      app: {
+        version: app.getVersion(),
+        os: process.platform,
+        osVersion: release(),
+        arch: arch()
+      },
+      mailboxCount: () => mailSession.accountEmails.length,
+      log: (msg, data) => logger.warn(msg, data)
+    })
+    await stats.load()
+    usageStats = stats
+    attachUsageCounter((feature, n) => stats.count(feature, n))
+    onNoteError((code) => stats.error(code))
+    registerStatsIpc(stats, mailSession)
+    mailSession.onSessionStart(() => stats.used())
+    // Finished weeks go out shortly after start and every few hours while the app runs.
+    const flushStats = () => void stats.flush().catch((err) => logger.warn('statistics', err))
+    setTimeout(flushStats, 60_000)
+    setInterval(flushStats, 6 * 60 * 60_000)
     mailSession.onLoginTrouble = () => notices.loginTrouble()
     mailSession.onSessionStart(() => notices.sessionChanged())
     mailSession.onLogout(() => notices.sessionChanged())
@@ -177,6 +209,8 @@ if (!app.requestSingleInstanceLock()) {
       mailSession.wake()
       scheduled.tick()
       void notices.refresh()
+      stats.used()
+      flushStats()
     })
 
     app.on('activate', () => {
@@ -189,6 +223,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('before-quit', () => {
+    void usageStats?.save()
     void mailSession.shutdown()
   })
 }

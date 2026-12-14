@@ -1,5 +1,20 @@
 # Status projektu
 
+## 2026-12-14 — M18: statystyki i ankieta — czeka na wgranie backendu i test na żywo (wersja 0.8.0)
+
+- **Program:** po zalogowaniu jedno okno „Pomożesz nam ulepszać Hosther Mail?” (Tak, wysyłaj / Nie, dziękuję; Escape = zapytaj przy następnym uruchomieniu). Zmiana w Ustawieniach → Ogólne (zapisywana przyciskiem „Zapisz”). Za zgodą program liczy użycie funkcji (wysłane, odpowiedzi, przekazania, z załącznikiem, „Wyślij później”, szablony, wyszukiwanie, urlop, przekierowanie, zmiana hasła, sprzątanie, dokupienie miejsca, odłożone faktury, przypomnienia, „Pokaż obrazki”, kreator stopki, dodanie/przełączenie skrzynki, support) i kody błędów, w tygodniach. Zakończony tydzień wychodzi minutę po starcie albo co 6 godzin (i po wybudzeniu komputera); bez internetu czeka (najwyżej 8 tygodni). Plik `<userData>/usage-stats.json`. Wycofanie zgody kasuje niewysłane dane i zmienia identyfikator.
+- **Ankieta:** pierwszy raz po 30 dniach od pierwszego uruchomienia wersji 0.8.0, dopiero gdy pytanie o statystyki ma odpowiedź; pasek „Masz minutę?…” pojawia się minutę po otwarciu skrzynki (nigdy od razu). „Nie teraz” = za 30 dni, × albo wysłanie = za pół roku. Ocena 0–10, komentarz, pole „Możecie się ze mną skontaktować” (dołącza adres pokazanej skrzynki). Bez internetu odpowiedź czeka i idzie przy następnej wysyłce.
+- **Backend hosther-api** (commit c3d32dd, osobne repo): `POST /v1/stats`, `POST /v1/survey`, strona `https://api.hosther.pl/statystyki` (hasło w zmiennej `STATS_PASSWORD`; bez niej strona wyłączona). Dane w `hosther-api/data` (poza folderem publicznym), bez adresów IP; statystyki kasowane po 13 miesiącach. Instrukcja: hosther-api/docs/INSTALACJA.md.
+- **RODO:** akapit do polityki prywatności w [docs/prywatnosc-statystyki.md](prywatnosc-statystyki.md) — do sprawdzenia i wklejenia na stronę.
+- Testy: jednostkowe programu 339 (12 nowych), backendu 47 (13 nowych), e2e, scenariusze interfejsu M11–M18 w trybie produkcyjnym, M18 też w deweloperskim i ciemnym motywie. Program w testach automatycznych nie łączy się z backendem.
+
+### Lista kontrolna (M18)
+1. **Backend (właściciel):** w hosther-api `npm run build`, wgraj `dist/app.cjs` w miejsce starego, dodaj zmienną `STATS_PASSWORD` (min. 12 znaków), uruchom ponownie. `https://api.hosther.pl/v1/health` → `{"ok":true}`; `https://api.hosther.pl/statystyki` pyta o hasło i po nim pokazuje pustą stronę („Brak statystyk…”, „Nikt jeszcze nie odpowiedział”).
+2. Program (`npm run dev`, skrzynka deweloperska): po zalogowaniu okno o statystykach → „Tak, wysyłaj”. Po ponownym uruchomieniu okno już się nie pojawia.
+3. Ustawienia → Ogólne: pole statystyk zaznaczone; odznacz → „Anuluj” → otwórz ponownie: dalej zaznaczone.
+4. Ankieta bez czekania 30 dni: zamknij program, w pliku `%APPDATA%\Hosther Mail\usage-stats.json` (Notatnik) zmień datę przy `surveyAt` na wczorajszą, zapisz, uruchom. Po minucie pasek „Masz minutę?” → „Odpowiedz” → ocena, komentarz, zaznacz kontakt → „Wyślij” (zapis na backendzie — operacja zapisu). Na stronie statystyk odpowiedź z adresem skrzynki.
+5. Po najbliższym poniedziałku: uruchom program, odczekaj minutę → na stronie statystyk 1 komputer w poprzednim tygodniu, z wersją 0.8.0 i licznikami.
+
 ## 2026-12-14 — Diagnostyka: lista wszystkich skrzynek
 
 - Raport „Napisz do supportu” przy kilku skrzynkach wypisuje wszystkie skrzynki w programie (bez maskowania — to adresy klientki), zaznacza pokazaną (sprawdzenie połączenia dotyczy tylko jej) i liczbę nieprzeczytanych, gdy jest znana. Przy jednej skrzynce raport bez zmian.
@@ -403,7 +418,7 @@ Kolejność:
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** (Gmail, Onet, WP): najmocniejszy argument sprzedażowy. Łamie zasadę „łączymy się tylko z Hosther” — wymaga świadomego wyjątku. Gmail wymaga „hasła do aplikacji”, Onet i WP — włączenia dostępu IMAP w ich ustawieniach. Do decyzji: przeprowadzka w programie czy na serwerze Hosther (program tylko z formularzem i podglądem postępu; działa też przy wyłączonym komputerze).
-6. **M18 — Statystyki i ankieta** (na końcu): anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
+6. **M18 — Statystyki i ankieta** — zrobione, czeka na wgranie backendu i test (patrz wyżej). Plan był: anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
 7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
 8. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.
 

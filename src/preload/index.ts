@@ -130,6 +130,14 @@ const api: HostherApi = {
     dismiss: (id) => ipcRenderer.invoke(IPC.noticesDismiss, id),
     openLink: (id) => ipcRenderer.invoke(IPC.noticesOpenLink, id),
     onChange: (cb) => subscribe<HostherStatus>(IPC.evtNotices, cb)
+  },
+  stats: {
+    state: () => ipcRenderer.invoke(IPC.statsState),
+    setConsent: (yes) => ipcRenderer.invoke(IPC.statsSetConsent, yes),
+    track: (feature) => ipcRenderer.invoke(IPC.statsTrack, feature),
+    surveyLater: () => ipcRenderer.invoke(IPC.surveyLater),
+    surveyClose: () => ipcRenderer.invoke(IPC.surveyClose),
+    surveyAnswer: (input) => ipcRenderer.invoke(IPC.surveyAnswer, input)
   }
 }
 

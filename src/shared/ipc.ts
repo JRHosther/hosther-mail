@@ -73,6 +73,12 @@ export const IPC = {
   noticesDismiss: 'notices:dismiss',
   noticesOpenLink: 'notices:open-link',
   evtNotices: 'evt:notices',
+  statsState: 'stats:state',
+  statsSetConsent: 'stats:set-consent',
+  statsTrack: 'stats:track',
+  surveyLater: 'survey:later',
+  surveyClose: 'survey:close',
+  surveyAnswer: 'survey:answer',
   // main → renderer events
   evtInvoicesSorted: 'evt:invoices-sorted',
   evtInvoicesFound: 'evt:invoices-found',
@@ -487,6 +493,49 @@ export interface ScheduleRequest {
   sendAt: string
 }
 
+/** Feature counters of the weekly statistics (keys known to the backend's page). */
+export const STATS_FEATURES = [
+  'send',
+  'reply',
+  'forward',
+  'attachment',
+  'sendLater',
+  'template',
+  'search',
+  'vacation',
+  'forwarding',
+  'changePassword',
+  'cleanup',
+  'buySpace',
+  'invoices',
+  'replyReminder',
+  'showImages',
+  'signatureWizard',
+  'addMailbox',
+  'switchMailbox',
+  'support'
+] as const
+export type StatsFeature = (typeof STATS_FEATURES)[number]
+
+/** Counters the window reports itself (the rest are counted in the main process). */
+export const RENDERER_FEATURES = ['template', 'signatureWizard'] as const
+export type RendererFeature = (typeof RENDERER_FEATURES)[number]
+
+export interface StatsState {
+  /** null: the consent question was not answered yet */
+  consent: boolean | null
+  /** Time to offer the survey */
+  surveyDue: boolean
+}
+
+export interface SurveyInput {
+  /** 0–10 */
+  score: number
+  comment: string
+  /** "Możecie się ze mną skontaktować": attach the shown mailbox's address */
+  contact: boolean
+}
+
 export interface HostherApi {
   auth: {
     login(req: LoginRequest): Promise<Result<SessionInfo>>
@@ -625,5 +674,13 @@ export interface HostherApi {
     /** Opens the notice's page on hosther.pl in the browser */
     openLink(id: string): Promise<Result<null>>
     onChange(cb: (status: HostherStatus) => void): () => void
+  }
+  stats: {
+    state(): Promise<Result<StatsState>>
+    setConsent(yes: boolean): Promise<Result<StatsState>>
+    track(feature: RendererFeature): Promise<Result<null>>
+    surveyLater(): Promise<Result<StatsState>>
+    surveyClose(): Promise<Result<StatsState>>
+    surveyAnswer(input: SurveyInput): Promise<Result<StatsState>>
   }
 }

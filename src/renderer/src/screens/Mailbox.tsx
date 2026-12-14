@@ -16,7 +16,8 @@ import type {
   MessageSummary,
   Quota,
   RecoveredDraft,
-  SpecialFolder
+  SpecialFolder,
+  StatsState
 } from '@shared/ipc'
 import { ComposeView, type ComposeHandle, type ComposeOutcome } from '../components/ComposeView'
 import { ConfirmDialog, type ConfirmAnswer, type ConfirmRequest } from '../components/ConfirmDialog'
@@ -33,6 +34,7 @@ import { ContactsView } from './ContactsView'
 import { SupportButton } from '../components/SupportButton'
 import { HostherNoticeBars, useHostherStatus } from '../components/HostherNotices'
 import { CleanupDialog } from '../components/CleanupDialog'
+import { StatsConsentDialog, SurveyBanner, SurveyDialog } from '../components/StatsDialogs'
 import type { SpaceAction } from '../components/FolderList'
 import { errorMessages, suggestsSupport, t } from '../i18n/pl'
 import { registerSupportComposer } from '../support'
@@ -75,6 +77,9 @@ function normalizeSearch(text: string): string {
   const q = text.replace(/\s+/g, ' ').trim()
   return q.length >= 2 ? q : ''
 }
+
+/** The survey invitation shows up this long after the mailbox opens. */
+const SURVEY_DELAY_MS = 60_000
 
 export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
   const accounts = useAccounts()
@@ -240,6 +245,41 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
       live = false
     }
   }, [])
+
+  // M18: the statistics question (once) and, much later, the survey invitation.
+  const [stats, setStats] = useState<StatsState | null>(null)
+  const [consentLater, setConsentLater] = useState(false)
+  const [surveyReady, setSurveyReady] = useState(false)
+  const [showSurvey, setShowSurvey] = useState(false)
+  useEffect(() => {
+    let live = true
+    void window.hosther.stats.state().then((res) => {
+      if (live && res.ok) setStats(res.data)
+    })
+    // The invitation never greets the user at start: it waits a while.
+    const timer = setTimeout(() => setSurveyReady(true), SURVEY_DELAY_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [])
+
+  async function answerConsent(yes: boolean | null) {
+    if (yes === null) {
+      setConsentLater(true)
+      return
+    }
+    const res = await window.hosther.stats.setConsent(yes)
+    if (res.ok) setStats(res.data)
+  }
+
+  async function surveyStep(step: 'later' | 'close') {
+    setShowSurvey(false)
+    const res = await (step === 'later'
+      ? window.hosther.stats.surveyLater()
+      : window.hosther.stats.surveyClose())
+    if (res.ok) setStats(res.data)
+  }
 
   useEffect(() => {
     if (!toast) return
@@ -779,6 +819,14 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
 
       <HostherNoticeBars status={hostherStatus} onChange={setHostherStatus} />
 
+      {stats?.surveyDue && stats.consent !== null && surveyReady && (
+        <SurveyBanner
+          onOpen={() => setShowSurvey(true)}
+          onLater={() => void surveyStep('later')}
+          onClose={() => void surveyStep('close')}
+        />
+      )}
+
       {expiredMailbox && (
         <div className="notice-banner notice-outage mailbox-expired" role="alert">
           <span className="notice-text">{t.mailboxExpired(expiredMailbox)}</span>
@@ -1068,6 +1116,24 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
           }}
           onToast={setToast}
           endsSession={endsSession}
+        />
+      )}
+
+      {stats?.consent === null && !consentLater && (
+        <StatsConsentDialog onAnswer={(yes) => void answerConsent(yes)} />
+      )}
+
+      {showSurvey && (
+        <SurveyDialog
+          email={email}
+          onLater={() => void surveyStep('later')}
+          onCancel={() => setShowSurvey(false)}
+          onSend={async (input) => {
+            const res = await window.hosther.stats.surveyAnswer(input)
+            setShowSurvey(false)
+            if (res.ok) setStats(res.data)
+            setToast(t.surveyThanks)
+          }}
         />
       )}
 

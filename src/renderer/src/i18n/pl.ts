@@ -138,6 +138,33 @@ export const t = {
   mailboxExpired: (email: string) =>
     `Hasło do skrzynki ${email} przestało działać, więc wylogowaliśmy ją z programu.`,
   loginAgain: 'Zaloguj ponownie',
+  statsConsentTitle: 'Pomożesz nam ulepszać Hosther Mail?',
+  statsConsentText:
+    'Program może raz w tygodniu wysyłać do Hosther anonimowe statystyki. Dzięki nim wiemy, co poprawić.',
+  statsConsentSent:
+    'Wysyłamy: wersję programu i Windowsa, liczbę skrzynek oraz to, jak często używasz poszczególnych funkcji i jakie błędy się pojawiły — same liczby.',
+  statsConsentNever: 'Nigdy nie wysyłamy treści wiadomości, adresów e-mail, tematów ani haseł.',
+  statsConsentPrivacy:
+    'Statystyki przechowujemy 13 miesięcy. Zdanie możesz zmienić w każdej chwili w Ustawieniach.',
+  statsConsentYes: 'Tak, wysyłaj',
+  statsConsentNo: 'Nie, dziękuję',
+  statsSetting: 'Wysyłaj do Hosther anonimowe statystyki (raz w tygodniu)',
+  statsSettingHint:
+    'Same liczby: wersja programu i systemu, użycie funkcji, błędy. Nigdy treść wiadomości, adresy ani hasła.',
+  surveyInvite: 'Masz minutę? Powiedz nam, jak Ci się pracuje z programem.',
+  surveyOpen: 'Odpowiedz',
+  surveyLater: 'Nie teraz',
+  surveyNever: 'Nie pytaj teraz (zapytamy za pół roku)',
+  surveyQuestion: 'Jak chętnie poleciłabyś lub poleciłbyś Hosther Mail znajomym?',
+  surveyLow: '0 — wcale',
+  surveyHigh: '10 — bardzo chętnie',
+  surveyComment: 'Co możemy zrobić lepiej? (nieobowiązkowe)',
+  surveyContact: (email: string) =>
+    `Możecie się ze mną skontaktować w tej sprawie (dołączymy adres ${email})`,
+  surveyPrivacy: 'Odpowiedź trafia do Hosther. Bez zaznaczenia powyżej jest anonimowa.',
+  surveySend: 'Wyślij',
+  surveySending: 'Wysyłam…',
+  surveyThanks: 'Dziękujemy za odpowiedź!',
   vacationMenu: 'Jadę na urlop…',
   vacationDialogTitle: 'Jadę na urlop',
   vacationPreview: 'Taką odpowiedź dostanie każdy, kto napisze do Ciebie w tym czasie:',

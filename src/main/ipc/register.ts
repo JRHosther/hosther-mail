@@ -3,7 +3,18 @@ import { join } from 'node:path'
 import type { ImapFlow } from 'imapflow'
 import { z } from 'zod'
 import type { Result } from '@shared/errors'
-import { IPC, MAX_AUTOREPLY, MAX_FORWARDS, REMIND_CHOICES, SUPPORT_EMAIL } from '@shared/ipc'
+import {
+  IPC,
+  MAX_AUTOREPLY,
+  MAX_FORWARDS,
+  REMIND_CHOICES,
+  RENDERER_FEATURES,
+  SUPPORT_EMAIL,
+  type StatsFeature,
+  type StatsState
+} from '@shared/ipc'
+import { countFeature } from '../services/stats/usage'
+import type { UsageStats } from '../services/stats/usage-stats'
 import { collectReport, type CollectedReport } from '../services/diagnostics/collect'
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
@@ -62,14 +73,32 @@ const saveSchema = refSchema.extend({ attachmentId: z.number().int().min(0).max(
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => Promise<Result<unknown>>
 
+/** Features counted in the weekly statistics when their handler succeeds. */
+const FEATURE_BY_CHANNEL: Partial<Record<string, StatsFeature>> = {
+  [IPC.composeSchedule]: 'sendLater',
+  [IPC.mailboxSetAutoreply]: 'vacation',
+  [IPC.mailboxSetForwarding]: 'forwarding',
+  [IPC.mailboxChangePassword]: 'changePassword',
+  [IPC.mailLargest]: 'cleanup',
+  [IPC.composeStorageRequest]: 'buySpace',
+  [IPC.remindersFollowUp]: 'replyReminder',
+  [IPC.mailShowRemoteImages]: 'showImages',
+  [IPC.authAddAccount]: 'addMailbox',
+  [IPC.authSwitchAccount]: 'switchMailbox',
+  [IPC.supportContact]: 'support'
+}
+
 function handle(channel: string, fn: Handler): void {
+  const feature = FEATURE_BY_CHANNEL[channel]
   ipcMain.handle(channel, async (event, ...args) => {
     if (!isTrustedRendererUrl(event.senderFrame?.url ?? '')) {
       logger.error('IPC from untrusted frame rejected', { channel })
       return { ok: false, code: 'UNKNOWN' }
     }
     try {
-      return await fn(event, ...args)
+      const result = await fn(event, ...args)
+      if (feature && (result as { ok?: unknown } | undefined)?.ok === true) countFeature(feature)
+      return result
     } catch (err) {
       logger.error('IPC handler crashed', { channel }, err)
       return { ok: false, code: 'UNKNOWN' }
@@ -106,6 +135,7 @@ export function registerIpc(session: MailSession): void {
     if (query === undefined) return session.listMessages(folder, beforeUid)
     const phrase = normalizeQuery(query)
     if (!phrase) return { ok: true, data: { folder, messages: [], hasMore: false, query } }
+    if (beforeUid === undefined) countFeature('search')
     return session.listMessages(folder, beforeUid, phrase)
   })
 
@@ -789,5 +819,46 @@ export function registerNoticeIpc(notices: HostherNotices): void {
     if (!link) return { ok: false, code: 'UNKNOWN' }
     await shell.openExternal(link)
     return { ok: true, data: null }
+  })
+}
+
+// ---- statistics and survey (M18) ----------------------------------------------------
+
+const surveySchema = z.object({
+  score: z.number().int().min(0).max(10),
+  comment: z.string().max(5000),
+  contact: z.boolean()
+})
+
+export function registerStatsIpc(stats: UsageStats, session: MailSession): void {
+  const state = (): { ok: true; data: StatsState } => ({
+    ok: true,
+    data: { consent: stats.consent, surveyDue: stats.surveyDue }
+  })
+  handle(IPC.statsState, async () => state())
+  handle(IPC.statsSetConsent, async (_e, raw) => {
+    if (typeof raw !== 'boolean') return { ok: false, code: 'UNKNOWN' }
+    await stats.setConsent(raw)
+    logger.info('statistics consent', { yes: raw })
+    return state()
+  })
+  handle(IPC.statsTrack, async (_e, raw) => {
+    const p = z.enum(RENDERER_FEATURES).safeParse(raw)
+    if (p.success) countFeature(p.data)
+    return { ok: true, data: null }
+  })
+  handle(IPC.surveyLater, async () => {
+    await stats.surveyLater()
+    return state()
+  })
+  handle(IPC.surveyClose, async () => {
+    await stats.surveyClose()
+    return state()
+  })
+  handle(IPC.surveyAnswer, async (_e, raw) => {
+    const p = surveySchema.safeParse(raw)
+    if (!p.success) return { ok: false, code: 'UNKNOWN' }
+    await stats.surveyAnswer(p.data, session.currentAccount?.email ?? null)
+    return state()
   })
 }
