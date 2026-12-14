@@ -2,6 +2,11 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-14 — M10: „Nie pamiętam hasła” (projekt zatwierdzony)
+- **Decyzje właściciela:** (1) **adres zapasowy ustawiany wcześniej** — po zalogowaniu w „Moja skrzynka”, potwierdzany kodem wysłanym na ten adres; na ekranie logowania program tylko pokazuje go zamaskowany („wyślemy kod na j\*\*\*@gmail.com”), nigdy nie pyta o adres w chwili resetu (inaczej każdy znający adres skrzynki przejąłby ją). Bez adresu zapasowego — przycisk „Napisz do Hosther” i ręczna zmiana w Plesku; (2) **hasło zmienia się dopiero po wpisaniu kodu** — samo kliknięcie „Nie pamiętam hasła” niczego nie zmienia (nikt nie odetnie cudzej skrzynki); (3) **6-cyfrowy kod (15 min) zamiast hasła w mailu** — po wpisaniu kodu w programie od razu własne nowe hasło, bez hasła tymczasowego; (4) **zabezpieczenia:** limit prób, ta sama odpowiedź bez względu na to, czy adres istnieje / ma adres zapasowy, powiadomienie o zmianie hasła na skrzynkę i adres zapasowy, przypomnienie o wpisaniu nowego hasła w telefonie.
+- **Wysyłka maili:** z `admin@hosther.pl` (decyzja właściciela). Dane do wysyłki tylko w zmiennych środowiskowych backendu na serwerze (wpisuje właściciel), nigdy w repozytorium ani w programie.
+- **Do ustalenia przy budowie:** czy adres zapasowy może być spoza firmy (np. prywatny Gmail) — domyślnie tak, byle nie ten sam adres co skrzynka.
+
 ## 2026-12-14 — M17: przeniesienie starej poczty
 - **Decyzja właściciela:** przeniesienie robi Hosther w panelu Pleska (import poczty), na podstawie maila od klientki do biuro@hosther.pl. Program nie łączy się z obcymi serwerami — zasada „tylko Hosther” bez wyjątku.
 - **W programie:** pozycja „Przenieś pocztę z innej skrzynki” w menu pod adresem otwiera gotowy mail do biuro@hosther.pl (jak „Dokup miejsce”): pola do uzupełnienia — stara skrzynka (adres, firma, hasło), nowa skrzynka (adres wpisany przez program, hasło), „Uwagi” (puste, bez podpowiedzi — decyzja właściciela). Podpowiedź przy firmie: tylko firmy hostingowe (home.pl, LH.pl, cyber_Folks); bez dodatkowych wskazówek w mailu (decyzje właściciela). Klientka sama decyduje, czy wysłać.
