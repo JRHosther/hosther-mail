@@ -19,6 +19,8 @@ import { collectReport, type CollectedReport } from '../services/diagnostics/col
 import { REPORT_FILENAME } from '../services/diagnostics/report'
 import type { ServerResolver } from '../services/server-resolver'
 import type { HostherApiClient } from '../services/hosther-api/client'
+import type { RecoveryHints } from '../services/auth/recovery-hints'
+import { normalizeCode } from '@shared/reset-code'
 import { applyTheme } from '../services/app-prefs'
 import { logger } from '../services/diagnostics/logger'
 import { SUPPORT_SUBJECT, type ComposeService } from '../services/compose/compose-service'
@@ -82,6 +84,8 @@ const FEATURE_BY_CHANNEL: Partial<Record<string, StatsFeature>> = {
   [IPC.mailLargest]: 'cleanup',
   [IPC.composeStorageRequest]: 'buySpace',
   [IPC.composeMigrationRequest]: 'migration',
+  [IPC.mailboxRecoveryConfirm]: 'recoveryAddress',
+  [IPC.authResetFinish]: 'passwordReset',
   [IPC.remindersFollowUp]: 'replyReminder',
   [IPC.mailShowRemoteImages]: 'showImages',
   [IPC.authAddAccount]: 'addMailbox',
@@ -166,7 +170,11 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(1).max(128)
 })
 
-export function registerMailboxIpc(session: MailSession, api: HostherApiClient): void {
+export function registerMailboxIpc(
+  session: MailSession,
+  api: HostherApiClient,
+  hints: RecoveryHints
+): void {
   handle(IPC.mailboxChangePassword, async (_e, raw) => {
     const parsed = changePasswordSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'PASSWORD_TOO_WEAK' }
@@ -181,7 +189,10 @@ export function registerMailboxIpc(session: MailSession, api: HostherApiClient):
   handle(IPC.mailboxGetSettings, async () => {
     const account = session.currentAccount
     if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
-    return api.getSettings(account.email, account.password)
+    const res = await api.getSettings(account.email, account.password)
+    // Keeps the masked hint for "Nie pamiętam hasła" in step with the server.
+    if (res.ok) await hints.set(account.email, res.data.recovery).catch(() => undefined)
+    return res
   })
 
   handle(IPC.mailboxSetAutoreply, async (_e, raw) => {
@@ -210,7 +221,79 @@ export function registerMailboxIpc(session: MailSession, api: HostherApiClient):
     }
     return api.setForwarding(account.email, account.password, addresses)
   })
+
+  // ---- "Nie pamiętam hasła" (M10) ----
+
+  handle(IPC.mailboxRecoveryStart, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = recoveryStartSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_EMAIL' }
+    // Typed again on purpose, like forwarding: this address can take over the mailbox.
+    if (!sameSecret(parsed.data.password, account.password)) {
+      return { ok: false, code: 'CURRENT_PASSWORD_WRONG' }
+    }
+    if (parsed.data.address === account.email.toLowerCase()) {
+      return { ok: false, code: 'RECOVERY_SAME_AS_MAILBOX' }
+    }
+    return api.recoveryStart(account.email, account.password, parsed.data.address)
+  })
+
+  handle(IPC.mailboxRecoveryConfirm, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const code = normalizeCode(raw)
+    if (!code) return { ok: false, code: 'RESET_CODE_WRONG' }
+    const res = await api.recoveryConfirm(account.email, account.password, code)
+    if (!res.ok) return res
+    await hints.set(account.email, res.data).catch(() => undefined)
+    return { ok: true, data: { recovery: res.data } }
+  })
+
+  handle(IPC.mailboxRecoveryRemove, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = z.object({ password: z.string().min(1).max(1024) }).safeParse(raw)
+    if (!parsed.success || !sameSecret(parsed.data.password, account.password)) {
+      return { ok: false, code: 'CURRENT_PASSWORD_WRONG' }
+    }
+    const res = await api.recoveryRemove(account.email, account.password)
+    if (res.ok) await hints.set(account.email, null).catch(() => undefined)
+    return res
+  })
+
+  handle(IPC.authResetStart, async (_e, raw) => {
+    const parsed = emailOnlySchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_EMAIL' }
+    const res = await api.resetStart(parsed.data)
+    if (!res.ok) return res
+    return { ok: true, data: { hint: await hints.get(parsed.data).catch(() => null) } }
+  })
+
+  handle(IPC.authResetFinish, async (_e, raw) => {
+    const parsed = resetFinishSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'INVALID_EMAIL' }
+    const code = normalizeCode(parsed.data.code)
+    if (!code) return { ok: false, code: 'RESET_CODE_WRONG' }
+    const res = await api.resetFinish(parsed.data.email, code, parsed.data.newPassword)
+    if (!res.ok) return res
+    // Straight in with the new password: no second form to fill.
+    return session.login(parsed.data.email, parsed.data.newPassword)
+  })
 }
+
+const emailOnlySchema = z.string().trim().toLowerCase().max(254).pipe(z.email())
+
+const recoveryStartSchema = z.object({
+  address: emailOnlySchema,
+  password: z.string().min(1).max(1024)
+})
+
+const resetFinishSchema = z.object({
+  email: emailOnlySchema,
+  code: z.string().max(20),
+  newPassword: z.string().min(1).max(128)
+})
 
 const autoreplySchema = z.object({
   enabled: z.boolean(),

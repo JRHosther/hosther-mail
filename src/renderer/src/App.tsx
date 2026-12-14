@@ -8,7 +8,7 @@ import { SupportHost } from './components/SupportHost'
 type View =
   | { name: 'starting' }
   | { name: 'login'; notice?: ErrorCode }
-  | { name: 'inbox'; email: string; expired?: string }
+  | { name: 'inbox'; email: string; expired?: string; welcome?: string }
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'starting' })
@@ -27,13 +27,17 @@ export function App() {
       {view.name === 'starting' ? (
         <div className="center muted">{t.starting}</div>
       ) : view.name === 'login' ? (
-        <Login notice={view.notice} onLoggedIn={(email) => setView({ name: 'inbox', email })} />
+        <Login
+          notice={view.notice}
+          onLoggedIn={(email, welcome) => setView({ name: 'inbox', email, welcome })}
+        />
       ) : (
         // A different mailbox is a fresh screen: nothing of the previous one stays.
         <Mailbox
           key={view.email}
           email={view.email}
           expired={view.expired}
+          welcome={view.welcome}
           onLoggedOut={handlers.loggedOut}
           onSwitched={handlers.switched}
         />

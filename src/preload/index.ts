@@ -25,7 +25,9 @@ const api: HostherApi = {
     accounts: () => ipcRenderer.invoke(IPC.authAccounts),
     addAccount: (req) => ipcRenderer.invoke(IPC.authAddAccount, req),
     switchAccount: (email) => ipcRenderer.invoke(IPC.authSwitchAccount, email),
-    onAccounts: (cb) => subscribe<AccountSummary[]>(IPC.evtAccounts, cb)
+    onAccounts: (cb) => subscribe<AccountSummary[]>(IPC.evtAccounts, cb),
+    resetStart: (email) => ipcRenderer.invoke(IPC.authResetStart, email),
+    resetFinish: (req) => ipcRenderer.invoke(IPC.authResetFinish, req)
   },
   mail: {
     listFolders: () => ipcRenderer.invoke(IPC.mailListFolders),
@@ -119,7 +121,11 @@ const api: HostherApi = {
     getSettings: () => ipcRenderer.invoke(IPC.mailboxGetSettings),
     setAutoreply: (autoreply) => ipcRenderer.invoke(IPC.mailboxSetAutoreply, autoreply),
     setForwarding: (addresses, password) =>
-      ipcRenderer.invoke(IPC.mailboxSetForwarding, { addresses, password })
+      ipcRenderer.invoke(IPC.mailboxSetForwarding, { addresses, password }),
+    recoveryStart: (address, password) =>
+      ipcRenderer.invoke(IPC.mailboxRecoveryStart, { address, password }),
+    recoveryConfirm: (code) => ipcRenderer.invoke(IPC.mailboxRecoveryConfirm, code),
+    recoveryRemove: (password) => ipcRenderer.invoke(IPC.mailboxRecoveryRemove, { password })
   },
   support: {
     contact: (typedEmail) => ipcRenderer.invoke(IPC.supportContact, typedEmail ?? null),

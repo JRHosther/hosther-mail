@@ -1,5 +1,20 @@
 # Status projektu
 
+## 2026-12-14 — M10: „Nie pamiętam hasła” — czeka na wdrożenie i test (wersja 0.10.0)
+
+- **Moja skrzynka → Adres zapasowy:** adres + hasło do poczty → „Wyślij kod na ten adres” → kod z tamtej skrzynki → „Potwierdź”. Potem „Zmień adres” / „Usuń adres” (z hasłem). Skrzynka dostaje powiadomienie o dodaniu adresu.
+- **Ekran logowania → „Nie pamiętam hasła”:** adres skrzynki → „Wyślij kod” → kod + nowe hasło dwa razy → „Zmień hasło i zaloguj się” (program od razu loguje i przypomina o telefonie). Hasło zmienia się dopiero po wpisaniu kodu; skrzynka i adres zapasowy dostają powiadomienie. Bez adresu zapasowego — „Napisz do supportu Hosther”.
+- **Backend hosther-api** (commit 66d60c4): `/v1/recovery/start|confirm|remove`, `/v1/reset/start|finish`, wysyłka z `admin@hosther.pl` (zmienna `MAIL_PASSWORD`), dane w `hosther-api/data/recovery.json`. Instrukcja: hosther-api/docs/INSTALACJA.md.
+- Liczniki w statystykach: „Ustawienie adresu zapasowego”, „Zmiana zapomnianego hasła kodem”.
+- Testy: jednostkowe programu 349 (+ 9), backendu 60 (+ 13), e2e, scenariusz interfejsu M10 (produkcyjny i deweloperski) oraz M11, M14, M16–M18.
+- **Do zrobienia po stronie właściciela:** polityka prywatności nie wspomina jeszcze o adresie zapasowym (to dane osobowe) — do dopisania przy następnej zmianie polityki.
+
+### Lista kontrolna (M10)
+1. **Backend (właściciel):** wgraj nowy `dist/app.cjs` z hosther-api (Menedżer plików → `hosther-api` → zastąp `app.cjs`), w Node.js → Niestandardowe zmienne środowiskowe dodaj `MAIL_PASSWORD` = hasło skrzynki admin@hosther.pl, uruchom ponownie. `https://api.hosther.pl/v1/health` → `{"ok":true}`.
+2. Program (`npm run dev`, skrzynka `test-aplikacji@hosther.pl` — operacja zapisu): Ustawienia → Moja skrzynka → Adres zapasowy → wpisz swój prywatny adres i hasło → kod przychodzi z admin@hosther.pl → „Potwierdź” → „Kod do zmiany hasła wyślemy na: …”. Na test-aplikacji przychodzi powiadomienie „Dodano adres zapasowy”.
+3. Wyloguj się → „Nie pamiętam hasła” → „Wyślij kod” → „Wysłaliśmy kod na x\*\*\*@…” → kod + nowe hasło → program loguje się nowym hasłem. Na test-aplikacji i na adres zapasowy przychodzi „Hasło do skrzynki … zostało zmienione”.
+4. Zły kod: komunikat „Ten kod jest nieprawidłowy…”; hasło się nie zmienia.
+
 ## 2026-12-14 — Polityka prywatności z punktem o Hosther Mail, etykieta na stronie statystyk
 
 - Backend (hosther-api 8614b25) wgrany i zrestartowany: licznik `migration` ma etykietę „Prośba o przeniesienie starej poczty”.
@@ -439,7 +454,7 @@ Kolejność:
    - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** — zrobione (patrz wyżej): przeniesienie robi Hosther w Plesku na podstawie gotowego maila z programu.
 6. **M18 — Statystyki i ankieta** — **zamknięty** (patrz wyżej). Plan był: anonimowe statystyki (liczba użytkowników, system, błędy — bez treści maili i adresów) oraz ankieta najwyżej raz na pół roku z „Nie teraz”, pytanie neutralne płciowo (np. „Jak chętnie poleciłabyś lub poleciłbyś nas znajomym?”). Wymaga miejsca na dane w backendzie Hosther i wzmianki w polityce prywatności (RODO).
-7. Później: M10 „Nie pamiętam hasła”, duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
+7. Później: duże pliki przez link (wymaga decyzji: limity, czas przechowywania, RODO/regulamin, skanowanie antywirusem).
 8. **Na samym końcu (decyzja właściciela):** podpis kodu + automatyczne aktualizacje. Do tego czasu każdą nową wersję instaluje się u klientek ręcznie.
 
 Lista pomysłów właściciela (2026-12-11) rozpisana na M14–M18; „zgłoszenie z diagnozą” już działa od M8 (przycisk „Napisz do supportu Hosther”).

@@ -103,6 +103,11 @@ export function MailboxPanel({ focusSection = null, onDirtyChange, onSpace }: Pr
             onSaved={setSettings}
             onDirty={setFwdDirty}
           />
+          <RecoverySection
+            saved={settings.recovery}
+            ownEmail={email}
+            onSaved={(recovery) => setSettings({ ...settings, recovery })}
+          />
         </>
       )}
 
@@ -391,6 +396,207 @@ function ForwardingSection({
         {busy ? t.saving : t.forwardSave}
       </button>
     </form>
+  )
+}
+
+// ---- recovery address (M10) -----------------------------------------------------------
+
+type RecoveryMode = 'idle' | 'edit' | 'code' | 'remove'
+
+function RecoverySection({
+  saved,
+  ownEmail,
+  onSaved
+}: {
+  saved: string | null
+  ownEmail: string
+  onSaved(recovery: string | null): void
+}) {
+  const [mode, setMode] = useState<RecoveryMode>(saved ? 'idle' : 'edit')
+  const [address, setAddress] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<ErrorCode>()
+  const [done, setDone] = useState<string | null>(null)
+
+  function reset(next: RecoveryMode) {
+    setMode(next)
+    setPassword('')
+    setCode('')
+    setError(undefined)
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault()
+    setDone(null)
+    const typed = address.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return setError('INVALID_EMAIL')
+    if (typed === ownEmail.toLowerCase()) return setError('RECOVERY_SAME_AS_MAILBOX')
+    setError(undefined)
+    setBusy(true)
+    const res = await window.hosther.mailbox.recoveryStart(typed, password)
+    setBusy(false)
+    if (!res.ok) {
+      setError(res.code)
+      if (res.code === 'CURRENT_PASSWORD_WRONG') setPassword('')
+      return
+    }
+    setAddress(typed)
+    setPassword('')
+    setMode('code')
+  }
+
+  async function confirm(e: FormEvent) {
+    e.preventDefault()
+    setError(undefined)
+    setBusy(true)
+    const res = await window.hosther.mailbox.recoveryConfirm(code)
+    setBusy(false)
+    if (!res.ok) return setError(res.code)
+    onSaved(res.data.recovery)
+    setAddress('')
+    reset('idle')
+    setDone(t.recoverySaved)
+  }
+
+  async function remove(e: FormEvent) {
+    e.preventDefault()
+    setError(undefined)
+    setBusy(true)
+    const res = await window.hosther.mailbox.recoveryRemove(password)
+    setBusy(false)
+    if (!res.ok) {
+      setError(res.code)
+      if (res.code === 'CURRENT_PASSWORD_WRONG') setPassword('')
+      return
+    }
+    onSaved(null)
+    reset('edit')
+    setDone(t.recoveryRemoved)
+  }
+
+  const cancel = saved ? (
+    <button type="button" className="link-button" disabled={busy} onClick={() => reset('idle')}>
+      {t.recoveryCancel}
+    </button>
+  ) : null
+
+  return (
+    <div className="mailbox-section">
+      <h3>{t.recoveryTitle}</h3>
+      <p className="muted hint">{t.recoveryHint}</p>
+      {mode === 'idle' && saved && (
+        <>
+          <p>{t.recoveryCurrent(saved)}</p>
+          <div className="inline-row">
+            <button type="button" onClick={() => reset('edit')}>
+              {t.recoveryChange}
+            </button>
+            <button type="button" onClick={() => reset('remove')}>
+              {t.recoveryRemove}
+            </button>
+          </div>
+        </>
+      )}
+
+      {mode === 'edit' && (
+        <form onSubmit={send} noValidate>
+          {!saved && <p className="muted">{t.recoveryNone}</p>}
+          <label htmlFor="recovery-address">{t.recoveryAddressLabel}</label>
+          <input
+            id="recovery-address"
+            type="email"
+            value={address}
+            disabled={busy}
+            placeholder="np. jan.kowalski@gmail.com"
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          {address.trim() && (
+            <>
+              <label htmlFor="recovery-password">{t.recoveryPassword}</label>
+              <input
+                id="recovery-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={busy}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </>
+          )}
+          {error && <ErrorMessage code={error} />}
+          <div className="inline-row">
+            <button
+              type="submit"
+              className="primary-inline"
+              disabled={busy || !address.trim() || !password}
+            >
+              {busy ? t.recoverySending : t.recoverySend}
+            </button>
+            {cancel}
+          </div>
+        </form>
+      )}
+
+      {mode === 'code' && (
+        <form onSubmit={confirm} noValidate>
+          <p role="status">{t.recoveryCodeSent(address)}</p>
+          <label htmlFor="recovery-code">{t.recoveryCodeLabel}</label>
+          <input
+            id="recovery-code"
+            className="code-input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={9}
+            value={code}
+            disabled={busy}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          {error && <ErrorMessage code={error} />}
+          <div className="inline-row">
+            <button type="submit" className="primary-inline" disabled={busy || !code.trim()}>
+              {busy ? t.recoveryConfirming : t.recoveryConfirm}
+            </button>
+            <button
+              type="button"
+              className="link-button"
+              disabled={busy}
+              onClick={() => reset('edit')}
+            >
+              {t.recoveryCancel}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === 'remove' && (
+        <form onSubmit={remove} noValidate>
+          <label htmlFor="recovery-remove-password">{t.recoveryRemovePassword}</label>
+          <input
+            id="recovery-remove-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            disabled={busy}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {error && <ErrorMessage code={error} />}
+          <div className="inline-row">
+            <button type="submit" className="primary-inline" disabled={busy || !password}>
+              {t.recoveryRemove}
+            </button>
+            {cancel}
+          </div>
+        </form>
+      )}
+
+      {done && (
+        <p className="success" role="status">
+          {done}
+        </p>
+      )}
+    </div>
   )
 }
 

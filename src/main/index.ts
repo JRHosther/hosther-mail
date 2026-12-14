@@ -36,6 +36,8 @@ import {
 import { MailSession } from './services/mail/mail-session'
 import { ApiServerResolver, HOSTHER_MAIL_SERVERS } from './services/server-resolver'
 import { apiBaseUrl, HostherApiClient } from './services/hosther-api/client'
+import { RecoveryHints } from './services/auth/recovery-hints'
+import { join } from 'node:path'
 import { applyAppSecurity, createMainWindow } from './window'
 import { loadAppPrefs } from './services/app-prefs'
 
@@ -118,7 +120,11 @@ if (!app.requestSingleInstanceLock()) {
     )
     registerComposeIpc(compose, mailSession, cache)
     registerSupportIpc(mailSession, compose, resolver)
-    registerMailboxIpc(mailSession, hostherApi)
+    registerMailboxIpc(
+      mailSession,
+      hostherApi,
+      new RecoveryHints(join(app.getPath('userData'), 'recovery-hints.json'))
+    )
     registerContactsIpc(contacts, mailSession)
     const invoices = new InvoiceSorter(mailSession, {
       sorted: (count) => {

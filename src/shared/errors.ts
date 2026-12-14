@@ -53,6 +53,10 @@ export const ERROR_CODES = [
   'QUOTA_UNKNOWN',
   'ACCOUNT_LIMIT',
   'ACCOUNT_EXISTS',
+  // password reset (M10)
+  'RESET_CODE_WRONG',
+  'RECOVERY_SAME_AS_MAILBOX',
+  'RESET_OFF',
   'UNKNOWN'
 ] as const
 

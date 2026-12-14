@@ -19,7 +19,7 @@ export const errorMessages: Record<ErrorCode, string> = {
     'To nie wygląda na adres e-mail — sprawdź, czy jest wpisany w całości, np. jan@firma.pl.',
   DOMAIN_NOT_HOSTHER:
     'Ten adres nie jest obsługiwany przez Hosther — sprawdź, czy jest wpisany bez literówek.',
-  AUTH_FAILED: 'Hasło jest nieprawidłowe — wpisz je ponownie albo zresetuj w panelu Hosther.',
+  AUTH_FAILED: 'Hasło jest nieprawidłowe — wpisz je ponownie albo kliknij „Nie pamiętam hasła”.',
   SESSION_EXPIRED: 'Hasło do skrzynki zostało zmienione — zaloguj się ponownie nowym hasłem.',
   OFFLINE: 'Brak połączenia z internetem — sprawdź Wi-Fi lub kabel i spróbuj ponownie.',
   SERVER_UNREACHABLE:
@@ -83,6 +83,12 @@ export const errorMessages: Record<ErrorCode, string> = {
   ACCOUNT_LIMIT:
     'W programie może być najwyżej 5 skrzynek — wyloguj się z jednej, żeby dodać nową.',
   ACCOUNT_EXISTS: 'Ta skrzynka jest już w programie — wybierz ją z listy pod adresem na górze.',
+  RESET_CODE_WRONG:
+    'Ten kod jest nieprawidłowy albo już nieważny — sprawdź 6 cyfr z wiadomości albo wyślij nowy kod.',
+  RECOVERY_SAME_AS_MAILBOX:
+    'Adres zapasowy musi być inny niż ta skrzynka — wpisz np. swój prywatny adres.',
+  RESET_OFF:
+    'Zmiana hasła kodem jest chwilowo niedostępna — napisz do supportu Hosther, zmienimy hasło za Ciebie.',
   UNKNOWN: 'Coś poszło nie tak — spróbuj ponownie, a jeśli to się powtórzy, napisz do supportu.'
 }
 
@@ -400,6 +406,43 @@ export const t = {
   repeatPassword: 'Powtórz nowe hasło',
   passwordRules:
     'Nowe hasło: co najmniej 8 znaków, w tym wielka i mała litera, cyfra i znak specjalny (np. ! ? #) — albo co najmniej 14 dowolnych znaków.',
+  recoveryTitle: 'Adres zapasowy',
+  recoveryHint:
+    'Gdy zapomnisz hasła, wyślemy na ten adres kod do jego zmiany. Najlepiej podaj adres, do którego masz dostęp bez tej skrzynki, np. prywatny.',
+  recoveryNone: 'Nie ustawiono adresu zapasowego.',
+  recoveryCurrent: (address: string) => `Kod do zmiany hasła wyślemy na: ${address}`,
+  recoveryAddressLabel: 'Adres zapasowy',
+  recoveryPassword: 'Wpisz hasło do poczty, aby zapisać adres zapasowy',
+  recoverySend: 'Wyślij kod na ten adres',
+  recoverySending: 'Wysyłam kod…',
+  recoveryCodeSent: (address: string) =>
+    `Wysłaliśmy kod na ${address}. Otwórz tamtą skrzynkę i wpisz tutaj 6 cyfr z wiadomości (kod jest ważny 15 minut).`,
+  recoveryCodeLabel: 'Kod z wiadomości',
+  recoveryConfirm: 'Potwierdź',
+  recoveryConfirming: 'Sprawdzam…',
+  recoverySaved: 'Zapisano adres zapasowy.',
+  recoveryChange: 'Zmień adres',
+  recoveryRemove: 'Usuń adres',
+  recoveryRemovePassword: 'Wpisz hasło do poczty, aby usunąć adres zapasowy',
+  recoveryRemoved: 'Usunięto adres zapasowy.',
+  recoveryCancel: 'Anuluj',
+  forgotPassword: 'Nie pamiętam hasła',
+  resetTitle: 'Zmiana zapomnianego hasła',
+  resetIntro:
+    'Wyślemy kod na adres zapasowy tej skrzynki. Hasło zmieni się dopiero, gdy wpiszesz kod.',
+  resetSend: 'Wyślij kod',
+  resetSending: 'Wysyłam…',
+  resetSentTo: (hint: string) => `Wysłaliśmy kod na ${hint}. Kod jest ważny 15 minut.`,
+  resetSentMaybe:
+    'Jeśli ta skrzynka ma adres zapasowy, wysłaliśmy na niego kod. Kod jest ważny 15 minut.',
+  resetNoMail:
+    'Nie przyszedł kod albo nie masz adresu zapasowego? Napisz do supportu Hosther — zmienimy hasło za Ciebie.',
+  resetResend: 'Wyślij kod jeszcze raz',
+  resetSubmit: 'Zmień hasło i zaloguj się',
+  resetSubmitting: 'Zmieniam hasło…',
+  resetBack: 'Wróć do logowania',
+  resetDone:
+    'Hasło zmienione. Pamiętaj, żeby wpisać nowe hasło także w telefonie i innych programach pocztowych.',
   passwordChanged:
     'Hasło zmienione. Ten program już go używa. Na telefonie, w poczcie przez przeglądarkę i w innych programach wpisz nowe hasło.',
   textSize: 'Wielkość tekstu w programie',

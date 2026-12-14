@@ -45,6 +45,8 @@ interface Props {
   email: string
   /** A mailbox whose password stopped working was logged out (shown as a banner) */
   expired?: string
+  /** Message shown once when the screen opens (e.g. after a password reset) */
+  welcome?: string
   onLoggedOut(notice?: ErrorCode): void
   /** Another mailbox of the program is shown now */
   onSwitched(email: string, expired?: string): void
@@ -81,7 +83,7 @@ function normalizeSearch(text: string): string {
 /** The survey invitation shows up this long after the mailbox opens. */
 const SURVEY_DELAY_MS = 60_000
 
-export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
+export function Mailbox({ email, expired, welcome, onLoggedOut, onSwitched }: Props) {
   const accounts = useAccounts()
   const [addMailbox, setAddMailbox] = useState<{ email?: string } | null>(null)
   const [expiredMailbox, setExpiredMailbox] = useState(expired)
@@ -112,7 +114,7 @@ export function Mailbox({ email, expired, onLoggedOut, onSwitched }: Props) {
   } | null>(null)
   const [composeError, setComposeError] = useState<ErrorCode>()
   const [recovered, setRecovered] = useState<RecoveredDraft[]>([])
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(welcome ?? null)
   const [showSettings, setShowSettings] = useState<SettingsStart | false>(false)
   const [showVacation, setShowVacation] = useState(false)
   /** The automatic reply as last read from the server (null: unknown or not reachable) */

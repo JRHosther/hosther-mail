@@ -56,6 +56,11 @@ export const IPC = {
   mailboxGetSettings: 'mailbox:get-settings',
   mailboxSetAutoreply: 'mailbox:set-autoreply',
   mailboxSetForwarding: 'mailbox:set-forwarding',
+  mailboxRecoveryStart: 'mailbox:recovery-start',
+  mailboxRecoveryConfirm: 'mailbox:recovery-confirm',
+  mailboxRecoveryRemove: 'mailbox:recovery-remove',
+  authResetStart: 'auth:reset-start',
+  authResetFinish: 'auth:reset-finish',
   supportContact: 'support:contact',
   supportMailto: 'support:mailto',
   supportSaveReport: 'support:save-report',
@@ -98,6 +103,13 @@ export const MESSAGE_SCHEME = 'hosther-msg'
 export interface LoginRequest {
   email: string
   password: string
+}
+
+export interface ResetFinishRequest {
+  email: string
+  /** 6 digits from the message sent to the recovery address */
+  code: string
+  newPassword: string
 }
 
 export type SessionInfo = { loggedIn: true; email: string } | { loggedIn: false }
@@ -425,6 +437,14 @@ export interface MailboxSettings {
   autoreply: Autoreply
   /** Addresses that get a copy of every message; empty = no forwarding */
   forwarding: string[]
+  /** Recovery address for "Nie pamiętam hasła" (M10), or null */
+  recovery: string | null
+}
+
+/** Answer to "Nie pamiętam hasła": where the code went, when this computer knows it. */
+export interface ResetStart {
+  /** Masked recovery address remembered on this computer (e.g. j***@gmail.com), or null */
+  hint: string | null
 }
 
 export const MAX_FORWARDS = 5
@@ -515,7 +535,9 @@ export const STATS_FEATURES = [
   'addMailbox',
   'switchMailbox',
   'support',
-  'migration'
+  'migration',
+  'recoveryAddress',
+  'passwordReset'
 ] as const
 export type StatsFeature = (typeof STATS_FEATURES)[number]
 
@@ -549,6 +571,10 @@ export interface HostherApi {
     addAccount(req: LoginRequest): Promise<Result<SessionInfo>>
     switchAccount(email: string): Promise<Result<SessionInfo>>
     onAccounts(cb: (list: AccountSummary[]) => void): () => void
+    /** "Nie pamiętam hasła": sends a code to the mailbox's recovery address, if it has one */
+    resetStart(email: string): Promise<Result<ResetStart>>
+    /** Sets the new password with the code, then logs in with it */
+    resetFinish(req: ResetFinishRequest): Promise<Result<SessionInfo>>
   }
   mail: {
     listFolders(): Promise<Result<FolderInfo[]>>
@@ -662,6 +688,11 @@ export interface HostherApi {
     setAutoreply(autoreply: Autoreply): Promise<Result<MailboxSettings>>
     /** Needs the password typed again (forwarding can quietly copy all mail elsewhere) */
     setForwarding(addresses: string[], password: string): Promise<Result<MailboxSettings>>
+    /** Sends a code to the new recovery address (password typed again) */
+    recoveryStart(address: string, password: string): Promise<Result<null>>
+    /** Saves the recovery address once its code is typed back */
+    recoveryConfirm(code: string): Promise<Result<{ recovery: string }>>
+    recoveryRemove(password: string): Promise<Result<null>>
   }
   support: {
     /** Builds the diagnostics report (with live checks, up to ~10 s) and starts a message */

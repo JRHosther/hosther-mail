@@ -45,6 +45,12 @@ function mapApiError(error: unknown): ErrorCode {
       return 'DATE_IN_PAST'
     case 'FORWARD_TO_SELF':
       return 'FORWARD_TO_SELF'
+    case 'WRONG_CODE':
+      return 'RESET_CODE_WRONG'
+    case 'RECOVERY_SELF':
+      return 'RECOVERY_SAME_AS_MAILBOX'
+    case 'RESET_OFF':
+      return 'RESET_OFF'
     default:
       return 'PANEL_UNAVAILABLE'
   }
@@ -60,6 +66,7 @@ export function addDay(date: string, days = 1): string {
 interface ApiSettings {
   autoresponder?: { enabled?: unknown; text?: unknown; endDate?: unknown }
   forwarding?: { enabled?: unknown; addresses?: unknown }
+  recovery?: unknown
   settingsIntact?: unknown
 }
 
@@ -80,7 +87,8 @@ function toSettings(body: ApiSettings): MailboxSettings {
       text: typeof a.text === 'string' ? a.text : '',
       lastDay: end ? addDay(end, -1) : null
     },
-    forwarding: f.enabled === true ? addresses : []
+    forwarding: f.enabled === true ? addresses : [],
+    recovery: typeof body.recovery === 'string' ? body.recovery : null
   }
 }
 
@@ -173,5 +181,30 @@ export class HostherApiClient {
     addresses: string[]
   ): Promise<Result<MailboxSettings>> {
     return this.post('/v1/mailbox/forwarding', { email, password, addresses }, toSettings)
+  }
+
+  // ---- password reset (M10) ----
+
+  recoveryStart(email: string, password: string, address: string): Promise<Result<null>> {
+    return this.post('/v1/recovery/start', { email, password, address }, () => null)
+  }
+
+  recoveryConfirm(email: string, password: string, code: string): Promise<Result<string>> {
+    return this.post('/v1/recovery/confirm', { email, password, code }, (body) =>
+      typeof body.recovery === 'string' ? body.recovery : ''
+    )
+  }
+
+  recoveryRemove(email: string, password: string): Promise<Result<null>> {
+    return this.post('/v1/recovery/remove', { email, password }, () => null)
+  }
+
+  /** Always the same answer for any address (the backend never tells which exist). */
+  resetStart(email: string): Promise<Result<null>> {
+    return this.post('/v1/reset/start', { email }, () => null)
+  }
+
+  resetFinish(email: string, code: string, newPassword: string): Promise<Result<null>> {
+    return this.post('/v1/reset/finish', { email, code, newPassword }, () => null)
   }
 }

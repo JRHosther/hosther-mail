@@ -162,7 +162,8 @@ describe('HostherApiClient: autoreply and forwarding', () => {
       ok: true,
       data: {
         autoreply: { enabled: true, text: 'Urlop', lastDay: '2026-12-31' },
-        forwarding: ['a@gmail.com']
+        forwarding: ['a@gmail.com'],
+        recovery: null
       }
     })
   })
@@ -181,7 +182,11 @@ describe('HostherApiClient: autoreply and forwarding', () => {
     )
     expect(res).toEqual({
       ok: true,
-      data: { autoreply: { enabled: false, text: '', lastDay: null }, forwarding: [] }
+      data: {
+        autoreply: { enabled: false, text: '', lastDay: null },
+        forwarding: [],
+        recovery: null
+      }
     })
   })
 
