@@ -1,5 +1,11 @@
 # Status projektu
 
+## 2026-12-14 — Polityka prywatności z punktem o Hosther Mail, etykieta na stronie statystyk
+
+- Backend (hosther-api 8614b25) wgrany i zrestartowany: licznik `migration` ma etykietę „Prośba o przeniesienie starej poczty”.
+- Nowa polityka prywatności (punkt 10: statystyki i ankieta Hosther Mail; „Zmiany polityki” → 11) w bibliotece mediów WordPressa: `https://hosther.pl/wp-content/uploads/2026/12/Polityka-Prywatnosci.pdf`. Link w stopce (szablon Elementora 118) prowadzi do nowego pliku. Źródło i kopia poprzedniej wersji: [docs/polityka-prywatnosci](polityka-prywatnosci/).
+- Otwarte: link „Oświadczenie o prywatności” w banerze ciasteczek (Complianz) nadal wskazuje stary plik `2025/04/Polityka-Prywatnosci.pdf`, mimo zapisania nowego adresu w kreatorze Complianz (Ogólne → Dokumenty) i wyczyszczenia pamięci podręcznej. Stary plik nadal jest na serwerze.
+
 ## 2026-12-14 — M17: przeniesienie starej poczty — **zamknięty** (wersja 0.9.0)
 
 - Właściciel sprawdził na żywo i zamknął M17 (2026-12-14).
