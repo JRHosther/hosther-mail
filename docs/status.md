@@ -1,6 +1,6 @@
 # Status projektu
 
-## 2026-12-14 — M10: „Nie pamiętam hasła” — czeka na wdrożenie i test (wersja 0.10.0)
+## 2026-12-14 — M10: „Nie pamiętam hasła” — **zamknięty** (wersja 0.10.0; backend wdrożony, sprawdzone na żywo przez właściciela)
 
 - **Moja skrzynka → Adres zapasowy:** adres + hasło do poczty → „Wyślij kod na ten adres” → kod z tamtej skrzynki → „Potwierdź”. Potem „Zmień adres” / „Usuń adres” (z hasłem). Skrzynka dostaje powiadomienie o dodaniu adresu.
 - **Ekran logowania → „Nie pamiętam hasła”:** adres skrzynki → „Wyślij kod” → kod + nowe hasło dwa razy → „Zmień hasło i zaloguj się” (program od razu loguje i przypomina o telefonie). Hasło zmienia się dopiero po wpisaniu kodu; skrzynka i adres zapasowy dostają powiadomienie. Bez adresu zapasowego — „Napisz do supportu Hosther”.
