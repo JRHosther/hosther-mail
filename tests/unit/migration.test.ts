@@ -9,7 +9,8 @@ describe('migrationRequestText', () => {
     expect(html).toContain('<strong>Adres e-mail:</strong> ania@sklep-ani.pl')
     expect(html.match(/<strong>Hasło:<\/strong> <\/p>/g)).toHaveLength(2)
     expect(html).toContain('<strong>Uwagi:</strong> </p>')
-    expect(html).toContain('hasło do aplikacji')
+    expect(html).toContain('Firma (np. home.pl, LH.pl, cyber_Folks):')
+    expect(html).not.toContain('Wskazówka')
   })
 
   it('escapes the address', () => {

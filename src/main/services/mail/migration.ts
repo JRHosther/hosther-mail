@@ -4,10 +4,6 @@
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** Shown in the message: what to type as the password, and what to do afterwards. */
-export const MIGRATION_HINT =
-  'Wskazówka: przy Gmailu wpisz hasło do aplikacji (zwykłe hasło nie zadziała). Po przeniesieniu poczty zmień hasła do obu skrzynek.'
-
 /** The request with empty fields to fill in; the new mailbox's address is filled in already. */
 export function migrationRequestText(email: string): { subject: string; html: string } {
   const field = (label: string, value = '') =>
@@ -17,14 +13,13 @@ export function migrationRequestText(email: string): { subject: string; html: st
     '<p>proszę o przeniesienie poczty z mojej starej skrzynki do skrzynki w Hosther.</p>',
     '<p><strong>Stara skrzynka</strong></p>',
     field('Adres e-mail'),
-    field('Firma (np. Gmail, Onet, WP, home.pl)'),
+    field('Firma (np. home.pl, LH.pl, cyber_Folks)'),
     field('Hasło'),
     '<p><strong>Nowa skrzynka w Hosther</strong></p>',
     field('Adres e-mail', email),
     field('Hasło'),
     field('Uwagi'),
-    '<p>Pozdrawiam</p>',
-    `<p><em>${esc(MIGRATION_HINT)}</em></p>`
+    '<p>Pozdrawiam</p>'
   ].join('')
   return { subject: `Przeniesienie poczty do skrzynki ${email}`, html }
 }
