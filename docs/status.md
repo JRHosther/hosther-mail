@@ -1,6 +1,8 @@
 # Status projektu
 
-## 2026-12-14 — M17: przeniesienie starej poczty — czeka na test (wersja 0.9.0)
+## 2026-12-14 — M17: przeniesienie starej poczty — **zamknięty** (wersja 0.9.0)
+
+- Właściciel sprawdził na żywo i zamknął M17 (2026-12-14).
 
 - Menu pod adresem → „Przenieś pocztę z innej skrzynki”: otwiera gotowy mail do biuro@hosther.pl z polami do uzupełnienia (stara skrzynka: adres, firma — np. home.pl, LH.pl, cyber_Folks — hasło; nowa: adres wpisany, hasło; uwagi). Samo przeniesienie — Hosther w Plesku.
 - Licznik „Prośba o przeniesienie starej poczty” w statystykach (etykieta na stronie statystyk po następnym wgraniu backendu, commit hosther-api 8614b25; do tego czasu widać klucz `migration`).
