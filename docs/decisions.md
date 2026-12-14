@@ -2,6 +2,17 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-14 — M18: statystyki i ankieta
+- **Decyzje właściciela:** (1) **zgoda na statystyki pytana raz** — jedno okno po pierwszym zalogowaniu (Tak / Nie), zmiana później w Ustawieniach; bez zgody nic nie wychodzi; (2) **zakres: podstawy + funkcje + błędy** — wersja programu i systemu, liczba skrzynek, liczniki użycia funkcji, kody błędów; nigdy treści maili, adresów, tematów, nazw folderów ani haseł; (3) **ankieta z adresem tylko za zgodą** — ocena 0–10 + komentarz, pole „Możecie się ze mną skontaktować w tej sprawie”; zaznaczone = dołączany adres pokazanej skrzynki; (4) **podgląd: prosta strona w api.hosther.pl** chroniona hasłem.
+- **Uzupełnienia (domyślne, do korekty przez właściciela):**
+  - Statystyki raz na dobę (i przy starcie, jeśli minęła doba). Identyfikator instalacji: losowy, zapisany w programie, niezwiązany z adresem — liczy aktywne komputery, nie osoby. Backend nie zapisuje adresów IP (tylko limit zapytań w pamięci). Wysyłka nieudana = pomijana, bez ponawiania i bez komunikatów dla klientki.
+  - Liczniki funkcji: same liczby od ostatniej wysyłki (np. wysłane wiadomości, „Wyślij później”, szablony, urlop, sprzątanie skrzynki, przełączenia skrzynek, „Napisz do supportu”). Błędy: kody z listy błędów programu z liczbą wystąpień.
+  - Ankieta niezależna od zgody na statystyki (sama w sobie jest dobrowolna): pierwszy raz po 30 dniach używania, potem najwyżej raz na pół roku; „Nie teraz” odkłada o 30 dni; wysłana albo zamknięta krzyżykiem — za pół roku. Pytanie neutralne płciowo.
+  - Przechowywanie: surowe dane 13 miesięcy, potem kasowane. Odpowiedzi z ankiety z adresem — do czasu usunięcia na prośbę klientki.
+  - RODO: krótka informacja w oknie zgody i w ankiecie (co, po co, jak długo, jak wycofać) + akapit do polityki prywatności Hosther — do wklejenia przez właściciela na stronę.
+  - Strona podglądu: aktywne instalacje (dzień/30 dni), wersje programu i systemów, najczęstsze błędy, użycie funkcji, wyniki ankiet (średnia, rozkład, komentarze). Hasło w zmiennej środowiskowej na serwerze, nigdy w repozytorium.
+- **Powód:** zgoda przed wysyłką — wysyłanie danych z komputera klientki, które nie są niezbędne do działania programu, wymaga zgody (prawo telekomunikacyjne/RODO); pytanie raz, bo „idiotoodporność” — bez kolejnych okien.
+
 ## 2026-12-13 — M16: kilka skrzynek
 - **Decyzje właściciela:** (1) **przełączanie skrzynek** — widać jedną skrzynkę naraz, wybór skrzynki na górze (zamiast wspólnej listy Odebranych); (2) **nadawca automatycznie** — odpowiedź i przekazanie zawsze z adresu, na który przyszedł mail, nowy mail z aktualnie wybranej skrzynki, z polem „Od:” do zmiany; podpis dopasowuje się do adresu; (3) **najwyżej 5 skrzynek**.
 - **Uzupełnienia (domyślne, do korekty przez właściciela):** przy każdej skrzynce w przełączniku licznik nieprzeczytanych w Odebranych, a przy adresie na górze suma nieprzeczytanych w pozostałych skrzynkach (program nie ma powiadomień systemowych, więc to jest sygnał, że w innej skrzynce coś przyszło; sprawdzane co minutę jednym poleceniem STATUS na stałym połączeniu każdej skrzynki). Ustawienia skrzynki (podpis, autoresponder, przekierowania, hasło, zapełnienie, kontakty) — osobno dla każdej, jak dotąd. „Dodaj skrzynkę” i przełączanie w menu pod adresem na górze (tam, gdzie klientka już szuka spraw konta — zamiast w Ustawieniach); „Wyloguj z tej skrzynki” usuwa ją tylko z programu, pokazuje następną, nic nie usuwa z serwera.
