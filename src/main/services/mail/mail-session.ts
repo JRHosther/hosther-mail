@@ -1,4 +1,5 @@
 import { app, dialog, net, type BrowserWindow } from 'electron'
+import { findFileLinkIds } from '../compose/file-links-html'
 import { timingSafeEqual } from 'node:crypto'
 import { lookup } from 'node:dns/promises'
 import { writeFile } from 'node:fs/promises'
@@ -127,6 +128,9 @@ export class MailSession {
     this.logoutHandlers.push(handler)
   }
 
+  /** Start of Hosther large-file links (M19); empty: not looked for. */
+  fileLinkPrefix = ''
+
   /** The mailbox shown in the window, if any. */
   get currentAccount(): ActiveAccount | null {
     return this.active?.account ?? null
@@ -135,6 +139,12 @@ export class MailSession {
   /** Whether any mailbox is logged in (not only the shown one). */
   get hasAccounts(): boolean {
     return this.conns.length > 0
+  }
+
+  /** Address and password of a logged-in mailbox (shown or not), e.g. for the Hosther API. */
+  credentialsFor(email: string): { email: string; password: string } | null {
+    const c = this.conns.find((x) => x.account.email.toLowerCase() === email.toLowerCase())
+    return c ? { email: c.account.email, password: c.account.password } : null
   }
 
   /** Addresses of all mailboxes in the program, in the order they were added. */
@@ -629,7 +639,12 @@ export class MailSession {
       attachments: mail.attachments
         .map((a, id) => ({ a, id }))
         .filter(({ a }) => !a.related)
-        .map(({ a, id }) => ({ id, filename: safeFilename(a.filename), size: a.size }))
+        .map(({ a, id }) => ({ id, filename: safeFilename(a.filename), size: a.size })),
+      // Only in what this mailbox sent: the sender may remove the file early (M19).
+      fileLinks:
+        this.fileLinkPrefix && from?.address?.toLowerCase() === account.email.toLowerCase()
+          ? findFileLinkIds(`${mail.html || ''}\n${mail.text ?? ''}`, this.fileLinkPrefix)
+          : []
     }
   }
 

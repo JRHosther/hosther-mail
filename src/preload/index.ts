@@ -60,6 +60,8 @@ const api: HostherApi = {
       }),
     removeAttachment: (composeId, id) =>
       ipcRenderer.invoke(IPC.composeRemoveAttachment, { composeId, id }),
+    confirmLink: (composeId, id) => ipcRenderer.invoke(IPC.composeConfirmLink, { composeId, id }),
+    onAttachments: (cb) => subscribe(IPC.evtComposeAttachments, cb),
     addTemplateFiles: (composeId, templateId) =>
       ipcRenderer.invoke(IPC.composeAddTemplateFiles, { composeId, templateId }),
     saveDraft: (req) => ipcRenderer.invoke(IPC.composeSaveDraft, req),
@@ -117,6 +119,10 @@ const api: HostherApi = {
     create: (parent, name) => ipcRenderer.invoke(IPC.folderCreate, { parent, name }),
     rename: (path, name) => ipcRenderer.invoke(IPC.folderRename, { path, name }),
     remove: (path) => ipcRenderer.invoke(IPC.folderDelete, path)
+  },
+  files: {
+    list: () => ipcRenderer.invoke(IPC.filesList),
+    remove: (id) => ipcRenderer.invoke(IPC.filesRemove, id)
   },
   mailbox: {
     changePassword: (currentPassword, newPassword) =>

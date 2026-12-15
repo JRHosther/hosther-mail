@@ -13,6 +13,7 @@ import { parseSendAt, rewriteHeaders, SEND_AT_HEADER } from './scheduled-mime'
 import { sendRaw } from './smtp'
 import { parseRemindDays, REMIND_HEADER } from './reminder-rules'
 import type { SentInfo } from './reply-reminders'
+import { FILE_LINKS_HEADER, parseFileLinksHeader } from './file-links-html'
 
 export const SCHEDULED_FOLDER = 'Zaplanowane'
 const TICK_MS = 30_000
@@ -73,6 +74,8 @@ export class ScheduledSender {
   }
   /** Called after a message went out (e.g. to set its reply reminder). */
   onDelivered: (account: string, sent: SentInfo) => Promise<void> = async () => undefined
+  /** Called with the ids of large-file links in a message that went out (M19). */
+  onLinksSent: (account: string, ids: string[]) => Promise<void> = async () => undefined
 
   constructor(
     private readonly mail: MailSession,
@@ -257,6 +260,8 @@ export class ScheduledSender {
       recipients,
       remindDays: parseRemindDays(header(REMIND_HEADER.toLowerCase()))
     }).catch(() => undefined)
+    const linkIds = parseFileLinksHeader(header(FILE_LINKS_HEADER.toLowerCase()))
+    if (linkIds.length) await this.onLinksSent(account.email, linkIds).catch(() => undefined)
     const sent = await findSpecialFolder(client, 'sent').catch(() => null)
     if (sent) {
       await appendMessage(client, sent, rewriteHeaders(source, now, true), ['\\Seen'])

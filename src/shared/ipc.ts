@@ -1,4 +1,4 @@
-import type { Result } from './errors'
+import type { ErrorCode, Result } from './errors'
 import type { FontChoice, TextSize, Theme } from './fonts'
 
 export const IPC = {
@@ -38,6 +38,10 @@ export const IPC = {
   composeAddPaths: 'compose:add-paths',
   composeRemoveAttachment: 'compose:remove-attachment',
   composeAddTemplateFiles: 'compose:add-template-files',
+  composeConfirmLink: 'compose:confirm-link',
+  filesList: 'files:list',
+  filesRemove: 'files:remove',
+  evtComposeAttachments: 'evt:compose-attachments',
   composeSaveDraft: 'compose:save-draft',
   composeDiscard: 'compose:discard',
   composeSend: 'compose:send',
@@ -231,6 +235,8 @@ export interface MessageDetail {
   /** A sent message the program watches for a reply: its id and when it will remind (ISO 8601) */
   reminder: { messageId: string; dueAt: string } | null
   attachments: AttachmentInfo[]
+  /** Ids of Hosther large-file links in the body (M19), to offer "Usuń plik z serwera" */
+  fileLinks: string[]
 }
 
 export interface SaveAttachmentRequest extends MessageRef {
@@ -351,10 +357,39 @@ export interface ComposeFields {
 /** Days the reply reminder can wait. */
 export const REMIND_CHOICES = [1, 3, 7] as const
 
+/**
+ * A file too large to attach, sent as a link instead (M19).
+ * ask: waiting for the user's yes; uploading / ready / failed (code says why).
+ */
+export interface LinkState {
+  status: 'ask' | 'uploading' | 'ready' | 'failed'
+  /** 0..1 while uploading */
+  progress: number
+  code?: ErrorCode
+}
+
 export interface ComposeAttachment {
   id: number
   filename: string
   size: number
+  /** Set when the file goes as a link, not inside the message */
+  link?: LinkState
+}
+
+/** Largest file that can go as a link (owner's decision, M19). */
+export const MAX_LINK_FILE_BYTES = 500 * 1024 * 1024
+/** How long a link works after sending. */
+export const LINK_DAYS = 7
+
+/** A large file of this mailbox on the Hosther server. */
+export interface FileLinkInfo {
+  id: string
+  filename: string
+  size: number
+  sent: boolean
+  /** ISO 8601 */
+  expiresAt: string
+  downloads: number
 }
 
 export interface ComposeInit {
@@ -549,7 +584,9 @@ export const STATS_FEATURES = [
   'support',
   'migration',
   'recoveryAddress',
-  'passwordReset'
+  'passwordReset',
+  'fileLink',
+  'removeFileLink'
 ] as const
 export type StatsFeature = (typeof STATS_FEATURES)[number]
 
@@ -622,6 +659,12 @@ export interface HostherApi {
     /** Files dropped onto the composer */
     addDroppedFiles(composeId: string, files: File[]): Promise<Result<ComposeAttachment[]>>
     removeAttachment(composeId: string, id: number): Promise<Result<ComposeAttachment[]>>
+    /** "Wyślij jako link": starts (or retries) uploading a file too large to attach */
+    confirmLink(composeId: string, id: number): Promise<Result<ComposeAttachment[]>>
+    /** Upload progress and results of link files */
+    onAttachments(
+      cb: (change: { composeId: string; attachments: ComposeAttachment[] }) => void
+    ): () => void
     /** Attaches the files kept with a template */
     addTemplateFiles(composeId: string, templateId: string): Promise<Result<ComposeAttachment[]>>
     saveDraft(req: SaveDraftRequest): Promise<Result<DraftSaveResult>>
@@ -695,6 +738,12 @@ export interface HostherApi {
     rename(path: string, name: string): Promise<Result<FolderInfo[]>>
     /** Moves the folder's messages to Trash, then removes the folder */
     remove(path: string): Promise<Result<FolderInfo[]>>
+  }
+  /** Large files of the shown mailbox on the Hosther server (M19) */
+  files: {
+    list(): Promise<Result<FileLinkInfo[]>>
+    /** Removes the file: its link stops working at once */
+    remove(id: string): Promise<Result<null>>
   }
   mailbox: {
     /** Changes the mailbox password through the Hosther backend; the app keeps working */

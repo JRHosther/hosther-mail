@@ -6,8 +6,11 @@ import type { ImapFlow } from 'imapflow'
 import type { AddressObject, ParsedMail } from 'mailparser'
 import type { Result } from '@shared/errors'
 import {
+  LINK_DAYS,
+  MAX_LINK_FILE_BYTES,
   MAX_SEND_BYTES,
   MESSAGE_SCHEME,
+  type LinkState,
   SUPPORT_EMAIL,
   type Address,
   type ComposeAttachment,
@@ -64,6 +67,9 @@ import { parseRemindDays, REMIND_HEADER } from './reminder-rules'
 import type { SentInfo } from './reply-reminders'
 import { noteError } from '../diagnostics/recent-errors'
 import { countFeature } from '../stats/usage'
+import type { HostherApiClient } from '../hosther-api/client'
+import { uploadLinkFile, type SentLinks, type UploadedLink } from './file-links'
+import { FILE_LINKS_HEADER, fileLinksBlock, parseFileLinksHeader } from './file-links-html'
 
 const SERVER_SYNC_INTERVAL_MS = 30_000
 /** base64 grows attachments by about a third; keep room for headers and body. */
@@ -76,6 +82,26 @@ interface StoredAttachment {
   contentType?: string
   content: Buffer
 }
+
+/** A file too large to attach, going as a link (M19). */
+interface LinkFile {
+  id: number
+  filename: string
+  size: number
+  /** Where to read it from (the user's file or a template's kept copy) */
+  path: string | null
+  state: LinkState
+  remote: UploadedLink | null
+  abort: AbortController | null
+  /** Settles when the upload ends (any way) */
+  done: Promise<void> | null
+}
+
+/** A message with links can wait at most this long (files left unsent go after 7 days). */
+const MAX_LINK_SCHEDULE_MS = 6 * 24 * 60 * 60_000
+
+/** At most this many links in one message (they also travel in one header). */
+const MAX_LINKS = 15
 
 interface ServerDraft {
   folder: string
@@ -96,6 +122,7 @@ interface ComposeSession {
   signatureHtml: string | null
   signatureUrl: string | null
   attachments: Map<number, StoredAttachment>
+  links: Map<number, LinkFile>
   nextAttachmentId: number
   fields: ComposeFields
   serverDraft: ServerDraft | null
@@ -135,6 +162,11 @@ export class ComposeService {
 
   /** Called after a message went out (e.g. to set its reply reminder). */
   onDelivered: (account: string, sent: SentInfo) => Promise<void> = async () => undefined
+
+  /** Large files as links (M19); null: too large files are refused as before. */
+  files: { api: HostherApiClient; sent: SentLinks } | null = null
+  /** Upload progress and results, pushed to the window. */
+  onAttachmentsChanged: (composeId: string, list: ComposeAttachment[]) => void = () => undefined
 
   // ---- starting --------------------------------------------------------------
 
@@ -333,11 +365,41 @@ export class ComposeService {
         if (a.related) continue
         this.addBuffer(session, safeFilename(a.filename), a.contentType, a.content)
       }
+      await this.restoreLinks(
+        session,
+        parseFileLinksHeader(header(FILE_LINKS_HEADER.toLowerCase()))
+      )
       session.serverDraft = { folder: ref.folder, uid: ref.uid, uidValidity, openedByUser: true }
       session.lastSyncedHash = hashOf(session)
       session.lastSyncAt = Date.now()
       return this.toInit(session)
     })
+  }
+
+  /** Links of a reopened draft, as the server still has them. */
+  private async restoreLinks(s: ComposeSession, ids: string[]): Promise<void> {
+    const who = this.mail.credentialsFor(s.account)
+    if (!ids.length || !who || !this.files) return
+    const res = await this.files.api.filesList(who.email, who.password)
+    if (!res.ok) {
+      logger.warn('draft links not restored', { code: res.code })
+      return
+    }
+    for (const id of ids.slice(0, MAX_LINKS)) {
+      const f = res.data.find((x) => x.id === id)
+      if (!f) continue
+      const localId = s.nextAttachmentId++
+      s.links.set(localId, {
+        id: localId,
+        filename: f.filename,
+        size: f.size,
+        path: null,
+        state: { status: 'ready', progress: 1 },
+        remote: { id: f.id, url: `${this.files.api.fileLinkPrefix}${f.id}` },
+        abort: null,
+        done: null
+      })
+    }
   }
 
   // ---- attachments -----------------------------------------------------------
@@ -373,7 +435,21 @@ export class ComposeService {
           throw new AppError('ATTACHMENT_READ_FAILED')
         }
         if (estimatedSize(s) + size * ENCODING_OVERHEAD > MAX_SEND_BYTES) {
-          throw new AppError('ATTACHMENT_TOO_LARGE')
+          if (!this.files) throw new AppError('ATTACHMENT_TOO_LARGE')
+          if (size > MAX_LINK_FILE_BYTES) throw new AppError('LINK_FILE_TOO_LARGE')
+          if (s.links.size >= MAX_LINKS) throw new AppError('ATTACHMENT_TOO_LARGE')
+          const id = s.nextAttachmentId++
+          s.links.set(id, {
+            id,
+            filename: safeFilename(basename(path)),
+            size,
+            path,
+            state: { status: 'ask', progress: 0 },
+            remote: null,
+            abort: null,
+            done: null
+          })
+          continue
         }
         let content: Buffer
         try {
@@ -391,7 +467,88 @@ export class ComposeService {
     })
   }
 
+  /** "Wyślij jako link" (or "Spróbuj ponownie"): uploads the file in the background. */
+  confirmLink(composeId: string, id: number): Promise<Result<ComposeAttachment[]>> {
+    const s = this.sessions.get(composeId)
+    if (!s || s.closed) return Promise.resolve({ ok: false, code: 'COMPOSE_EXPIRED' })
+    const link = s.links.get(id)
+    if (link && (link.state.status === 'ask' || link.state.status === 'failed')) {
+      this.startUpload(s, link)
+    }
+    return Promise.resolve({ ok: true, data: listAttachments(s) })
+  }
+
+  private startUpload(s: ComposeSession, link: LinkFile): void {
+    const files = this.files
+    const who = this.mail.credentialsFor(s.account)
+    if (!files || !who || !link.path) {
+      link.state = { status: 'failed', progress: 0, code: 'LINK_UPLOAD_FAILED' }
+      return
+    }
+    const abort = new AbortController()
+    link.abort = abort
+    link.state = { status: 'uploading', progress: 0 }
+    let lastPush = 0
+    const push = (force = false) => {
+      const t = Date.now()
+      if (!force && t - lastPush < 300) return
+      lastPush = t
+      if (!s.closed) this.onAttachmentsChanged(s.id, listAttachments(s))
+    }
+    const path = link.path
+    link.done = uploadLinkFile(
+      files.api,
+      who,
+      { path, filename: link.filename, size: link.size },
+      (received) => {
+        link.state = { status: 'uploading', progress: link.size ? received / link.size : 1 }
+        push()
+      },
+      abort.signal
+    ).then((res) => {
+      link.abort = null
+      if (res.ok) {
+        link.remote = res.data
+        link.state = { status: 'ready', progress: 1 }
+      } else if (res.code !== 'CANCELLED') {
+        link.state = { status: 'failed', progress: 0, code: res.code }
+        noteError('fileLink', res.code)
+      }
+      push(true)
+      if (!s.closed) this.scheduleSync(s)
+    })
+  }
+
+  /** Stops an upload and removes the file from the server (best effort). */
+  private dropLink(s: ComposeSession, link: LinkFile): void {
+    s.links.delete(link.id)
+    link.abort?.abort()
+    const remote = link.remote
+    const who = this.mail.credentialsFor(s.account)
+    if (remote && who && this.files) {
+      void this.files.api.fileRemove(who.email, who.password, remote.id).catch(() => undefined)
+    }
+  }
+
+  /** Waits for uploads in progress; the error of the first link that did not make it. */
+  private async linksReady(s: ComposeSession): Promise<Result<null>> {
+    await Promise.all([...s.links.values()].map((l) => l.done ?? Promise.resolve()))
+    for (const l of s.links.values()) {
+      if (l.state.status !== 'ready' || !l.remote) {
+        return { ok: false, code: l.state.code ?? 'LINK_UPLOAD_FAILED' }
+      }
+    }
+    return { ok: true, data: null }
+  }
+
   removeAttachment(composeId: string, id: number): Promise<Result<ComposeAttachment[]>> {
+    const open = this.sessions.get(composeId)
+    const link = open?.links.get(id)
+    if (open && link) {
+      this.dropLink(open, link)
+      this.scheduleSync(open)
+      return Promise.resolve({ ok: true, data: listAttachments(open) })
+    }
     return this.withSession(composeId, 'compose.removeAttachment', async (s) => {
       s.attachments.delete(id)
       await backup.removeAttachment(s.id, id)
@@ -427,6 +584,7 @@ export class ComposeService {
     // Wait for a save in progress, then close locally first: discarding must work offline too.
     await s.queue
     this.close(s)
+    for (const link of s.links.values()) this.dropLink(s, link) // deleting the current entry is safe
     await backup.removeBackup(s.id).catch((err) => logger.warn('removing backup failed', err))
     const draft = s.serverDraft
     if (draft) {
@@ -442,13 +600,18 @@ export class ComposeService {
 
   // ---- sending -----------------------------------------------------------------
 
-  send(composeId: string, fields: ComposeFields): Promise<Result<SendResult>> {
+  async send(composeId: string, fields: ComposeFields): Promise<Result<SendResult>> {
+    const open = this.sessions.get(composeId)
+    if (open && open.links.size > 0) {
+      const ready = await this.linksReady(open)
+      if (!ready.ok) return ready
+    }
     return this.withSession(composeId, 'compose.send', async (s, client, account) => {
       s.fields = fields
       if (fields.to.length + fields.cc.length + fields.bcc.length === 0) {
         throw new AppError('NO_RECIPIENTS')
       }
-      const msg = await this.buildOutgoing(s, account, false)
+      const msg = await this.buildOutgoing(s, account, false, new Date())
       const raw = await buildMime(msg, false)
       if (raw.length > MAX_SEND_BYTES) throw new AppError('SEND_TOO_LARGE')
 
@@ -470,7 +633,12 @@ export class ComposeService {
       if (s.mode === 'reply' || s.mode === 'replyAll') countFeature('reply')
       if (s.mode === 'forward') countFeature('forward')
       if (s.attachments.size > 0) countFeature('attachment')
+      const linkIds = readyLinkIds(s)
+      if (linkIds.length > 0) countFeature('fileLink')
       this.close(s)
+      if (linkIds.length > 0 && this.files) {
+        await this.files.sent.markSent(account.email, linkIds).catch(() => undefined)
+      }
 
       // The message is out. Everything below is best effort and must not report failure.
       await this.onSent(account.email, envelopeRecipients(msg)).catch((err) =>
@@ -499,18 +667,28 @@ export class ComposeService {
    * "Wyślij później": the finished message (with Bcc and draft bookkeeping, so that
    * cancelling turns it back into an editable draft) waits in "Zaplanowane".
    */
-  schedule(
+  async schedule(
     composeId: string,
     fields: ComposeFields,
     sendAt: Date
   ): Promise<Result<{ sendAt: string }>> {
+    const open = this.sessions.get(composeId)
+    if (open && open.links.size > 0) {
+      const ready = await this.linksReady(open)
+      if (!ready.ok) return ready
+    }
     return this.withSession(composeId, 'compose.schedule', async (s, client, account) => {
       s.fields = fields
       if (fields.to.length + fields.cc.length + fields.bcc.length === 0) {
         throw new AppError('NO_RECIPIENTS')
       }
       if (!validSendAt(sendAt)) throw new AppError('SCHEDULE_INVALID')
-      const msg = await this.buildOutgoing(s, account, true)
+      // An unsent file waits on the server only 7 days from its upload.
+      if (s.links.size > 0 && sendAt.getTime() > Date.now() + MAX_LINK_SCHEDULE_MS) {
+        throw new AppError('LINK_SCHEDULE_TOO_LATE')
+      }
+      const msg = await this.buildOutgoing(s, account, true, sendAt)
+      if (readyLinkIds(s).length > 0) countFeature('fileLink')
       msg.date = sendAt
       msg.headers = { ...msg.headers, [SEND_AT_HEADER]: sendAt.toISOString() }
       const raw = await buildMime(msg, true)
@@ -608,6 +786,7 @@ export class ComposeService {
       signatureHtml: null,
       signatureUrl: null,
       attachments: new Map(),
+      links: new Map(),
       nextAttachmentId: 0,
       fields: { ...EMPTY_FIELDS },
       serverDraft: null,
@@ -685,6 +864,7 @@ export class ComposeService {
 
   private reset(): void {
     for (const s of this.sessions.values()) {
+      for (const l of s.links.values()) l.abort?.abort()
       if (s.syncTimer) clearTimeout(s.syncTimer)
       s.closed = true
     }
@@ -765,10 +945,15 @@ export class ComposeService {
     return result.data
   }
 
+  /**
+   * linksSentAt: when the message goes out (the links' 7 days count from then); null for a
+   * draft, which carries only the header, so a reopened draft does not show the block twice.
+   */
   private async buildOutgoing(
     s: ComposeSession,
     account: ActiveAccount,
-    asDraft: boolean
+    asDraft: boolean,
+    linksSentAt: Date | null = null
   ): Promise<OutgoingMessage> {
     const settings = await getSettings(account.email)
     const domain = domainOf(account.email)
@@ -777,7 +962,15 @@ export class ComposeService {
       s.fields.includeSignature && s.signatureHtml
         ? `<br><div class="${SIGNATURE_CLASS}">${s.signatureHtml}</div>`
         : ''
-    const written = `<div class="${FONT_CLASS}" style="${fontStyle(settings.fontFamily, settings.fontSize)}">${s.fields.html}${signature}</div>`
+    const ready = [...s.links.values()].filter((l) => l.remote && l.state.status === 'ready')
+    const links =
+      linksSentAt && ready.length
+        ? fileLinksBlock(
+            ready.map((l) => ({ url: l.remote!.url, filename: l.filename, size: l.size })),
+            new Date(linksSentAt.getTime() + LINK_DAYS * 24 * 60 * 60_000)
+          )
+        : ''
+    const written = `<div class="${FONT_CLASS}" style="${fontStyle(settings.fontFamily, settings.fontSize)}">${s.fields.html}${links}${signature}</div>`
     const body = await sanitizeOutgoingHtml(`${written}${s.quoteHtml ?? ''}`, domain)
     const isReply = s.mode === 'reply' || s.mode === 'replyAll'
     const thread =
@@ -796,6 +989,7 @@ export class ComposeService {
         : { references: [] as string[] }
 
     const headers: Record<string, string> = {}
+    if (ready.length) headers[FILE_LINKS_HEADER] = ready.map((l) => l.remote!.id).join(',')
     if (asDraft) {
       headers['X-Hosther-Draft-Id'] = s.draftId
       headers['X-Hosther-Mode'] = s.mode
@@ -867,11 +1061,24 @@ function domainOf(email: string): string {
 }
 
 function listAttachments(s: ComposeSession): ComposeAttachment[] {
-  return [...s.attachments.values()].map((a) => ({
+  const files: ComposeAttachment[] = [...s.attachments.values()].map((a) => ({
     id: a.id,
     filename: a.filename,
     size: a.content.length
   }))
+  const links: ComposeAttachment[] = [...s.links.values()].map((l) => ({
+    id: l.id,
+    filename: l.filename,
+    size: l.size,
+    link: { ...l.state }
+  }))
+  return [...files, ...links].sort((a, b) => a.id - b.id)
+}
+
+function readyLinkIds(s: ComposeSession): string[] {
+  return [...s.links.values()]
+    .filter((l) => l.remote && l.state.status === 'ready')
+    .map((l) => l.remote!.id)
 }
 
 function estimatedSize(s: ComposeSession): number {
@@ -885,6 +1092,7 @@ function hashOf(s: ComposeSession): string {
   h.update(JSON.stringify(s.fields))
   h.update(s.quoteHtml ?? '')
   for (const a of s.attachments.values()) h.update(`|${a.id}:${a.content.length}`)
+  for (const l of s.links.values()) h.update(`|L${l.id}:${l.remote?.id ?? ''}`)
   return h.digest('hex')
 }
 

@@ -2,6 +2,17 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-15 — M19: duże pliki przez link („automatyczny WeTransfer”)
+- **Pomysł właściciela:** plik, który nie mieści się jako załącznik (ok. 20 MB+), trafia na serwer Hosther (api.hosther.pl), dostaje własny link i sam się kasuje po tygodniu.
+- **Założenia (zaakceptowane przez właściciela 1–8):** (1) pliki poza folderem publicznym (`hosther-api/data/files`), wydaje je backend — tylko on pilnuje terminu; (2) wgrywać mogą tylko klienci Hosther (logowanie do skrzynki jak przy zmianie hasła) — inaczej darmowy hosting dla każdego; (3) link z długim losowym kodem, bez listy plików; (4) strona pobierania z nazwą, rozmiarem, nadawcą (adres skrzynki), terminem i przyciskiem „Pobierz”; po terminie „Ten plik wygasł”; (5) **7 dni od wysłania maila** (nie od wgrania); pliki ze szkiców, które nie wyszły, kasują się 7 dni po wgraniu; (6) dla klientki automatycznie: pytanie „Ten plik jest za duży na załącznik. Wyślemy go jako link ważny 7 dni — dobrze?”, wgrywanie od razu z paskiem postępu, ramka z linkiem w treści, „Wyślij” czeka na koniec wgrywania; (7) wgrywanie w kawałkach z wznawianiem; (8) na stronie statystyk liczba plików, zajęte miejsce i „Usuń” na zgłoszenie nadużycia.
+- **Liczby (decyzje właściciela):** do **500 MB** na plik, do **2 GB** aktywnych plików na skrzynkę, do **20 GB** na cały serwer (po przekroczeniu program mówi, żeby spróbować później).
+- **Adres linku:** `https://api.hosther.pl/plik/…` (bez osobnej subdomeny).
+- **Bez antywirusa** — korzystają tylko klienci Hosther.
+- **Nadawca może usunąć plik wcześniej** („Usuń plik z serwera” przy wysłanej wiadomości).
+- **RODO:** akapit w polityce prywatności (pliki to dane klientów przechowywane 7 dni).
+- **Kopie zapasowe:** Plesk nie robi kopii zapasowych tej domeny — nic do wyłączania.
+- **Szczegóły wykonania (moje):** link wstawiany w treść tylko przy wysyłce/zaplanowaniu (w szkicu tylko nagłówek `X-Hosther-File-Links` z identyfikatorami — szkic po ponownym otwarciu odzyskuje kafelki z serwera); ramka linków nad podpisem. Wiadomość z linkiem można zaplanować najwyżej 6 dni naprzód, bo niewysłany plik serwer kasuje 7 dni po wgraniu. Zgłoszenie „wysłano” bez internetu czeka w `pending-file-links.json` i jest ponawiane co 15 min i po zalogowaniu. Pasek „Usuń plik z serwera” tylko w wiadomościach nadanych z tej skrzynki, rozpoznawanych po adresie `<PUBLIC_URL>/plik/<32 znaki>` w treści.
+
 ## 2026-12-15 — Szablony z tematem i plikami
 - **Decyzja (właściciel: „zróbmy pkt 1”):** szablon ma opcjonalny temat i do 10 plików (razem tyle, ile zmieści jedna wiadomość, ok. 18 MB).
 - **Program trzyma własną kopię pliku** (`<dane programu>/template-files/<id>/<nazwa>`), a nie ścieżkę do oryginału — szablon działa, gdy klientka przeniesie lub usunie plik z pulpitu. Koszt: po zmianie cennika trzeba dołączyć plik do szablonu jeszcze raz (podpowiedź przy plikach). Z okna programu do procesu głównego przechodzą tylko identyfikatory plików; nazwa i rozmiar zawsze odczytywane z dysku. Nieużywane kopie kasowane przy zapisie ustawień, dopiero po dobie.

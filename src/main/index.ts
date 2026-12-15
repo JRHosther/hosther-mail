@@ -4,6 +4,7 @@ import { attachContextMenu } from './context-menu'
 import {
   registerComposeIpc,
   registerContactsIpc,
+  registerFilesIpc,
   registerIpc,
   registerOrganizeIpc,
   registerM12Ipc,
@@ -13,6 +14,7 @@ import {
   registerStatsIpc,
   registerSupportIpc
 } from './ipc/register'
+import { SentLinks } from './services/compose/file-links'
 import { arch, release } from 'node:os'
 import { onNoteError } from './services/diagnostics/recent-errors'
 import { UsageStats } from './services/stats/usage-stats'
@@ -60,7 +62,8 @@ if (!app.requestSingleInstanceLock()) {
   )
   const hostherApi = new HostherApiClient(
     apiBase,
-    apiFetch,
+    // Chunks of large files are bytes (M19); everything else is JSON text.
+    (url, init) => net.fetch(url, init as RequestInit),
     () => net.isOnline(),
     (msg, data) => logger.warn(msg, data)
   )
@@ -154,6 +157,20 @@ if (!app.requestSingleInstanceLock()) {
     scheduled.onDelivered = (account, sent) => reminders.add(account, sent)
     mailSession.reminderFor = (account, messageId) => reminders.dueFor(account, messageId)
     registerReminderIpc(reminders)
+    // Large files as links (M19).
+    const sentLinks = new SentLinks(
+      join(app.getPath('userData'), 'pending-file-links.json'),
+      hostherApi,
+      (email) => mailSession.credentialsFor(email)
+    )
+    compose.files = { api: hostherApi, sent: sentLinks }
+    compose.onAttachmentsChanged = (composeId, attachments) =>
+      broadcast(IPC.evtComposeAttachments, { composeId, attachments })
+    scheduled.onLinksSent = (account, ids) => sentLinks.markSent(account, ids)
+    mailSession.fileLinkPrefix = hostherApi.fileLinkPrefix
+    mailSession.onSessionStart(() => void sentLinks.retry())
+    setInterval(() => void sentLinks.retry(), 15 * 60_000).unref()
+    registerFilesIpc(mailSession, hostherApi)
     registerNoticeIpc(notices)
     const stats = new UsageStats({
       dir: app.getPath('userData'),

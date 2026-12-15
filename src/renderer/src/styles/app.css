@@ -604,6 +604,24 @@ button.primary:hover:not(:disabled) {
 .attachment button {
   padding: 3px 10px;
 }
+/* A large file going as a link (M19) */
+.link-progress {
+  width: 90px;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.link-badge {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(165, 47, 90, 0.12));
+  color: var(--accent);
+  white-space: nowrap;
+}
+.link-badge.link-failed {
+  background: rgba(200, 30, 30, 0.12);
+  color: var(--danger, #b42318);
+}
 .reader .attachments + .error {
   margin: 8px 20px 0;
 }
@@ -2314,4 +2332,8 @@ button.danger {
 .login {
   overflow-y: auto;
   place-items: safe center;
+}
+.file-link-bar button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

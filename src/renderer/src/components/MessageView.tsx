@@ -3,6 +3,7 @@ import type { FolderInfo, MessageDetail, SpecialFolder } from '@shared/ipc'
 import { formatAddress, formatFullDate, formatLongDay, formatSize } from '../format'
 import { t } from '../i18n/pl'
 import { ErrorMessage } from './ErrorMessage'
+import { FileLinksBar } from './FileLinksBar'
 
 interface Props {
   detail: MessageDetail | null
@@ -112,6 +113,9 @@ export function MessageView({ detail, loading, error, saveError, ...actions }: P
             {t.stopReminding}
           </button>
         </div>
+      )}
+      {detail.fileLinks.length > 0 && (
+        <FileLinksBar key={`${detail.folder}:${detail.uid}`} ids={detail.fileLinks} />
       )}
       {detail.sortedInvoice && (
         <div className="info-bar" role="status">

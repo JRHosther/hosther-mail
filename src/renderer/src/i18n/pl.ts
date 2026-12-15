@@ -48,6 +48,16 @@ export const errorMessages: Record<ErrorCode, string> = {
     'Serwer nie pozwolił wysłać wiadomości z tego konta — napisz do supportu Hosther, pomożemy.',
   ATTACHMENT_TOO_LARGE:
     'Ten plik jest za duży, żeby wysłać go mailem (wszystkie załączniki razem do ok. 18 MB) — udostępnij go np. przez link do chmury.',
+  LINK_FILE_TOO_LARGE:
+    'Ten plik ma ponad 500 MB — tak dużego pliku nie wyślemy. Spakuj go albo podziel na mniejsze części.',
+  LINK_MAILBOX_FULL:
+    'Masz już na serwerze Hosther duże pliki o łącznej wielkości 2 GB — poczekaj, aż starsze wygasną (7 dni po wysłaniu), albo usuń je w wysłanych wiadomościach („Usuń plik z serwera”).',
+  LINK_SERVER_FULL:
+    'Miejsce na duże pliki w Hosther chwilowo się skończyło — spróbuj jutro albo napisz do supportu Hosther.',
+  LINK_UPLOAD_FAILED:
+    'Nie udało się wgrać pliku — sprawdź internet i kliknij „Spróbuj ponownie” przy pliku.',
+  LINK_SCHEDULE_TOO_LATE:
+    'Wiadomość z dużym plikiem możesz zaplanować najwyżej 6 dni naprzód — niewysłany plik czeka na serwerze tylko 7 dni. Wybierz wcześniejszy termin.',
   TEMPLATE_FILE_MISSING:
     'Nie ma już pliku z tego szablonu — dołącz go jeszcze raz w Ustawieniach → Szablony.',
   ATTACHMENT_READ_FAILED:
@@ -215,6 +225,23 @@ export const t = {
   attachFile: 'Dołącz plik',
   dropFiles: 'Upuść pliki, aby je dołączyć',
   removeAttachment: (n: string) => `Usuń załącznik ${n}`,
+  linkAsk: (name: string, size: string) =>
+    `„${name}” (${size}) jest za duży na załącznik. Wyślemy go jako link ważny 7 dni — odbiorca pobierze plik ze strony Hosther. Dobrze?`,
+  linkAskYes: 'Wyślij jako link',
+  linkAskNo: 'Nie dołączaj',
+  linkWaiting: 'czeka',
+  linkUploading: (pct: number) => `Wgrywanie ${pct}%`,
+  linkReady: 'link, 7 dni',
+  linkFailed: 'nie wgrano',
+  linkRetry: 'Spróbuj ponownie',
+  linkProgress: (name: string) => `Wgrywanie pliku ${name}`,
+  sendingWaitUpload: 'Czekam na wgranie pliku…',
+  fileLinkBanner: (name: string, date: string) =>
+    `W tej wiadomości jest link do pliku „${name}” — działa do ${date}.`,
+  fileLinkRemove: 'Usuń plik z serwera',
+  fileLinkRemoveQ: (name: string) =>
+    `Usunąć plik „${name}” z serwera? Odbiorcy nie pobiorą go już z linku. Tego nie da się cofnąć.`,
+  fileLinkRemoved: 'Plik usunięty z serwera — link już nie działa.',
   showQuote: 'Pokaż cytowaną wiadomość',
   hideQuote: 'Ukryj cytowaną wiadomość',
   quotedMessage: 'Cytowana wiadomość',

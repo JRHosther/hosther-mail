@@ -8,8 +8,8 @@ import { normalizeCode } from '../../src/shared/reset-code'
 
 function client(status: number, body: Record<string, unknown> = {}) {
   const calls: { url: string; body: unknown }[] = []
-  const fn = async (url: string, init: { body: string }) => {
-    calls.push({ url, body: JSON.parse(init.body) })
+  const fn = async (url: string, init: { body: string | Uint8Array }) => {
+    calls.push({ url, body: JSON.parse(String(init.body)) })
     return { status, json: async () => body }
   }
   return { c: new HostherApiClient('https://api.hosther.pl', fn, () => true), calls }

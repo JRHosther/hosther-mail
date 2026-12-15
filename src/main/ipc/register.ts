@@ -90,7 +90,8 @@ const FEATURE_BY_CHANNEL: Partial<Record<string, StatsFeature>> = {
   [IPC.mailShowRemoteImages]: 'showImages',
   [IPC.authAddAccount]: 'addMailbox',
   [IPC.authSwitchAccount]: 'switchMailbox',
-  [IPC.supportContact]: 'support'
+  [IPC.supportContact]: 'support',
+  [IPC.filesRemove]: 'removeFileLink'
 }
 
 function handle(channel: string, fn: Handler): void {
@@ -509,6 +510,12 @@ export function registerComposeIpc(
     const parsed = addPathsSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return compose.addPaths(parsed.data.composeId, parsed.data.paths)
+  })
+
+  handle(IPC.composeConfirmLink, async (_e, raw) => {
+    const parsed = removeAttachmentSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return compose.confirmLink(parsed.data.composeId, parsed.data.id)
   })
 
   // The template's kept copies, looked up here: the renderer only names the template.
@@ -1000,5 +1007,24 @@ export function registerStatsIpc(stats: UsageStats, session: MailSession): void 
     if (!p.success) return { ok: false, code: 'UNKNOWN' }
     await stats.surveyAnswer(p.data, session.currentAccount?.email ?? null)
     return state()
+  })
+}
+
+const fileIdSchema = z.string().regex(/^[A-Za-z0-9_-]{32}$/)
+
+/** Large files of the shown mailbox on the Hosther server (M19). */
+export function registerFilesIpc(session: MailSession, api: HostherApiClient): void {
+  handle(IPC.filesList, async () => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    return api.filesList(account.email, account.password)
+  })
+
+  handle(IPC.filesRemove, async (_e, raw) => {
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const parsed = fileIdSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    return api.fileRemove(account.email, account.password, parsed.data)
   })
 }

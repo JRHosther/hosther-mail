@@ -1,5 +1,5 @@
 import type { ErrorCode, Result } from '@shared/errors'
-import type { Autoreply, MailboxSettings } from '@shared/ipc'
+import type { Autoreply, FileLinkInfo, MailboxSettings } from '@shared/ipc'
 
 /** The Hosther backend. Plesk keys live only there, never in this app. */
 export const HOSTHER_API_URL = 'https://api.hosther.pl'
@@ -23,7 +23,12 @@ export function apiBaseUrl(override: string | undefined): string {
 
 type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }
+  init: {
+    method: string
+    headers: Record<string, string>
+    body: string | Uint8Array
+    signal: AbortSignal
+  }
 ) => Promise<{ status: number; json(): Promise<unknown> }>
 
 const TIMEOUT_MS = 30_000
@@ -51,6 +56,12 @@ function mapApiError(error: unknown): ErrorCode {
       return 'RECOVERY_SAME_AS_MAILBOX'
     case 'RESET_OFF':
       return 'RESET_OFF'
+    case 'FILE_TOO_LARGE':
+      return 'LINK_FILE_TOO_LARGE'
+    case 'MAILBOX_FILES_FULL':
+      return 'LINK_MAILBOX_FULL'
+    case 'SERVER_FILES_FULL':
+      return 'LINK_SERVER_FULL'
     default:
       return 'PANEL_UNAVAILABLE'
   }
@@ -91,6 +102,39 @@ function toSettings(body: ApiSettings): MailboxSettings {
     recovery: typeof body.recovery === 'string' ? body.recovery : null
   }
 }
+
+/** A started large-file upload (M19). The key unlocks only this file's chunks. */
+export interface StartedFile {
+  id: string
+  uploadKey: string
+  url: string
+  chunkSize: number
+}
+
+/** One chunk's answer: where the server is now, or that it is gone / unreachable. */
+export type ChunkAnswer =
+  | { ok: true; received: number }
+  | { ok: false; received: number }
+  | { ok: false; gone: true }
+  | { ok: false; failed: true }
+
+function toFileInfo(raw: unknown): FileLinkInfo | null {
+  const f = raw as Record<string, unknown>
+  if (!f || typeof f.id !== 'string' || typeof f.filename !== 'string') return null
+  return {
+    id: f.id,
+    filename: f.filename,
+    size: typeof f.size === 'number' ? f.size : 0,
+    sent: f.sent === true,
+    expiresAt: new Date(typeof f.expiresAt === 'number' ? f.expiresAt : 0).toISOString(),
+    downloads: typeof f.downloads === 'number' ? f.downloads : 0
+  }
+}
+
+const fileList = (body: Record<string, unknown>) =>
+  (Array.isArray(body.files) ? body.files : [])
+    .map(toFileInfo)
+    .filter((f): f is FileLinkInfo => f !== null)
 
 export class HostherApiClient {
   constructor(
@@ -145,6 +189,90 @@ export class HostherApiClient {
     } catch {
       return 'failed'
     }
+  }
+
+  // ---- large files as links (M19) -------------------------------------------
+
+  /** The base all link URLs start with (to recognize our links in messages). */
+  get fileLinkPrefix(): string {
+    return `${this.base}/plik/`
+  }
+
+  fileStart(
+    email: string,
+    password: string,
+    filename: string,
+    size: number
+  ): Promise<Result<StartedFile>> {
+    return this.post('/v1/files/start', { email, password, filename, size }, (b) => ({
+      id: String(b.id ?? ''),
+      uploadKey: String(b.uploadKey ?? ''),
+      url: String(b.url ?? ''),
+      chunkSize: typeof b.chunkSize === 'number' && b.chunkSize > 0 ? b.chunkSize : 4 * 1024 * 1024
+    }))
+  }
+
+  /** Where an upload stands on the server (after a broken connection). */
+  async fileStatus(id: string, uploadKey: string): Promise<ChunkAnswer> {
+    try {
+      const res = await this.fetchFn(`${this.base}/v1/files/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, uploadKey }),
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      })
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (res.status === 200 && typeof body.received === 'number') {
+        return { ok: false, received: body.received }
+      }
+      return res.status === 404 ? { ok: false, gone: true } : { ok: false, failed: true }
+    } catch {
+      return { ok: false, failed: true }
+    }
+  }
+
+  async fileChunk(
+    id: string,
+    uploadKey: string,
+    offset: number,
+    data: Uint8Array,
+    signal?: AbortSignal
+  ): Promise<ChunkAnswer> {
+    try {
+      const timeout = AbortSignal.timeout(120_000)
+      const res = await this.fetchFn(`${this.base}/v1/files/chunk`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-File-Id': id,
+          'X-Upload-Key': uploadKey,
+          'X-Offset': String(offset)
+        },
+        body: data,
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+      })
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      const received = typeof body.received === 'number' ? body.received : -1
+      if (res.status === 200 && received >= 0) return { ok: true, received }
+      if (res.status === 409 && received >= 0) return { ok: false, received }
+      if (res.status === 404) return { ok: false, gone: true }
+      return { ok: false, failed: true }
+    } catch {
+      return { ok: false, failed: true }
+    }
+  }
+
+  /** The message with these links went out: they work for 7 days from now. */
+  filesSent(email: string, password: string, ids: string[]): Promise<Result<FileLinkInfo[]>> {
+    return this.post('/v1/files/sent', { email, password, ids }, fileList)
+  }
+
+  filesList(email: string, password: string): Promise<Result<FileLinkInfo[]>> {
+    return this.post('/v1/files/list', { email, password }, fileList)
+  }
+
+  fileRemove(email: string, password: string, id: string): Promise<Result<null>> {
+    return this.post('/v1/files/remove', { email, password, id }, () => null)
   }
 
   changePassword(

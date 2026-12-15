@@ -353,10 +353,53 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     if (res.ok) {
       setAttachments(res.data)
       scheduleSave()
+      void askAboutLinks(res.data)
     } else if (!endsSession(res.code)) {
       setError(res.code)
     }
   }
+
+  /** Files too large to attach: one question each, "Wyślij jako link" or leave it out (M19). */
+  const askedLinks = useRef(new Set<number>())
+  async function askAboutLinks(list: ComposeAttachment[]) {
+    for (const a of list) {
+      if (a.link?.status !== 'ask' || askedLinks.current.has(a.id)) continue
+      askedLinks.current.add(a.id)
+      const yes = await ask({
+        message: t.linkAsk(a.filename, formatSize(a.size)),
+        confirmLabel: t.linkAskYes,
+        cancelLabel: t.linkAskNo
+      })
+      const res =
+        yes === true
+          ? await window.hosther.compose.confirmLink(composeId, a.id)
+          : await window.hosther.compose.removeAttachment(composeId, a.id)
+      if (res.ok) {
+        setAttachments(res.data)
+        scheduleSave()
+      } else if (!endsSession(res.code)) setError(res.code)
+    }
+  }
+
+  async function retryLink(id: number) {
+    setError(undefined)
+    const res = await window.hosther.compose.confirmLink(composeId, id)
+    if (res.ok) setAttachments(res.data)
+    else if (!endsSession(res.code)) setError(res.code)
+  }
+
+  // Upload progress and results arrive from the main process.
+  useEffect(
+    () =>
+      window.hosther.compose.onAttachments((change) => {
+        if (change.composeId !== composeId) return
+        setAttachments(change.attachments)
+        const failed = change.attachments.find((a) => a.link?.status === 'failed')
+        if (failed?.link?.code) setError(failed.link.code)
+      }),
+    [composeId]
+  )
+  const uploading = attachments.some((a) => a.link?.status === 'uploading')
 
   /** The checks before anything leaves: recipients, typos, subject, attachment. */
   async function readyToSend(): Promise<boolean> {
@@ -371,6 +414,11 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
       return false
     }
     if (!(await typosConfirmed(all))) return false
+    const failedLink = attachments.find((a) => a.link?.status === 'failed')
+    if (failedLink) {
+      setError(failedLink.link?.code ?? 'LINK_UPLOAD_FAILED')
+      return false
+    }
     if (!subject.trim()) {
       const yes = await ask({ message: t.confirmNoSubject, confirmLabel: t.send })
       if (!yes) return false
@@ -569,11 +617,34 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
         {attachments.length > 0 && (
           <div className="attachments" aria-label={t.attachments}>
             {attachments.map((a) => (
-              <div key={a.id} className="attachment">
+              <div key={a.id} className={a.link ? 'attachment attachment-link' : 'attachment'}>
                 <span className="attachment-name" title={a.filename}>
                   {a.filename}
                 </span>
                 <span className="muted">{formatSize(a.size)}</span>
+                {a.link?.status === 'uploading' && (
+                  <>
+                    <progress
+                      className="link-progress"
+                      value={a.link.progress}
+                      max={1}
+                      aria-label={t.linkProgress(a.filename)}
+                    />
+                    <span className="muted">
+                      {t.linkUploading(Math.floor(a.link.progress * 100))}
+                    </span>
+                  </>
+                )}
+                {a.link?.status === 'ready' && <span className="link-badge">{t.linkReady}</span>}
+                {a.link?.status === 'ask' && <span className="muted">{t.linkWaiting}</span>}
+                {a.link?.status === 'failed' && (
+                  <>
+                    <span className="link-badge link-failed">{t.linkFailed}</span>
+                    <button type="button" disabled={busy} onClick={() => void retryLink(a.id)}>
+                      {t.linkRetry}
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   aria-label={t.removeAttachment(a.filename)}
@@ -691,7 +762,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
             disabled={busy}
             onClick={() => void startSend()}
           >
-            {phase === 'sending' ? t.sending : t.send}
+            {phase === 'sending' ? (uploading ? t.sendingWaitUpload : t.sending) : t.send}
           </button>
           <SendLaterMenu disabled={busy} onPick={(at) => void scheduleSend(at)} />
           <button type="button" disabled={busy} onClick={() => void addFiles()}>

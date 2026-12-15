@@ -1,6 +1,24 @@
 # Status projektu
 
-## 2026-12-15 — Szablony z tematem i plikami — czeka na test właściciela (wersja 0.11.0)
+## 2026-12-15 — M19: duże pliki jako link — czeka na wdrożenie backendu i test właściciela (wersja 0.12.0)
+
+- **Okno pisania:** plik, który nie mieści się w 25 MB wiadomości (do 500 MB), wywołuje pytanie „… jest za duży na załącznik. Wyślemy go jako link ważny 7 dni…” → „Wyślij jako link” / „Nie dołączaj”. Wgrywanie startuje od razu (kawałki po 8 MB, wznawianie po zerwanym połączeniu, pasek „Wgrywanie N%”); błąd → „Spróbuj ponownie”. „Wyślij” czeka na koniec wgrywania („Czekam na wgranie pliku…”). W treści, nad podpisem, ramka „Plik do pobrania” z linkiem `https://api.hosther.pl/plik/…` i datą ważności.
+- **Ważność:** 7 dni od wysłania (zaplanowana — od godziny wysłania; z linkiem najwyżej 6 dni naprzód). Szkic pamięta linki (nagłówek `X-Hosther-File-Links`). Bez internetu w chwili wysłania program zgłasza wysyłkę później (plik `pending-file-links.json`).
+- **Wysłane:** w wiadomości z linkiem pasek „W tej wiadomości jest link do pliku … — działa do …” i „Usuń plik z serwera” (z pytaniem).
+- **Backend hosther-api:** `/v1/files/start|chunk|status|sent|list|remove`, strona odbiorcy `/plik/<id>` (Pobierz / „Ten plik wygasł”), pliki w `data/files`, sekcja „Duże pliki” na stronie statystyk z „Usuń”. Limity: 500 MB plik, 2 GB skrzynka, 20 GB serwer.
+- **Polityka prywatności:** punkt 10 uzupełniony o duże pliki (docs/polityka-prywatnosci, PDF wygenerowany) — **nieopublikowana** na hosther.pl.
+- Liczniki w statystykach: „Duży plik jako link”, „Usunięcie pliku z serwera”.
+- Testy: jednostkowe programu 364 (+ 8), backendu 68 (+ 8), e2e, scenariusz interfejsu M19 (produkcyjny, ciemny, deweloperski) oraz M10, M11, M18, szablony.
+
+### Lista kontrolna (M19)
+1. **Backend (właściciel):** wgraj nowy `dist/app.cjs` z hosther-api (Menedżer plików → `hosther-api` → zastąp `app.cjs`), Node.js → uruchom ponownie. `https://api.hosther.pl/v1/health` → `{"ok":true}`.
+2. Program (`npm run dev`, `test-aplikacji@hosther.pl` — wysyłka to operacja zapisu): „Napisz” → „Dołącz plik” → plik 30–100 MB → pytanie → „Wyślij jako link” → pasek postępu do końca → wyślij do siebie.
+3. W odebranej wiadomości ramka „Plik do pobrania” → link otwiera stronę Hosther z nazwą, wielkością, nadawcą i terminem → „Pobierz” → plik się otwiera.
+4. Strona statystyk → sekcja „Duże pliki”: plik jako „wysłany”, 1 pobranie.
+5. Wysłane → ta wiadomość → „Usuń plik z serwera” → link pokazuje „Ten plik wygasł albo został usunięty”.
+6. Jeśli wgrywanie kończy się „Nie udało się wgrać pliku”, a nginx loguje 413 — dyrektywa `client_max_body_size 16m;` (hosther-api/docs/INSTALACJA.md, „Duże pliki jako link”).
+
+## 2026-12-15 — Szablony z tematem i plikami — **zamknięty** (wersja 0.11.0; sprawdzone przez właściciela)
 
 - **Ustawienia → Szablony:** pod nazwą pole „Temat (nieobowiązkowy)”, pod treścią przycisk „Dołącz plik do szablonu” i lista plików z „×”. Program zapisuje własną kopię pliku (podpowiedź: po zmianie pliku usuń go i dołącz jeszcze raz). Do 10 plików, razem ok. 18 MB.
 - **Okno pisania → „Wstaw szablon…”:** treść w miejscu kursora (jak dotąd), temat tylko do pustego pola, pliki od razu jako załączniki (można je usunąć „×”). Brakujący plik — komunikat z tym, co zrobić.
