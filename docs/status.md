@@ -7,7 +7,7 @@
 - **Backend hosther-api** (commit 66d60c4): `/v1/recovery/start|confirm|remove`, `/v1/reset/start|finish`, wysyłka z `admin@hosther.pl` (zmienna `MAIL_PASSWORD`), dane w `hosther-api/data/recovery.json`. Instrukcja: hosther-api/docs/INSTALACJA.md.
 - Liczniki w statystykach: „Ustawienie adresu zapasowego”, „Zmiana zapomnianego hasła kodem”.
 - Testy: jednostkowe programu 349 (+ 9), backendu 60 (+ 13), e2e, scenariusz interfejsu M10 (produkcyjny i deweloperski) oraz M11, M14, M16–M18.
-- **Do zrobienia po stronie właściciela:** polityka prywatności nie wspomina jeszcze o adresie zapasowym (to dane osobowe) — do dopisania przy następnej zmianie polityki.
+- Polityka prywatności: punkt 10 uzupełniony o adres zapasowy (docs/polityka-prywatnosci, 2026-12-15) — czeka na publikację na hosther.pl.
 
 ### Lista kontrolna (M10)
 1. **Backend (właściciel):** wgraj nowy `dist/app.cjs` z hosther-api (Menedżer plików → `hosther-api` → zastąp `app.cjs`), w Node.js → Niestandardowe zmienne środowiskowe dodaj `MAIL_PASSWORD` = hasło skrzynki admin@hosther.pl, uruchom ponownie. `https://api.hosther.pl/v1/health` → `{"ok":true}`.
