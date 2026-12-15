@@ -37,6 +37,7 @@ export const IPC = {
   composeAddFiles: 'compose:add-files',
   composeAddPaths: 'compose:add-paths',
   composeRemoveAttachment: 'compose:remove-attachment',
+  composeAddTemplateFiles: 'compose:add-template-files',
   composeSaveDraft: 'compose:save-draft',
   composeDiscard: 'compose:discard',
   composeSend: 'compose:send',
@@ -49,6 +50,7 @@ export const IPC = {
   settingsPreview: 'settings:preview',
   settingsTextSize: 'settings:text-size',
   settingsTheme: 'settings:theme',
+  settingsAddTemplateFiles: 'settings:add-template-files',
   trustedList: 'trusted:list',
   trustedAdd: 'trusted:add',
   trustedRemove: 'trusted:remove',
@@ -402,10 +404,20 @@ export interface RecoveredDraft {
   savedAt: string
 }
 
+/** A file kept with a template (the program keeps its own copy). */
+export interface TemplateFile {
+  id: string
+  filename: string
+  size: number
+}
+
 export interface ReplyTemplate {
   id: string
   name: string
   html: string
+  /** Put into an empty subject field when the template is inserted; '' = none */
+  subject: string
+  files: TemplateFile[]
 }
 
 export interface Settings {
@@ -610,6 +622,8 @@ export interface HostherApi {
     /** Files dropped onto the composer */
     addDroppedFiles(composeId: string, files: File[]): Promise<Result<ComposeAttachment[]>>
     removeAttachment(composeId: string, id: number): Promise<Result<ComposeAttachment[]>>
+    /** Attaches the files kept with a template */
+    addTemplateFiles(composeId: string, templateId: string): Promise<Result<ComposeAttachment[]>>
     saveDraft(req: SaveDraftRequest): Promise<Result<DraftSaveResult>>
     discard(composeId: string): Promise<Result<null>>
     send(req: SendRequest): Promise<Result<SendResult>>
@@ -645,6 +659,8 @@ export interface HostherApi {
   settings: {
     get(): Promise<Result<Settings>>
     set(settings: Settings): Promise<Result<Settings>>
+    /** Opens a file picker and keeps copies of the chosen files for a template */
+    addTemplateFiles(): Promise<Result<TemplateFile[]>>
     /** Opens a file picker for a signature image; returns a data: URL (max ~300 KB) or null */
     pickImage(): Promise<Result<string | null>>
     /** hosther-msg:// URL showing sanitized HTML (signature preview), with the writing font */

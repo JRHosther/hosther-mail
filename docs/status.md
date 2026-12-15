@@ -1,5 +1,18 @@
 # Status projektu
 
+## 2026-12-15 — Szablony z tematem i plikami — czeka na test właściciela (wersja 0.11.0)
+
+- **Ustawienia → Szablony:** pod nazwą pole „Temat (nieobowiązkowy)”, pod treścią przycisk „Dołącz plik do szablonu” i lista plików z „×”. Program zapisuje własną kopię pliku (podpowiedź: po zmianie pliku usuń go i dołącz jeszcze raz). Do 10 plików, razem ok. 18 MB.
+- **Okno pisania → „Wstaw szablon…”:** treść w miejscu kursora (jak dotąd), temat tylko do pustego pola, pliki od razu jako załączniki (można je usunąć „×”). Brakujący plik — komunikat z tym, co zrobić.
+- Testy: jednostkowe 356 (+ 7), e2e, scenariusz interfejsu szablonów (produkcyjny, ciemny motyw, deweloperski) oraz M10, M11, M18.
+- Zmiana tylko w programie; backend bez zmian.
+
+### Lista kontrolna
+1. `npm run dev` → Ustawienia → Szablony → „+ Nowy szablon”: nazwa „Cennik”, temat „Cennik”, treść, „Dołącz plik do szablonu” → wybierz dowolny PDF → „Zapisz”.
+2. Przenieś lub usuń ten PDF z miejsca, skąd go wybrałeś (program ma kopię).
+3. „Napisz” → „Wstaw szablon…” → „Cennik”: treść, temat i plik w wiadomości. Wyślij do siebie (operacja zapisu) — przychodzi z załącznikiem, który się otwiera.
+4. Odpowiedź na dowolny mail → „Wstaw szablon…” → „Cennik”: temat „Re: …” zostaje, plik się dołącza.
+
 ## 2026-12-14 — M10: „Nie pamiętam hasła” — **zamknięty** (wersja 0.10.0; backend wdrożony, sprawdzone na żywo przez właściciela)
 
 - **Moja skrzynka → Adres zapasowy:** adres + hasło do poczty → „Wyślij kod na ten adres” → kod z tamtej skrzynki → „Potwierdź”. Potem „Zmień adres” / „Usuń adres” (z hasłem). Skrzynka dostaje powiadomienie o dodaniu adresu.
@@ -449,7 +462,7 @@ Kolejność:
    - łatwiejszy dostęp do zmiany hasła (funkcja istnieje od M9a — skrót przy adresie konta na górnym pasku).
 2. **M14 — Komunikaty od Hosther + automatyczny sygnał „serwer nie odpowiada”** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: komunikaty wpisuje właściciel, wyłącznie plikiem w publicznym repozytorium na GitHubie; sygnał automatyczny — tak.
 3. **M15 — Miejsce w skrzynce** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-11: „Dokup miejsce” = gotowy mail do Hosther, wysyła klientka; GB wylicza program; Kosz z pytaniem; przyciski od 80% + zawsze w „Moja skrzynka”.
-4. Do decyzji („Nie teraz”, 2026-12-10): szablon („Gotowe odpowiedzi”) z tematem i załącznikiem, np. „Cennik” z `cennik.pdf`.
+4. Szablon z tematem i załącznikiem, np. „Cennik” z `cennik.pdf` — zrobione 2026-12-15 (wersja 0.11.0, patrz wyżej).
 5. **Po pilotażu:**
    - **M16 — Kilka skrzynek** — **zamknięty** (patrz wyżej). Decyzje właściciela 2026-12-13: przełączanie skrzynek (zamiast wspólnej listy), nadawca automatycznie + pole „Od”, najwyżej 5.
    - **M17 — Przeprowadzka starej poczty** — zrobione (patrz wyżej): przeniesienie robi Hosther w Plesku na podstawie gotowego maila z programu.

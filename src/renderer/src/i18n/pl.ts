@@ -48,6 +48,8 @@ export const errorMessages: Record<ErrorCode, string> = {
     'Serwer nie pozwolił wysłać wiadomości z tego konta — napisz do supportu Hosther, pomożemy.',
   ATTACHMENT_TOO_LARGE:
     'Ten plik jest za duży, żeby wysłać go mailem (wszystkie załączniki razem do ok. 18 MB) — udostępnij go np. przez link do chmury.',
+  TEMPLATE_FILE_MISSING:
+    'Nie ma już pliku z tego szablonu — dołącz go jeszcze raz w Ustawieniach → Szablony.',
   ATTACHMENT_READ_FAILED:
     'Nie udało się odczytać pliku — sprawdź, czy nie jest otwarty w innym programie, i spróbuj ponownie.',
   COMPOSE_EXPIRED: 'Ta wiadomość została już zamknięta — otwórz ją ponownie z folderu Robocze.',
@@ -489,10 +491,17 @@ export const t = {
     `Jeśli nikt nie odpowie, program przypomni Ci o tej wiadomości ${day}.`,
   reminderStopped: 'Program nie będzie przypominać o tej wiadomości.',
   signatureLabel: 'Podpis',
-  templatesHint: 'Gotowe teksty, które wstawisz w oknie pisania przyciskiem „Wstaw szablon”.',
+  templatesHint:
+    'Gotowe wiadomości, które wstawisz w oknie pisania przyciskiem „Wstaw szablon…” — także z tematem i plikami, np. „Cennik” z plikiem cennik.pdf.',
   newTemplate: 'Nowy szablon',
   templateName: 'Nazwa szablonu',
   templateText: 'Treść szablonu',
+  templateSubject: 'Temat (nieobowiązkowy)',
+  templateAddFile: 'Dołącz plik do szablonu',
+  templateFilesLabel: 'Pliki szablonu',
+  templateFilesHint:
+    'Program zapisze własną kopię pliku. Gdy plik się zmieni (np. nowy cennik), usuń go z szablonu i dołącz jeszcze raz.',
+  removeTemplateFile: (n: string) => `Usuń plik ${n} z szablonu`,
   deleteTemplate: 'Usuń szablon',
   noTemplates: 'Nie masz jeszcze szablonów.',
   insertTemplate: 'Wstaw szablon…',

@@ -1495,6 +1495,29 @@ button.plain {
 .template-editor .ProseMirror {
   min-height: 70px;
 }
+.template-subject {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.template-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.template-files-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.template-files-row .hint {
+  margin: 0;
+}
+.template-files-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .rich-editor-content .ProseMirror img {
   max-width: 100%;
   height: auto;

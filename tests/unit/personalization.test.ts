@@ -95,6 +95,19 @@ describe('settings', () => {
     })
   })
 
+  it('reads older templates without a subject or files', () => {
+    const s = normalizeSettings({
+      templates: [{ id: 'a', name: 'Stary', html: '<p>x</p>' }] as never
+    })
+    expect(s.templates[0]).toEqual({
+      id: 'a',
+      name: 'Stary',
+      html: '<p>x</p>',
+      subject: '',
+      files: []
+    })
+  })
+
   it('saves per account: header-safe name, cleaned templates with ids', async () => {
     const saved = await saveSettings(
       'Jan@Hosther.pl',
@@ -107,9 +120,11 @@ describe('settings', () => {
           {
             id: '',
             name: '  Podziękowanie ',
-            html: '<p>Dziękuję!</p><img src="x"><script>x</script>'
+            html: '<p>Dziękuję!</p><img src="x"><script>x</script>',
+            subject: ' Cennik\r\nBcc: x@y.pl ',
+            files: [{ id: 'not-ours', filename: '../../evil.exe', size: 1 }]
           },
-          { id: '', name: '   ', html: '<p>bez nazwy</p>' }
+          { id: '', name: '   ', html: '<p>bez nazwy</p>', subject: '', files: [] }
         ]
       },
       fetcher({})
@@ -118,6 +133,8 @@ describe('settings', () => {
     expect(saved.templates).toHaveLength(1)
     expect(saved.templates[0]).toMatchObject({ name: 'Podziękowanie', html: '<p>Dziękuję!</p>' })
     expect(saved.templates[0]!.id).toMatch(/^[0-9a-f-]{36}$/)
+    // A one-line subject; files only by our own ids, whatever the renderer sent.
+    expect(saved.templates[0]).toMatchObject({ subject: 'Cennik Bcc: x@y.pl', files: [] })
     expect((await getSettings('jan@hosther.pl')).fontFamily).toBe('Georgia')
     expect(readFileSync(join(dir, 'settings.json'), 'utf8')).toContain('jan@hosther.pl')
   })

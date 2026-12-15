@@ -60,6 +60,8 @@ const api: HostherApi = {
       }),
     removeAttachment: (composeId, id) =>
       ipcRenderer.invoke(IPC.composeRemoveAttachment, { composeId, id }),
+    addTemplateFiles: (composeId, templateId) =>
+      ipcRenderer.invoke(IPC.composeAddTemplateFiles, { composeId, templateId }),
     saveDraft: (req) => ipcRenderer.invoke(IPC.composeSaveDraft, req),
     discard: (composeId) => ipcRenderer.invoke(IPC.composeDiscard, composeId),
     send: (req) => ipcRenderer.invoke(IPC.composeSend, req),
@@ -89,6 +91,7 @@ const api: HostherApi = {
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     set: (settings) => ipcRenderer.invoke(IPC.settingsSet, settings),
+    addTemplateFiles: () => ipcRenderer.invoke(IPC.settingsAddTemplateFiles),
     pickImage: () => ipcRenderer.invoke(IPC.settingsPickImage),
     previewHtml: (html, fontFamily, fontSize) =>
       ipcRenderer.invoke(IPC.settingsPreview, { html, fontFamily, fontSize }),

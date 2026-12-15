@@ -330,6 +330,19 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
     applyAttachments(await window.hosther.compose.addDroppedFiles(composeId, files))
   }
 
+  /** Text at the cursor; the subject only into an empty field; the template's files attached. */
+  async function insertTemplate(tpl: ReplyTemplate) {
+    const ed = liveEditor()
+    if (!ed) return
+    setError(undefined)
+    ed.chain().focus().insertContent(tpl.html).run()
+    if (tpl.subject && !subject.trim()) setSubject(tpl.subject)
+    void window.hosther.stats.track('template')
+    if (tpl.files.length > 0) {
+      applyAttachments(await window.hosther.compose.addTemplateFiles(composeId, tpl.id))
+    }
+  }
+
   async function removeAttachment(id: number) {
     applyAttachments(await window.hosther.compose.removeAttachment(composeId, id))
   }
@@ -691,11 +704,7 @@ export const ComposeView = forwardRef<ComposeHandle, Props>(function ComposeView
               disabled={busy}
               onChange={(e) => {
                 const tpl = templates.find((x) => x.id === e.target.value)
-                const ed = liveEditor()
-                if (tpl && ed) {
-                  ed.chain().focus().insertContent(tpl.html).run()
-                  void window.hosther.stats.track('template')
-                }
+                if (tpl) void insertTemplate(tpl)
               }}
             >
               <option value="">{t.insertTemplate}</option>

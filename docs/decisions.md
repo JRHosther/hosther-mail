@@ -2,6 +2,12 @@
 
 Format: data — decyzja — powód.
 
+## 2026-12-15 — Szablony z tematem i plikami
+- **Decyzja (właściciel: „zróbmy pkt 1”):** szablon ma opcjonalny temat i do 10 plików (razem tyle, ile zmieści jedna wiadomość, ok. 18 MB).
+- **Program trzyma własną kopię pliku** (`<dane programu>/template-files/<id>/<nazwa>`), a nie ścieżkę do oryginału — szablon działa, gdy klientka przeniesie lub usunie plik z pulpitu. Koszt: po zmianie cennika trzeba dołączyć plik do szablonu jeszcze raz (podpowiedź przy plikach). Z okna programu do procesu głównego przechodzą tylko identyfikatory plików; nazwa i rozmiar zawsze odczytywane z dysku. Nieużywane kopie kasowane przy zapisie ustawień, dopiero po dobie.
+- **Temat wstawia się tylko do pustego pola** — nie nadpisuje tematu odpowiedzi („Re: …”) ani tego, co klientka już wpisała.
+- Brak pliku (np. ktoś skasował dane programu) → komunikat „Nie ma już pliku z tego szablonu — dołącz go jeszcze raz w Ustawieniach → Szablony.”; tekst szablonu i tak się wstawia.
+
 ## 2026-12-14 — M10: „Nie pamiętam hasła” (projekt zatwierdzony)
 - **Decyzje właściciela:** (1) **adres zapasowy ustawiany wcześniej** — po zalogowaniu w „Moja skrzynka”, potwierdzany kodem wysłanym na ten adres; na ekranie logowania program tylko pokazuje go zamaskowany („wyślemy kod na j\*\*\*@gmail.com”), nigdy nie pyta o adres w chwili resetu (inaczej każdy znający adres skrzynki przejąłby ją). Bez adresu zapasowego — przycisk „Napisz do Hosther” i ręczna zmiana w Plesku; (2) **hasło zmienia się dopiero po wpisaniu kodu** — samo kliknięcie „Nie pamiętam hasła” niczego nie zmienia (nikt nie odetnie cudzej skrzynki); (3) **6-cyfrowy kod (15 min) zamiast hasła w mailu** — po wpisaniu kodu w programie od razu własne nowe hasło, bez hasła tymczasowego; (4) **zabezpieczenia:** limit prób, ta sama odpowiedź bez względu na to, czy adres istnieje / ma adres zapasowy, powiadomienie o zmianie hasła na skrzynkę i adres zapasowy, przypomnienie o wpisaniu nowego hasła w telefonie.
 - **Wysyłka maili:** z `admin@hosther.pl` (decyzja właściciela). Dane do wysyłki tylko w zmiennych środowiskowych backendu na serwerze (wpisuje właściciel), nigdy w repozytorium ani w programie.

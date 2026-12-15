@@ -42,7 +42,7 @@ import type { ContactsService } from '../services/contacts/contacts-service'
 import { suggestRecipients } from '../services/contacts/suggest'
 import { checkRecipients } from '../services/contacts/typos'
 import { AppError } from '../errors/app-error'
-import { getSettings, saveSettings } from '../services/settings'
+import { defaultTemplateFiles, getSettings, saveSettings } from '../services/settings'
 import { MAX_SIGNATURE_IMAGE_BYTES } from '../services/compose/outgoing-html'
 import { FONT_CHOICES, FONT_SIZES, fontStack, TEXT_ZOOM } from '@shared/fonts'
 import { MESSAGE_SCHEME } from '@shared/ipc'
@@ -422,6 +422,10 @@ const addPathsSchema = z.object({
   composeId: composeIdSchema,
   paths: z.array(z.string().min(1).max(4096)).max(50)
 })
+const templateFilesSchema = z.object({
+  composeId: composeIdSchema,
+  templateId: z.string().min(1).max(64)
+})
 const removeAttachmentSchema = z.object({
   composeId: composeIdSchema,
   id: z.number().int().min(0).max(100_000)
@@ -440,7 +444,17 @@ const settingsSchema = z.object({
       z.object({
         id: z.string().max(64),
         name: z.string().max(200),
-        html: z.string().max(40_000)
+        html: z.string().max(40_000),
+        subject: z.string().max(400),
+        files: z
+          .array(
+            z.object({
+              id: z.string().max(64),
+              filename: z.string().max(300),
+              size: z.number().int().min(0)
+            })
+          )
+          .max(20)
       })
     )
     .max(50)
@@ -495,6 +509,28 @@ export function registerComposeIpc(
     const parsed = addPathsSchema.safeParse(raw)
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     return compose.addPaths(parsed.data.composeId, parsed.data.paths)
+  })
+
+  // The template's kept copies, looked up here: the renderer only names the template.
+  handle(IPC.composeAddTemplateFiles, async (_e, raw) => {
+    const parsed = templateFilesSchema.safeParse(raw)
+    if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
+    const account = session.currentAccount
+    if (!account) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const tpl = (await getSettings(account.email)).templates.find(
+      (x) => x.id === parsed.data.templateId
+    )
+    if (!tpl) return { ok: false, code: 'TEMPLATE_FILE_MISSING' }
+    const paths: string[] = []
+    for (const f of tpl.files) {
+      const found = await defaultTemplateFiles().find(f.id)
+      if (!found) {
+        logger.warn('template file missing', { templateFiles: tpl.files.length })
+        return { ok: false, code: 'TEMPLATE_FILE_MISSING' }
+      }
+      paths.push(found.path)
+    }
+    return compose.addPaths(parsed.data.composeId, paths)
   })
 
   handle(IPC.composeRemoveAttachment, async (_e, raw) => {
@@ -568,6 +604,25 @@ export function registerComposeIpc(
     if (!parsed.success) return { ok: false, code: 'UNKNOWN' }
     await applyTheme(parsed.data)
     return { ok: true, data: null }
+  })
+
+  handle(IPC.settingsAddTemplateFiles, async (e) => {
+    if (!session.currentAccount) return { ok: false, code: 'NOT_LOGGED_IN' }
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const options: Electron.OpenDialogOptions = {
+      title: 'Dołącz plik do szablonu',
+      properties: ['openFile', 'multiSelections']
+    }
+    const choice = win
+      ? await dialog.showOpenDialog(win, options)
+      : await dialog.showOpenDialog(options)
+    if (choice.canceled || choice.filePaths.length === 0) return { ok: true, data: [] }
+    try {
+      return { ok: true, data: await defaultTemplateFiles().store(choice.filePaths.slice(0, 10)) }
+    } catch (err) {
+      if (err instanceof AppError) return { ok: false, code: err.appCode }
+      throw err
+    }
   })
 
   handle(IPC.settingsPickImage, async (e) => {

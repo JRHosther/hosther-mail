@@ -10,7 +10,7 @@ import {
   type FontChoice,
   type TextSize
 } from '@shared/fonts'
-import type { ReplyTemplate, Settings } from '@shared/ipc'
+import type { ReplyTemplate, Settings, TemplateFile } from '@shared/ipc'
 import {
   MAX_SIGNATURE_IMAGE_BYTES,
   prepareSignatureHtml,
@@ -18,6 +18,7 @@ import {
   type ImageFetcher
 } from './compose/outgoing-html'
 import { logger } from './diagnostics/logger'
+import { TemplateFiles } from './template-files'
 
 const DEFAULTS: Settings = {
   senderName: '',
@@ -33,6 +34,14 @@ const DEFAULTS: Settings = {
 const MAX_SIGNATURE = 400_000 // embedded logos are base64
 const MAX_TEMPLATES = 50
 const MAX_TEMPLATE_HTML = 20_000
+const MAX_TEMPLATE_SUBJECT = 200
+
+let templateFiles: TemplateFiles | null = null
+/** The store for files kept with templates (created on first use). */
+export function defaultTemplateFiles(): TemplateFiles {
+  templateFiles ??= new TemplateFiles()
+  return templateFiles
+}
 
 type Store = Record<string, Partial<Settings>>
 
@@ -52,6 +61,11 @@ async function readStore(): Promise<Store> {
 const isFont = (v: unknown): v is FontChoice => FONT_CHOICES.includes(v as FontChoice)
 const isSize = (v: unknown): v is number => FONT_SIZES.includes(v as (typeof FONT_SIZES)[number])
 const isTextSize = (v: unknown): v is TextSize => v === 'normal' || v === 'large' || v === 'xlarge'
+const isTemplateFile = (f: unknown): f is TemplateFile =>
+  !!f &&
+  typeof (f as TemplateFile).id === 'string' &&
+  typeof (f as TemplateFile).filename === 'string' &&
+  typeof (f as TemplateFile).size === 'number'
 
 /** Fills in defaults and drops anything malformed (e.g. a hand-edited settings file). */
 export function normalizeSettings(s: Partial<Settings> | undefined): Settings {
@@ -64,13 +78,22 @@ export function normalizeSettings(s: Partial<Settings> | undefined): Settings {
     textSize: isTextSize(s?.textSize) ? s.textSize : DEFAULTS.textSize,
     theme: s?.theme === 'light' || s?.theme === 'dark' ? s.theme : 'system',
     templates: Array.isArray(s?.templates)
-      ? s.templates.filter(
-          (t): t is ReplyTemplate =>
-            !!t &&
-            typeof t.id === 'string' &&
-            typeof t.name === 'string' &&
-            typeof t.html === 'string'
-        )
+      ? s.templates
+          .filter(
+            (t): t is ReplyTemplate =>
+              !!t &&
+              typeof t.id === 'string' &&
+              typeof t.name === 'string' &&
+              typeof t.html === 'string'
+          )
+          .map((t) => ({
+            id: t.id,
+            name: t.name,
+            html: t.html,
+            // Older templates had neither.
+            subject: typeof t.subject === 'string' ? t.subject : '',
+            files: Array.isArray(t.files) ? t.files.filter(isTemplateFile) : []
+          }))
       : [],
     sortInvoices: typeof s?.sortInvoices === 'boolean' ? s.sortInvoices : DEFAULTS.sortInvoices
   }
@@ -95,7 +118,8 @@ export const fetchSignatureImage: ImageFetcher = async (url) => {
 export async function saveSettings(
   account: string,
   input: Settings,
-  fetchImage: ImageFetcher = fetchSignatureImage
+  fetchImage: ImageFetcher = fetchSignatureImage,
+  files: TemplateFiles = defaultTemplateFiles()
 ): Promise<Settings> {
   const base = normalizeSettings(input)
   // Header-safe name: no line breaks, bounded length.
@@ -117,12 +141,28 @@ export async function saveSettings(
     const cleaned = await sanitizeOutgoingHtml(t.html.slice(0, MAX_TEMPLATE_HTML), 'local', {
       images: 'drop'
     })
-    templates.push({ id: t.id || randomUUID(), name, html: cleaned.html })
+    // Header-safe like the sender name; it becomes the message subject.
+    const subject = t.subject
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, MAX_TEMPLATE_SUBJECT)
+    templates.push({
+      id: t.id || randomUUID(),
+      name,
+      html: cleaned.html,
+      subject,
+      files: await files.verify(t.files)
+    })
   }
   const settings: Settings = { ...base, senderName, signatureHtml: signature.html, templates }
   const store = await readStore()
   store[account.toLowerCase()] = settings
   await writeFile(filePath(), JSON.stringify(store, null, 2), 'utf8')
   logger.info('settings saved')
+  const used = new Set<string>()
+  for (const acc of Object.values(store)) {
+    for (const t of normalizeSettings(acc).templates) for (const f of t.files) used.add(f.id)
+  }
+  await files.prune(used)
   return settings
 }

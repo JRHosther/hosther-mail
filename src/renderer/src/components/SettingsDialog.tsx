@@ -16,6 +16,7 @@ import { MailboxPanel } from './MailboxPanel'
 import { SignatureWizard } from './SignatureWizard'
 import { EMPTY_SIGNATURE_FIELDS, type SignatureFields } from '../signature-wizard'
 import { ErrorMessage } from './ErrorMessage'
+import { formatSize } from '../format'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { MailboxSection } from './AccountMenu'
 import type { SpaceAction } from './FolderList'
@@ -131,6 +132,26 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
   function switchSignatureMode(mode: 'simple' | 'html') {
     if (!settings || settings.signatureMode === mode) return
     update({ signatureMode: mode, signatureHtml: currentSignature(settings) })
+  }
+
+  async function addTemplateFiles(id: string) {
+    setError(undefined)
+    const res = await window.hosther.settings.addTemplateFiles()
+    if (!res.ok) {
+      setError(res.code)
+      return
+    }
+    if (res.data.length === 0) return
+    setSettings((s) =>
+      s
+        ? {
+            ...s,
+            templates: currentTemplates(s).map((x) =>
+              x.id === id ? { ...x, files: [...x.files, ...res.data] } : x
+            )
+          }
+        : s
+    )
   }
 
   async function pickImage(): Promise<string | null> {
@@ -455,12 +476,62 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
                           {t.deleteTemplate}
                         </button>
                       </div>
+                      <input
+                        type="text"
+                        className="template-subject"
+                        aria-label={t.templateSubject}
+                        placeholder={t.templateSubject}
+                        value={tpl.subject}
+                        maxLength={200}
+                        onChange={(e) =>
+                          update({
+                            templates: settings.templates.map((x, j) =>
+                              j === i ? { ...x, subject: e.target.value } : x
+                            )
+                          })
+                        }
+                      />
                       <RichEditor
                         className="template-editor"
                         initialHtml={tpl.html}
                         placeholder={t.templateText}
                         onReady={(e) => templateEditors.current.set(tpl.id, e)}
                       />
+                      {tpl.files.length > 0 && (
+                        <div className="template-files" aria-label={t.templateFilesLabel}>
+                          {tpl.files.map((f) => (
+                            <div key={f.id} className="attachment">
+                              <span className="attachment-name" title={f.filename}>
+                                {f.filename}
+                              </span>
+                              <span className="muted">{formatSize(f.size)}</span>
+                              <button
+                                type="button"
+                                aria-label={t.removeTemplateFile(f.filename)}
+                                onClick={() =>
+                                  update({
+                                    templates: currentTemplates(settings).map((x) =>
+                                      x.id === tpl.id
+                                        ? { ...x, files: x.files.filter((y) => y.id !== f.id) }
+                                        : x
+                                    )
+                                  })
+                                }
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="template-files-row">
+                        <button type="button" onClick={() => void addTemplateFiles(tpl.id)}>
+                          {t.templateAddFile}
+                        </button>
+                        {tpl.files.length > 0 && (
+                          <span className="muted hint">{t.templateFilesHint}</span>
+                        )}
+                      </div>
                     </div>
                   ))}
                   <button
@@ -470,7 +541,13 @@ export function SettingsDialog({ start, onClose, onSpace }: Props) {
                       update({
                         templates: [
                           ...currentTemplates(settings),
-                          { id: `new-${Date.now()}`, name: '', html: '<p></p>' }
+                          {
+                            id: `new-${Date.now()}`,
+                            name: '',
+                            html: '<p></p>',
+                            subject: '',
+                            files: []
+                          }
                         ]
                       })
                     }
