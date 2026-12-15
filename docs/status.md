@@ -1,12 +1,13 @@
 # Status projektu
 
-## 2026-12-15 — M19: duże pliki jako link — czeka na wdrożenie backendu i test właściciela (wersja 0.12.0)
+## 2026-12-15 — M19: duże pliki jako link — **zamknięty** (wersja 0.12.0; backend wdrożony, punkty 1–3 listy sprawdzone przez właściciela)
 
 - **Okno pisania:** plik, który nie mieści się w 25 MB wiadomości (do 500 MB), wywołuje pytanie „… jest za duży na załącznik. Wyślemy go jako link ważny 7 dni…” → „Wyślij jako link” / „Nie dołączaj”. Wgrywanie startuje od razu (kawałki po 8 MB, wznawianie po zerwanym połączeniu, pasek „Wgrywanie N%”); błąd → „Spróbuj ponownie”. „Wyślij” czeka na koniec wgrywania („Czekam na wgranie pliku…”). W treści, nad podpisem, ramka „Plik do pobrania” z linkiem `https://api.hosther.pl/plik/…` i datą ważności.
 - **Ważność:** 7 dni od wysłania (zaplanowana — od godziny wysłania; z linkiem najwyżej 6 dni naprzód). Szkic pamięta linki (nagłówek `X-Hosther-File-Links`). Bez internetu w chwili wysłania program zgłasza wysyłkę później (plik `pending-file-links.json`).
 - **Wysłane:** w wiadomości z linkiem pasek „W tej wiadomości jest link do pliku … — działa do …” i „Usuń plik z serwera” (z pytaniem).
 - **Backend hosther-api:** `/v1/files/start|chunk|status|sent|list|remove`, strona odbiorcy `/plik/<id>` (Pobierz / „Ten plik wygasł”), pliki w `data/files`, sekcja „Duże pliki” na stronie statystyk z „Usuń”. Limity: 500 MB plik, 2 GB skrzynka, 20 GB serwer.
-- **Polityka prywatności:** punkt 10 uzupełniony o duże pliki (docs/polityka-prywatnosci, PDF wygenerowany) — **nieopublikowana** na hosther.pl.
+- **Polityka prywatności:** punkt 10 uzupełniony o duże pliki (nadużycia: biuro@hosther.pl) — opublikowana 2026-12-15 jako `https://hosther.pl/wp-content/uploads/2026/12/Polityka-Prywatnosci-2026-12-15-v2.pdf` (Media WordPressa; link w stopce podmieniony przez Elementor → Zastąp adres URL, 61 wierszy). Baner Complianz — właściciel podmienia sam.
+- Poprawki po teście właściciela: adres zgłaszania nadużyć biuro@hosther.pl; linki do hosther.pl i subdomen nie wywołują ostrzeżenia „prowadzi do innej strony”.
 - Liczniki w statystykach: „Duży plik jako link”, „Usunięcie pliku z serwera”.
 - Testy: jednostkowe programu 364 (+ 8), backendu 68 (+ 8), e2e, scenariusz interfejsu M19 (produkcyjny, ciemny, deweloperski) oraz M10, M11, M18, szablony.
 
@@ -50,7 +51,7 @@
 
 - Backend (hosther-api 8614b25) wgrany i zrestartowany: licznik `migration` ma etykietę „Prośba o przeniesienie starej poczty”.
 - Nowa polityka prywatności (punkt 10: statystyki i ankieta Hosther Mail; „Zmiany polityki” → 11) w bibliotece mediów WordPressa: `https://hosther.pl/wp-content/uploads/2026/12/Polityka-Prywatnosci.pdf`. Link w stopce (szablon Elementora 118) prowadzi do nowego pliku. Źródło i kopia poprzedniej wersji: [docs/polityka-prywatnosci](polityka-prywatnosci/).
-- Otwarte: link „Oświadczenie o prywatności” w banerze ciasteczek (Complianz) nadal wskazuje stary plik `2025/04/Polityka-Prywatnosci.pdf`, mimo zapisania nowego adresu w kreatorze Complianz (Ogólne → Dokumenty) i wyczyszczenia pamięci podręcznej. Stary plik nadal jest na serwerze.
+- Załatwione (2026-12-15, właściciel ustawia sam w Complianz): link „Oświadczenie o prywatności” w banerze ciasteczek (Complianz) wskazywał stary plik `2025/04/Polityka-Prywatnosci.pdf`, mimo zapisania nowego adresu w kreatorze Complianz (Ogólne → Dokumenty) i wyczyszczenia pamięci podręcznej. Stary plik nadal jest na serwerze.
 
 ## 2026-12-14 — M17: przeniesienie starej poczty — **zamknięty** (wersja 0.9.0)
 
