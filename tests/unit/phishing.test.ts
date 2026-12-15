@@ -104,6 +104,20 @@ describe('assessMessage', () => {
     expect(w?.reasons).toHaveLength(2)
   })
 
+  it('links to Hosther never warn (e.g. a large-file link named after the file)', () => {
+    const links = [
+      {
+        href: 'https://api.hosther.pl/plik/Ab3dEfGh1jKlMn0pQrStUvWxYz012345',
+        text: 'd6f40194-be54.mov'
+      },
+      { href: 'https://hosther.pl/kontakt/', text: 'www.sklep.pl' }
+    ]
+    expect(assessMessage(facts({ links }))).toBeNull()
+    // only the real host counts: a look-alike is still caught
+    const fake = [{ href: 'https://hosther.pl.evil.top/plik/x', text: 'hosther.pl' }]
+    expect(assessMessage(facts({ links: fake }))).not.toBeNull()
+  })
+
   it('a link to a bare IP address is red', () => {
     const w = assessMessage(
       facts({ links: [{ href: 'http://45.10.20.30/login', text: 'Zaloguj' }] })

@@ -180,12 +180,17 @@ export function listMarker(
   return signals.length > 0 ? 'warn' : null
 }
 
+/** Links to Hosther itself (e.g. large-file links, the client panel) are never suspicious. */
+function isHostherHost(host: string): boolean {
+  return host === 'hosther.pl' || host.endsWith('.hosther.pl')
+}
+
 function linkSignals(links: MessageFacts['links'], authenticated: boolean): Signal[] {
   const out: Signal[] = []
   const seen = new Set<string>()
   for (const { href, text } of links) {
     const a = assessLink(href, text)
-    if (!a.openable || !a.realHost) continue
+    if (!a.openable || !a.realHost || isHostherHost(a.realHost)) continue
     const key = `${a.realHost}|${a.shownHost ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
