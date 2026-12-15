@@ -1,5 +1,11 @@
 # Status projektu
 
+## 2026-12-15 — Instalatory 0.12.0 do testu u przełożonych
+
+- Zbudowane na GitHubie (znacznik `v0.12.0`, Actions → Instalatory, przebieg nr 3): `Hosther-Mail-Windows` (.exe, ok. 120 MB) i `Hosther-Mail-macOS` (.dmg, ok. 220 MB) w sekcji Artifacts — do pobrania do 14 stycznia 2027.
+- Bez podpisu kodu: Windows — „Więcej informacji → Uruchom mimo to” (przy włączonej Inteligentnej kontroli aplikacji instalacja jest blokowana); macOS — Ustawienia systemowe → Prywatność i ochrona → „Otwórz mimo to”. Na prawdziwym Macu jeszcze nietestowany.
+- Następnie (decyzja właściciela): podpis kodu i automatyczne aktualizacje po teście u przełożonych, potem klientki testowe.
+
 ## 2026-12-15 — M19: duże pliki jako link — **zamknięty** (wersja 0.12.0; backend wdrożony, punkty 1–3 listy sprawdzone przez właściciela)
 
 - **Okno pisania:** plik, który nie mieści się w 25 MB wiadomości (do 500 MB), wywołuje pytanie „… jest za duży na załącznik. Wyślemy go jako link ważny 7 dni…” → „Wyślij jako link” / „Nie dołączaj”. Wgrywanie startuje od razu (kawałki po 8 MB, wznawianie po zerwanym połączeniu, pasek „Wgrywanie N%”); błąd → „Spróbuj ponownie”. „Wyślij” czeka na koniec wgrywania („Czekam na wgranie pliku…”). W treści, nad podpisem, ramka „Plik do pobrania” z linkiem `https://api.hosther.pl/plik/…` i datą ważności.
